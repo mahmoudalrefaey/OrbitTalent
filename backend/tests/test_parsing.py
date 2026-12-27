@@ -93,3 +93,14 @@ def test_bare_heading_is_not_a_chunk():
         "contact",
         "education",
     ]
+
+
+def test_excerpt_drops_a_leading_section_heading():
+    from app.services.parsing import excerpt
+
+    assert (
+        excerpt("SUMMARY\nFull-stack developer, 4 years.", 280) == "Full-stack developer, 4 years."
+    )
+    assert excerpt("Work Experience:\nBuilt APIs.\nLed a team.", 9) == "Built API"
+    assert excerpt("Built APIs.", 280) == "Built APIs."
+    assert excerpt("SKILLS", 280) == "SKILLS"  # nothing else to show

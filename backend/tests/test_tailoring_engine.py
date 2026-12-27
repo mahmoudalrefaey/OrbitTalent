@@ -184,3 +184,66 @@ def test_font_names_match_across_pdf_spellings(span_name, font_name):
 
 def test_font_weights_stay_distinct():
     assert _font_key("DejaVuSans-Bold") != _font_key("DejaVu Sans Book")
+
+
+FLAT_CV = [  # every line in one font and size at one left edge, like many generated CVs
+    "SUMMARY",
+    "Full-stack developer, 4 years, mostly Vue and Python.",
+    "EXPERIENCE",
+    "Software Developer, Atlantico Systems (2021 - present)",
+    "- Built Vue 3 dashboards and Django REST APIs.",
+    "- Some React work on an internal admin tool.",
+    "Junior Developer, WebFabrica (2020 - 2021)",
+    "- Maintained jQuery and PHP websites.",
+]
+
+
+def test_pdf_units_split_headings_and_job_titles_from_text():
+    doc = pymupdf.open()
+    doc.new_page().insert_text((50, 60), "\n".join(FLAT_CV), fontsize=10.5)
+    units = pdf_units(doc.tobytes())
+    assert [u.text for u in units] == [norm(line.lstrip("- ")) for line in FLAT_CV]
+    headings = [u for u in units if u.text in ("SUMMARY", "EXPERIENCE")]
+    assert all(not u.editable and u.why_not == "section heading" for u in headings)
+    assert all(u.editable for u in units if u not in headings)
+
+
+def test_pdf_wrapped_bullet_stays_one_unit():
+    doc = pymupdf.open()
+    lines = [
+        "- Built Vue 3 dashboards and Django REST APIs for the",
+        "  operations and finance teams.",
+    ]
+    doc.new_page().insert_text((50, 60), "\n".join(lines), fontsize=10.5)
+    (unit,) = pdf_units(doc.tobytes())
+    assert unit.text.endswith("finance teams.") and unit.n_lines == 2
+
+
+def test_docx_heading_paragraphs_are_not_editable():
+    d = docx.Document()
+    d.add_paragraph("SUMMARY")
+    d.add_paragraph("Full-stack developer, 4 years.")
+    buf = io.BytesIO()
+    d.save(buf)
+    heading, body = docx_units(buf.getvalue())
+    assert not heading.editable and heading.why_not == "section heading"
+    assert body.editable
+
+
+def test_stale_edits_are_never_applied_to_a_different_part_of_the_cv():
+    from app.models import CVDocument
+    from app.services.coach import build_tailored
+
+    d = docx.Document()
+    d.add_paragraph("SUMMARY")
+    d.add_paragraph("Full-stack developer, 4 years.")
+    buf = io.BytesIO()
+    d.save(buf)
+    data = buf.getvalue()
+    doc = CVDocument(kind="docx")
+    # Saved when "d0" was the summary; it is now the heading.
+    stale = {"span_id": "d0", "original": "SUMMARY Full-stack developer, 4 years.", "text": "X"}
+    assert build_tailored(data, doc, [stale]) == data
+    live = {"span_id": "d1", "original": "Full-stack developer, 4 years.", "text": "Developer."}
+    out = docx.Document(io.BytesIO(build_tailored(data, doc, [stale, live])))
+    assert [p.text for p in out.paragraphs] == ["SUMMARY", "Developer."]

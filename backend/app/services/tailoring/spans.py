@@ -18,6 +18,8 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
+from app.services.parsing import is_heading
+
 log = logging.getLogger(__name__)
 
 BULLETS = set("•▪◦‣∙·–-*●○■□➢►✓→")
@@ -137,15 +139,33 @@ def pdf_units(data: bytes) -> list[Unit]:
                 if block.get("type") != 0:
                     continue
                 groups: list[list[dict]] = []
+                headings: set[int] = set()
+                prev = ""
                 for line in block["lines"]:
                     spans = [s for s in line["spans"] if s["text"].strip()]
                     if not spans:
                         continue
-                    first = spans[0]["text"].strip()
-                    starts_bullet = first[:1] in BULLETS
-                    if starts_bullet or not groups:
+                    text = norm(" ".join(s["text"] for s in spans))
+                    heading = is_heading(text)
+                    # A new unit at a bullet, at a heading or the line after one, and where a
+                    # sentence ended and the next line isn't indented under it (a job title
+                    # after the last bullet, when the CV uses one font for everything).
+                    new = (
+                        not groups
+                        or spans[0]["text"].strip()[:1] in BULLETS
+                        or heading
+                        or len(groups) - 1 in headings
+                        or (
+                            prev.endswith((".", "!", "?"))
+                            and line["bbox"][0] <= groups[-1][0]["bbox"][0] + 1
+                        )
+                    )
+                    if new:
                         groups.append([])
+                        if heading:
+                            headings.add(len(groups) - 1)
                     groups[-1].append({**line, "spans": spans})
+                    prev = text
                 for k, lines in enumerate(groups):
                     unit = _pdf_unit(
                         doc,
@@ -156,6 +176,7 @@ def pdf_units(data: bytes) -> list[Unit]:
                         block,
                         lines,
                         _right_edge(block["bbox"], text_boxes, right_margin),
+                        heading=k in headings,
                     )
                     units.append(unit)
     return units
@@ -173,7 +194,7 @@ def _right_edge(bbox, boxes, right_margin: float) -> float:
     return max(limit, x1)
 
 
-def _pdf_unit(doc, page, pno, bno, k, block, lines, right: float) -> Unit:
+def _pdf_unit(doc, page, pno, bno, k, block, lines, right: float, *, heading: bool = False) -> Unit:
     uid = f"p{pno}b{bno}u{k}"
     prefix = ""
     text_spans = []
@@ -205,6 +226,9 @@ def _pdf_unit(doc, page, pno, bno, k, block, lines, right: float) -> Unit:
     )
     if not text_spans or len(text) < 3:
         unit.why_not = "too short"
+        return unit
+    if heading:
+        unit.why_not = "section heading"
         return unit
     if any(tuple(line["dir"]) != (1.0, 0.0) for line in lines):
         unit.why_not = "rotated text"
@@ -456,6 +480,8 @@ def _paragraph_unit(i: int, p) -> Unit:
     unit = Unit(id=f"d{i}", kind="docx", text=text, editable=False)
     if len(text) < 3:
         unit.why_not = "too short"
+    elif is_heading(text):
+        unit.why_not = "section heading"
     elif any(c.tag in _COMPLEX for c in p):
         unit.why_not = "contains links or tracked changes"
     elif any(c.tag in _RUN_COMPLEX for r in runs for c in r):

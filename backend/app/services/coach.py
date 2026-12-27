@@ -483,15 +483,22 @@ def fail_tailor(db: Session, payload: dict[str, Any], message: str) -> None:
 # ---------------------------------------------------------------------------- output
 
 
+def same_unit(unit: spans.Unit | None, edit: dict[str, Any]) -> bool:
+    """Whether `unit` is still the text this edit was made for."""
+    return unit is not None and unit.text == spans.norm(edit.get("original", ""))
+
+
 def accepted(t: TailoredCV) -> list[dict[str, Any]]:
     return [e for e in t.edits if e["status"] == "accepted"]
 
 
 def build_tailored(data: bytes, doc: CVDocument, edits: list[dict[str, Any]]) -> bytes:
     """The candidate's own file with the accepted edits applied (same format as the source)."""
+    units = {u.id: u for u in spans.units_for(data, doc.kind)}
+    # Apply an edit only where its text still is: never to another part of the CV.
+    edits = [e for e in edits if same_unit(units.get(e["span_id"]), e)]
     if not edits:
         return data
-    units = {u.id: u for u in spans.units_for(data, doc.kind)}
     if doc.kind == "pdf":
         return spans.apply_pdf(
             data,

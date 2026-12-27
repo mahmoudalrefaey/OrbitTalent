@@ -493,7 +493,7 @@ def decide_edit(
             ai = False
         data = _read(storage, doc)
         unit = next((u for u in spans.units_for(data, doc.kind) if u.id == edit["span_id"]), None)
-        if unit is None:
+        if unit is None or not coach.same_unit(unit, edit):
             raise conflict("This part of your CV can no longer be found.")
         a = db.get(Assessment, t.assessment_id)
         state, found, fit = coach.check_edit(

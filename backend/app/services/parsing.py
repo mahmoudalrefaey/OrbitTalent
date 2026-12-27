@@ -268,6 +268,30 @@ def _heading_key(line: str) -> str | None:
     return _HEADING_LOOKUP.get(norm)
 
 
+def is_heading(line: str) -> bool:
+    """A section heading: a known section name, or a short ALL-CAPS line ("SUMMARY",
+    "WORK HISTORY") with no digits or commas."""
+    s = line.strip()
+    if _heading_key(s):
+        return True
+    letters = [c for c in s if c.isalpha()]
+    return (
+        bool(letters)
+        and len(s) <= 40
+        and len(s.split()) <= 4
+        and all(c.isupper() for c in letters)
+        and not any(c.isdigit() or c in ",.;" for c in s)
+    )
+
+
+def excerpt(text: str, limit: int) -> str:
+    """A chunk's text for showing as a snippet or evidence: without its section heading."""
+    lines = text.split("\n")
+    while len(lines) > 1 and is_heading(lines[0]):
+        lines.pop(0)
+    return "\n".join(lines)[:limit]
+
+
 def _split_long(line: str, limit: int) -> list[str]:
     out: list[str] = []
     while len(line) > limit:

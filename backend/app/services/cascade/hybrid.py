@@ -10,6 +10,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.services.parsing import excerpt
+
 RRF_K = 60
 CATEGORY = {
     "required_skill": "required_skills",
@@ -117,7 +119,7 @@ def match(
                 coverage=round(1.0 if lexical_hit else semantic, 3),
                 similarity=round(top_sim, 4),
                 lexical=lexical_hit,
-                evidence=best.text[:evidence_chars],
+                evidence=excerpt(best.text, evidence_chars),
                 section=best.section,
             )
         )

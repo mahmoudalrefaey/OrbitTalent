@@ -19,6 +19,7 @@ from app.schemas.insights import SearchRequest
 from app.services import quotas
 from app.services.ai.calls import cache_key
 from app.services.ai.gemini import LLM, AIUnavailable
+from app.services.parsing import excerpt
 
 log = logging.getLogger(__name__)
 
@@ -153,7 +154,7 @@ def hybrid_hits(db: Session, llm: LLM, ws: int, user_id: str, q: str) -> tuple[l
             if d > max_distance or doc_id in vec_rank:
                 continue
             vec_rank[doc_id] = len(vec_rank) + 1
-            best_snippet.setdefault(doc_id, chunk_text[:280])
+            best_snippet.setdefault(doc_id, excerpt(chunk_text, 280))
 
     docs = set(lex_rank) | set(vec_rank)
     if not docs:
@@ -169,7 +170,7 @@ def hybrid_hits(db: Session, llm: LLM, ws: int, user_id: str, q: str) -> tuple[l
             )
             .order_by(CVChunk.document_id, func.ts_rank_cd(CVChunk.tsv, tsq).desc())
         ):
-            best_snippet.setdefault(doc_id, chunk_text[:280])
+            best_snippet.setdefault(doc_id, excerpt(chunk_text, 280))
     by_doc = dict(
         db.execute(
             select(Candidate.document_id, Candidate.id).where(
