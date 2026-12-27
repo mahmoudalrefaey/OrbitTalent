@@ -32,6 +32,10 @@ def day() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
+def month() -> str:
+    return datetime.now(UTC).strftime("%Y-%m")
+
+
 def minute() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M")
 
@@ -87,12 +91,11 @@ def reserved(limits: list[Limit], amount: int = 1) -> Iterator[None]:
         raise
 
 
-def hr_ai_limits(
-    workspace_id: int, user_id: str, *, per_minute_metric: str | None = None
-) -> list[Limit]:
+def workspace_ai_limits(workspace_id: int) -> list[Limit]:
+    """Limits for AI calls made on a workspace's behalf by the background worker."""
     s = get_settings()
     today = day()
-    limits = [
+    return [
         Limit(
             "workspace",
             str(workspace_id),
@@ -102,14 +105,6 @@ def hr_ai_limits(
             "Your workspace has used today's AI allowance. It resets at midnight UTC.",
         ),
         Limit(
-            "user",
-            user_id,
-            "ai_calls",
-            today,
-            s.quota_user_ai_calls_per_day,
-            "You've used today's AI allowance. It resets at midnight UTC.",
-        ),
-        Limit(
             "global",
             "all",
             "ai_calls",
@@ -117,6 +112,40 @@ def hr_ai_limits(
             s.quota_global_ai_calls_per_day,
             "OrbitTalent's AI is at capacity for today. Please try again tomorrow.",
         ),
+    ]
+
+
+def cv_upload_limit(workspace_id: int) -> Limit:
+    # Counted per accepted upload, not per live candidate, so deleting CVs never frees
+    # quota (audit fix).
+    s = get_settings()
+    return Limit(
+        "workspace",
+        str(workspace_id),
+        "cv_uploads",
+        month(),
+        s.quota_workspace_cv_uploads_per_month,
+        f"Your workspace has reached this month's limit of "
+        f"{s.quota_workspace_cv_uploads_per_month} CV uploads.",
+    )
+
+
+def hr_ai_limits(
+    workspace_id: int, user_id: str, *, per_minute_metric: str | None = None
+) -> list[Limit]:
+    s = get_settings()
+    ws, glob = workspace_ai_limits(workspace_id)
+    limits = [
+        ws,
+        Limit(
+            "user",
+            user_id,
+            "ai_calls",
+            day(),
+            s.quota_user_ai_calls_per_day,
+            "You've used today's AI allowance. It resets at midnight UTC.",
+        ),
+        glob,
     ]
     if per_minute_metric:
         limits.insert(

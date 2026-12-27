@@ -21,6 +21,7 @@ os.environ["SUPABASE_URL"] = "http://supabase.test"
 os.environ["SUPABASE_SECRET_KEY"] = "test-secret"
 # Never reach the real Gemini API from tests (a developer .env may hold a real key).
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["WORKER_SECRET"] = "test-worker-secret-0123456789abcdef"
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402
@@ -34,6 +35,7 @@ from app.core import db as db_module  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.security import TokenVerifier, get_token_verifier  # noqa: E402
 from app.services.ai.gemini import AIResult, AIUnavailable, Embeddings, get_llm  # noqa: E402
+from app.services.storage import StorageNotFound, StorageUnavailable, get_storage  # noqa: E402
 from app.services.supabase_admin import get_auth_admin  # noqa: E402
 
 TEST_ISSUER = "http://supabase.test/auth/v1"
@@ -82,8 +84,15 @@ class FakeLLM:
         self.json_calls: list[dict[str, Any]] = []
         self.embedded: list[str] = []
 
-    def generate_json(self, *, models, system, prompt, schema):
-        self.json_calls.append({"models": list(models), "prompt": prompt, "schema": schema})
+    def generate_json(self, *, models, system, prompt, schema, attachments=()):
+        self.json_calls.append(
+            {
+                "models": list(models),
+                "prompt": prompt,
+                "schema": schema,
+                "attachments": list(attachments),
+            }
+        )
         if self.fail:
             raise AIUnavailable("Every AI model is busy right now. Try again in a minute.")
         value = (
@@ -113,6 +122,34 @@ class FakeAuthAdmin:
 
     def merge_app_metadata(self, user_id: uuid.UUID, data: dict[str, Any]) -> None:
         self.calls.append((user_id, data))
+
+
+class FakeStorage:
+    """In-memory Supabase Storage. Set `.fail = True` to simulate an outage."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+        self.fail = False
+        self.deleted: list[str] = []
+
+    def put(self, path: str, data: bytes, content_type: str) -> None:
+        if self.fail:
+            raise StorageUnavailable("storage is down")
+        self.objects[path] = (data, content_type)
+
+    def get(self, path: str) -> bytes:
+        if self.fail:
+            raise StorageUnavailable("storage is down")
+        if path not in self.objects:
+            raise StorageNotFound(path)
+        return self.objects[path][0]
+
+    def delete(self, paths: list[str]) -> None:
+        if self.fail:
+            raise StorageUnavailable("storage is down")
+        for p in paths:
+            self.objects.pop(p, None)
+            self.deleted.append(p)
 
 
 def _ensure_database() -> None:
@@ -171,7 +208,14 @@ def auth_admin() -> FakeAuthAdmin:
 
 
 @pytest.fixture
-def app_factory(auth_admin: FakeAuthAdmin, llm: FakeLLM) -> Callable[..., Any]:
+def storage() -> FakeStorage:
+    return FakeStorage()
+
+
+@pytest.fixture
+def app_factory(
+    auth_admin: FakeAuthAdmin, llm: FakeLLM, storage: FakeStorage
+) -> Callable[..., Any]:
     def build(extra_routers: tuple[Any, ...] = ()) -> Any:
         get_settings.cache_clear()
         from app.main import create_app
@@ -186,6 +230,7 @@ def app_factory(auth_admin: FakeAuthAdmin, llm: FakeLLM) -> Callable[..., Any]:
         )
         app.dependency_overrides[get_auth_admin] = lambda: auth_admin
         app.dependency_overrides[get_llm] = lambda: llm
+        app.dependency_overrides[get_storage] = lambda: storage
         return app
 
     return build

@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import health, hr_jobs, hr_workspace, me
+from app.core.limits import BodySizeLimit
+from app.routers import health, hr_candidates, hr_jobs, hr_workspace, internal, me
 
 
 def create_app() -> FastAPI:
@@ -23,9 +24,19 @@ def create_app() -> FastAPI:
         allow_credentials=False,  # Bearer tokens, no cookies
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["X-Total-Count"],
     )
-    for router in (health.router, me.router, hr_workspace.router, hr_jobs.router):
+    # Outermost: refuse oversized bodies before anything reads them.
+    app.add_middleware(BodySizeLimit, max_bytes=settings.upload_max_request_bytes)
+    for router in (
+        health.router,
+        me.router,
+        hr_workspace.router,
+        hr_jobs.router,
+        hr_candidates.router,
+    ):
         app.include_router(router, prefix="/api")
+    app.include_router(internal.router)
     return app
 
 

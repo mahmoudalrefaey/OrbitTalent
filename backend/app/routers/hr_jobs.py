@@ -2,10 +2,10 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 from app.core.errors import conflict, not_found
-from app.models import Job, JobCriteria
+from app.models import Candidate, CVDocument, Job, JobCriteria
 from app.schemas.jobs import (
     CriteriaIn,
     CriteriaOut,
@@ -19,6 +19,7 @@ from app.schemas.jobs import (
 from app.services import criteria as criteria_service
 from app.services import quotas, usage
 from app.services.ai.gemini import LLM, AIUnavailable, get_llm
+from app.services.candidates import enqueue_object_deletion
 from app.tenancy import DB, HR, HRContext
 
 log = logging.getLogger(__name__)
@@ -41,8 +42,21 @@ def get_job(db: DB, ctx: HRContext, job_id: int) -> Job:
     return job
 
 
-def _out(job: Job) -> JobOut:
-    return JobOut.model_validate(job, from_attributes=True)
+def _out(job: Job, candidate_count: int = 0) -> JobOut:
+    out = JobOut.model_validate(job, from_attributes=True)
+    out.candidate_count = candidate_count
+    return out
+
+
+def _candidate_counts(db: DB, workspace_id: int, job_ids: list[int]) -> dict[int, int]:
+    if not job_ids:
+        return {}
+    rows = db.execute(
+        select(Candidate.job_id, func.count())
+        .where(Candidate.workspace_id == workspace_id, Candidate.job_id.in_(job_ids))
+        .group_by(Candidate.job_id)
+    ).all()
+    return {job_id: n for job_id, n in rows}
 
 
 def _criteria_out(crit: JobCriteria) -> CriteriaOut:
@@ -54,7 +68,8 @@ def list_jobs(ctx: HR, db: DB) -> list[JobOut]:
     jobs = db.scalars(
         select(Job).where(Job.workspace_id == ctx.workspace_id).order_by(Job.created_at.desc())
     ).all()
-    return [_out(j) for j in jobs]
+    counts = _candidate_counts(db, ctx.workspace_id, [j.id for j in jobs])
+    return [_out(j, counts.get(j.id, 0)) for j in jobs]
 
 
 @router.post("", response_model=JobOut, status_code=status.HTTP_201_CREATED)
@@ -70,7 +85,10 @@ def create_job(body: JobCreate, ctx: HR, db: DB) -> JobOut:
 def read_job(job_id: int, ctx: HR, db: DB) -> JobDetailOut:
     job = get_job(db, ctx, job_id)
     crit = db.scalar(select(JobCriteria).where(JobCriteria.job_id == job.id))
-    return JobDetailOut(**_out(job).model_dump(), criteria=_criteria_out(crit) if crit else None)
+    count = _candidate_counts(db, ctx.workspace_id, [job.id]).get(job.id, 0)
+    return JobDetailOut(
+        **_out(job, count).model_dump(), criteria=_criteria_out(crit) if crit else None
+    )
 
 
 @router.patch("/{job_id}", response_model=JobOut)
@@ -95,7 +113,19 @@ def update_job(job_id: int, body: JobUpdate, ctx: HR, db: DB) -> JobOut:
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_job(job_id: int, ctx: HR, db: DB) -> Response:
-    db.delete(get_job(db, ctx, job_id))
+    job = get_job(db, ctx, job_id)
+    # Remove the job's CV documents (cascading to candidates and chunks) and queue the files
+    # for deletion from Storage.
+    paths = db.scalars(
+        delete(CVDocument)
+        .where(
+            CVDocument.workspace_id == ctx.workspace_id,
+            CVDocument.id.in_(select(Candidate.document_id).where(Candidate.job_id == job.id)),
+        )
+        .returning(CVDocument.storage_path)
+    ).all()
+    enqueue_object_deletion(db, list(paths))
+    db.delete(job)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

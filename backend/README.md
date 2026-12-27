@@ -15,8 +15,14 @@ cd backend
 cp .env.example .env          # then paste SECRET_KEY from `npx supabase status`
 uv sync
 uv run alembic upgrade head   # create/upgrade the schema
-uv run uvicorn app.main:app --reload --port 8000
+uv run python -m app.cli setup-storage    # private `cvs` bucket (once)
+uv run python -m app.cli configure-worker --url http://host.docker.internal:8000/internal/worker
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+`configure-worker` needs `WORKER_SECRET` in `.env` (any random string of 32+ characters). It
+enables pg_net and pg_cron and points Supabase's wake-up hook at the API. Without it, run
+queued work by hand with `uv run python -m app.cli drain`.
 
 - API docs: http://localhost:8000/docs (disabled in production)
 - Supabase Studio: http://127.0.0.1:54323 · Mailpit (local email inbox): http://127.0.0.1:54324
@@ -31,7 +37,7 @@ uv run pytest -W error
 Tests use their own database (`orbittalent_test` on the local Supabase Postgres, or
 `TEST_DATABASE_URL`) and their own signing key, so they never depend on your `.env`.
 
-The end-to-end login tests (`-m supabase`) run against the real local Supabase Auth when these
+The end-to-end tests (`-m supabase`) run against the real local Supabase Auth and Storage when these
 are set, and are skipped otherwise:
 
 ```sh
@@ -56,6 +62,28 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
   into a score or a decision.
 - Usage limits (per workspace, per user, global per day; extraction per minute) live in
   Postgres (`quota_counters`) and are refunded when a call fails.
+
+## CV uploads and the work queue
+
+- `POST /api/hr/jobs/{id}/candidates` (multipart `files`, at most 10 per request, 5 MB each,
+  25 MB per request) answers `{created, rejected}`: each refused file gets its own reason.
+- The type comes from the file's bytes, not its name: PDF or DOCX only. Old `.doc` and
+  password-protected files get a clear message, DOCX archives are checked for zip bombs, and
+  the same CV can't be added to one job twice.
+- Files go to the private `cvs` bucket under `ws/<workspace id>/`. Uploads count against a
+  monthly per-workspace quota that deleting CVs does not give back.
+- Each upload queues a row in `jobs_queue`. An insert trigger has pg_net ping
+  `POST /internal/worker` (HMAC-signed, 5-minute replay window), and pg_cron re-pings every
+  minute while work is due. The worker claims rows with `FOR UPDATE SKIP LOCKED`, so the same
+  container works on any host.
+- Transient failures (Storage, Gemini) retry with backoff (30 s doubling, at most 15 min),
+  up to 5 attempts. Then, or at once for unreadable files, the candidate is marked `failed`
+  with a reason, and `POST /api/hr/candidates/{id}/retry` queues it again. A full AI quota
+  postpones the job without using up an attempt.
+- Parsing: pdfplumber (first 10 pages) or python-docx (body, tables, text boxes, headers).
+  A PDF with almost no text, such as a scan, is transcribed by Gemini. The text is split into
+  chunks by CV section for search and scoring.
+- Deleting a candidate or a job removes the rows at once; a queued job deletes the files.
 
 ## How access works
 

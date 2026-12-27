@@ -46,6 +46,24 @@ class Settings(BaseSettings):
     quota_global_ai_calls_per_day: int = 1200
     rate_extract_per_minute: int = 6
 
+    # --- CV uploads and storage ---
+    storage_bucket: str = "cvs"
+    upload_max_file_bytes: int = 5 * 1024 * 1024
+    upload_max_files: int = 10
+    # Whole request cap (checked from Content-Length before the body is read).
+    upload_max_request_bytes: int = 25 * 1024 * 1024
+    quota_workspace_cv_uploads_per_month: int = 500
+    pdf_max_pages: int = 10
+    models_read: list[str] = Field(
+        default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+    )
+
+    # --- Background worker (woken by Supabase pg_net / pg_cron) ---
+    # Shared HMAC secret; the worker endpoint is disabled while this is empty.
+    worker_secret: SecretStr = SecretStr("")
+    # How long one wake-up keeps claiming work (pg_net waits up to 30 s for the reply).
+    worker_time_budget_s: int = 20
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
