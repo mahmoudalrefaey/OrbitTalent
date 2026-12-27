@@ -38,7 +38,7 @@ jobs:
       - run: uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt" --ignore-vuln CVE-2026-137940
 
   # Builds the API image on every run. On a push to main it is also published to GitHub's
-  # container registry, tagged with the commit, for the Azure Container App to run.
+  # container registry, tagged with the commit, for Railway to run (deploy/deploy.sh backend).
   docker:
     runs-on: ubuntu-latest
     needs: check

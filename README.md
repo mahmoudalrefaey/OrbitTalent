@@ -148,8 +148,8 @@ Known limits:
 - Built and tested locally: accounts and workspaces, jobs and criteria, uploads and the queue,
   the scoring cascade, the hiring pipeline and automation, search, compare and insights, the
   job-seeker coach, and the frontend integration. A hardening pass followed.
-- **Next: deploy.** Frontend on Cloudflare Pages at `orbit-talent.com`, the API container on
-  Google Cloud Run (or any container host), a cloud Supabase project, and email from
-  `hello@orbit-talent.com` through Brevo. Cloud Run is waiting on a payment card Google accepts.
+- **Deployed**, all on free plans: the website on Cloudflare Pages
+  (<https://orbittalent.pages.dev>), the API container on Railway, a cloud Supabase project, and
+  sign-up email from `orbit-talent.com` through Brevo. See [deploy/README.md](deploy/README.md).
   Nothing in the code depends on a particular host.
-- Later: team invites and roles, billing, a demo mode, and frontend tests.
+- Later: team invites and roles, billing, and a demo mode.

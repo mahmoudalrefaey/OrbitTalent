@@ -41,3 +41,6 @@ frontend/dist-e2e/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+
+# Wrangler (Cloudflare CLI) local state
+.wrangler/
