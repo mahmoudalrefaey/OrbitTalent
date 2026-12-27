@@ -9,6 +9,7 @@ JobStatus = Literal["draft", "ready", "archived"]
 
 MAX_ITEMS = 50
 MAX_ITEM_LEN = 120
+MAX_WEIGHT_KEY_LEN = 40
 
 
 def clean_list(items: list[str]) -> list[str]:
@@ -61,6 +62,8 @@ class CriteriaIn(BaseModel):
             raise ValueError("min_experience can't be more than max_experience")
         if len(self.weights) > 20 or len(self.ranking_weights) > 20:
             raise ValueError("too many weights")
+        if any(len(k) > MAX_WEIGHT_KEY_LEN for k in [*self.weights, *self.ranking_weights]):
+            raise ValueError(f"weight names can be at most {MAX_WEIGHT_KEY_LEN} characters")
         if self.min_degree is not None:
             self.min_degree = self.min_degree.strip() or None
         return self

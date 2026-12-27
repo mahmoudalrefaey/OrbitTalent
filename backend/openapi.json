@@ -6439,7 +6439,8 @@
           },
           "skills": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 120
             },
             "type": "array",
             "maxItems": 20,
@@ -6597,7 +6598,8 @@
           },
           "languages": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 120
             },
             "type": "array",
             "maxItems": 20,

@@ -1,17 +1,19 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 from app.schemas.base import Out
 from app.schemas.candidates import CandidateOut, CandidateStage, RequirementCoverage
-from app.schemas.jobs import JobStatus
+from app.schemas.jobs import MAX_ITEM_LEN, JobStatus
+
+FilterItem = Annotated[str, Field(max_length=MAX_ITEM_LEN)]
 
 
 class SearchRequest(BaseModel):
     query: str | None = Field(None, max_length=200)
     job_id: int | None = None
-    skills: list[str] = Field(default_factory=list, max_length=20)
+    skills: list[FilterItem] = Field(default_factory=list, max_length=20)
     country: str | None = Field(None, max_length=80)
     city: str | None = Field(None, max_length=80)
     min_experience: float | None = Field(None, ge=0, le=60)
@@ -23,7 +25,7 @@ class SearchRequest(BaseModel):
     applied_after: datetime | None = None
     applied_before: datetime | None = None
     max_salary: float | None = Field(None, ge=0)
-    languages: list[str] = Field(default_factory=list, max_length=20)
+    languages: list[FilterItem] = Field(default_factory=list, max_length=20)
     limit: int = Field(20, ge=1, le=100)
     offset: int = Field(0, ge=0, le=10_000)
 

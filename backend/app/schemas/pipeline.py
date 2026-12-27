@@ -69,6 +69,7 @@ NUMERIC_FIELDS = {
     "tier_reached",
 }
 TEXT_FIELDS = {"country", "city", "education", "score_status", "stage"}
+MAX_VALUE_LEN = 120
 OPS = {"lt", "lte", "gt", "gte", "eq", "ne", "in", "nin", "missing_count_gte"}
 
 
@@ -90,6 +91,8 @@ class Condition(BaseModel):
         if self.op in ("in", "nin"):
             if not isinstance(self.value, list) or len(self.value) > 50:
                 raise ValueError(f"{self.op} needs a list (at most 50 values)")
+            if any(len(str(v)) > MAX_VALUE_LEN for v in self.value):
+                raise ValueError(f"each {self.op} value can be at most {MAX_VALUE_LEN} characters")
         elif self.field in NUMERIC_FIELDS:
             try:
                 self.value = float(self.value)
@@ -98,7 +101,7 @@ class Condition(BaseModel):
         elif self.op not in ("eq", "ne"):
             raise ValueError(f"{self.field} can only be compared with eq, ne, in or nin")
         else:
-            self.value = str(self.value)[:120]
+            self.value = str(self.value)[:MAX_VALUE_LEN]
         return self
 
 
