@@ -16,8 +16,7 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "jsx": "react-jsx",
-    "baseUrl": "..",
-    "paths": { "@/*": ["src/*"] }
+    "paths": { "@/*": ["../src/*"] }
   },
   "include": ["./**/*.ts", "../playwright.config.ts", "../vite.config.ts", "../src/vite-env.d.ts"]
 }
