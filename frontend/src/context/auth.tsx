@@ -32,6 +32,8 @@ interface AuthCtx {
     name: string,
     accountType: AccountType
   ) => Promise<{ needsConfirmation: boolean }>;
+  /** Sends the signup confirmation link again (the first one expires after an hour). */
+  resendConfirmation: (email: string) => Promise<void>;
   chooseAccountType: (t: AccountType) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<User | null>;
@@ -61,6 +63,18 @@ export function authMessage(err: unknown): string {
   if (code === "weak_password") return "Choose a stronger password (at least 8 characters).";
   return msg || "Something went wrong. Please try again.";
 }
+
+/** An Error in OrbitTalent's voice that keeps Supabase's error code for the page to branch on. */
+function authError(err: { code?: string } & Error): Error & { code?: string } {
+  return Object.assign(new Error(authMessage(err)), { code: err.code });
+}
+
+/** True when sign-in failed only because the email address isn't confirmed yet. */
+export function isUnconfirmed(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === "email_not_confirmed";
+}
+
+const confirmRedirect = () => `${window.location.origin}/auth/callback`;
 
 function toUser(me: Me, session: Session): User {
   const meta = session.user.user_metadata ?? {};
@@ -120,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(authMessage(error));
+      if (error) throw authError(error);
       const u = await load(data.session);
       if (!u) throw new Error("We couldn't load your account. Please try again.");
       return u;
@@ -136,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         options: {
           // A database trigger copies account_type into app_metadata at signup.
           data: { name, account_type: accountType },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: confirmRedirect(),
         },
       });
       if (error) throw new Error(authMessage(error));
@@ -150,6 +164,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [load]
   );
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: confirmRedirect() },
+    });
+    if (error) throw authError(error);
+  }, []);
 
   const chooseAccountType = useCallback(
     async (t: AccountType) => {
@@ -179,8 +202,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, chooseAccountType, logout, refresh }),
-    [user, loading, login, register, chooseAccountType, logout, refresh]
+    () => ({ user, loading, login, register, resendConfirmation, chooseAccountType, logout, refresh }),
+    [user, loading, login, register, resendConfirmation, chooseAccountType, logout, refresh]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
