@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet } from "react-router";
 import { Skeleton } from "@/components/ui/misc";
 
 /** An Outlet for lazily loaded pages: the surrounding layout stays put while a page's code loads. */

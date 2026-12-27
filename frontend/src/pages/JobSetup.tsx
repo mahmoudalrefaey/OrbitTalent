@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 import { motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { api, EMPTY_CRITERIA, type Criteria, type JobDetail } from "@/api/client";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label, Skeleton } from "@/components/ui/misc";
+import { errorText } from "@/lib/utils";
 
 type Editable = Omit<Criteria, "id" | "job_id">;
 
@@ -46,7 +47,7 @@ export default function JobSetup() {
           setCrit(rest);
         }
       } catch (e) {
-        setError(String(e));
+        setError(errorText(e));
       }
     })();
   }, [id]);
@@ -58,10 +59,11 @@ export default function JobSetup() {
     try {
       const { model: _m, ...proposal } = await api.extractCriteria(id, jd);
       void _m;
-      setCrit(proposal);
+      // The AI proposes skills and requirements; how they're weighted stays the user's call.
+      setCrit((prev) => ({ ...proposal, weights: prev.weights, ranking_weights: prev.ranking_weights }));
       setInfo("We found these in the description. Adjust anything that's off, then confirm.");
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -75,7 +77,7 @@ export default function JobSetup() {
       await api.updateCriteria(id, crit);
       nav(`/app/jobs/${id}/candidates`);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

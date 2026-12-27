@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarClock, FileWarning, Plus, Sparkles } from "lucide-react";
 import { api, type Candidate, type JobSummary } from "@/api/client";

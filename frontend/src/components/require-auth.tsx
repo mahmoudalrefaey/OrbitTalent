@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router";
 import type { AccountType } from "@/api/client";
 import { homeFor, useAuth } from "@/context/auth";
 import { LoadingScreen } from "@/components/loading-screen";

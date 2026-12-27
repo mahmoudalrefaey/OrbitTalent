@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router";
 import { LoadingScreen } from "@/components/loading-screen";
 import { MarketingLayout } from "@/components/marketing-layout";
 import { AppLayout, CoachLayout } from "@/components/app-layout";
