@@ -35,3 +35,9 @@ supabase/.branches/
 # Local env overrides (any app)
 .env.local
 .env.*.local
+
+# Frontend test output
+frontend/dist-e2e/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/

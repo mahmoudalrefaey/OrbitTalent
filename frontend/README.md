@@ -59,9 +59,42 @@ fails if `schema.d.ts` doesn't match it. Don't edit `schema.d.ts` by hand.
 ## Checks
 
 ```sh
-npx tsc --noEmit
+npm run lint          # ESLint: TypeScript, React hooks and jsx-a11y; no warnings allowed
+npm run typecheck     # the app, plus the e2e tests and config files
+npm test              # unit and component tests (Vitest + Testing Library, jsdom)
+npm run test:e2e      # end-to-end tests (Playwright) against the production build
 npm run build
 ```
+
+CI (`.github/workflows/frontend.yml`) runs all of these.
+
+### Unit and component tests
+
+Tests sit next to the code they cover (`src/**/*.test.ts(x)`). Shared helpers are in `src/test/`:
+`fixtures.ts` builds data typed by the generated API contract, and `render.tsx` renders a page
+with react-query, the router and toasts. Pages are tested by spying on `api` methods, for
+example `vi.spyOn(api, "listCandidates").mockResolvedValue(PEOPLE)`. Unit tests never reach a
+real Supabase project: `vite.config.ts` sets dummy `VITE_SUPABASE_*` values for them.
+
+`npm run test:watch` re-runs on save; `npm run test:coverage` writes a report to `coverage/`.
+
+### End-to-end tests
+
+`e2e/` drives the real app in Chromium. Playwright builds it into `dist-e2e/`, serves it on port
+4174, and answers every Supabase auth and `/api` request from an in-memory mock
+(`e2e/support/backend.ts`), so no backend, database or Gemini key is needed. Sign-in goes
+through the real form; the password for the mock accounts is in that file.
+
+- The mock fails a test if the app calls an endpoint it doesn't know. When a page starts using
+  a new endpoint, add it there.
+- Pages are scanned with axe for serious WCAG 2.2 AA problems.
+- Tests tagged `@mobile` run at phone width (the `mobile` project); the rest run on desktop.
+- Locally the tests use your installed Google Chrome, so nothing is downloaded. To use
+  Playwright's own Chromium instead, run `npx playwright install chromium` once and set
+  `PW_BUNDLED_CHROMIUM=1`. CI always installs and uses Playwright's Chromium.
+
+`npm run test:e2e:ui` opens Playwright's interactive runner. After a failure, the trace and
+screenshot are in `test-results/`.
 
 Signed-in pages are loaded on demand (`React.lazy`), and the larger libraries are split into their
 own chunks (`vite.config.ts`).

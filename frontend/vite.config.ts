@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createHash } from "node:crypto";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
@@ -77,6 +78,24 @@ export default defineConfig(({ mode }) => {
             ],
           },
         },
+      },
+    },
+    test: {
+      environment: "jsdom",
+      setupFiles: ["./src/test/setup.ts"],
+      include: ["src/**/*.test.{ts,tsx}"],
+      restoreMocks: true,
+      unstubGlobals: true,
+      // Never talk to a real Supabase project from unit tests.
+      env: {
+        VITE_SUPABASE_URL: "http://supabase.test",
+        VITE_SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+        VITE_API_URL: "",
+      },
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/schema.d.ts", "src/main.tsx"],
       },
     },
     server: {

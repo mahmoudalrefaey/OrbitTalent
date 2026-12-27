@@ -1,0 +1,23 @@
+{
+  // Type-checks the Playwright tests and the Node-side config files (the app's own
+  // tsconfig only covers src/). Run with: npm run typecheck:tools
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "baseUrl": "..",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "include": ["./**/*.ts", "../playwright.config.ts", "../vite.config.ts", "../src/vite-env.d.ts"]
+}

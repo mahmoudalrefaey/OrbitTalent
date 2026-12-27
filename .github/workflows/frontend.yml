@@ -22,7 +22,35 @@ jobs:
       - run: npm ci
       # The API types must match the backend's contract (backend/openapi.json).
       - run: npm run check:api
-      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
       - run: test -s dist/_headers  # the CSP file Cloudflare Pages serves
       - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    # Runs the production build in Chromium against a mocked Supabase and API
+    # (frontend/e2e/support/backend.ts): no backend or secrets needed.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7

@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/supabase", () => ({ supabase: { auth: {} } }));
+const { authMessage, homeFor, isUnconfirmed } = await import("./auth");
+type User = NonNullable<Parameters<typeof homeFor>[0]>;
+
+const user = (over: Partial<User>): User => ({
+  id: "u",
+  email: "a@example.com",
+  name: "A",
+  account_type: "hr",
+  needs_account_type: false,
+  workspace: null,
+  ...over,
+});
+
+describe("homeFor", () => {
+  it("sends each kind of person to their own home", () => {
+    expect(homeFor(null)).toBe("/signin");
+    expect(homeFor(user({ needs_account_type: true, account_type: null }))).toBe("/welcome");
+    expect(homeFor(user({ account_type: "hr" }))).toBe("/app");
+    expect(homeFor(user({ account_type: "candidate" }))).toBe("/me");
+  });
+});
+
+describe("authMessage", () => {
+  it.each([
+    [{ code: "invalid_credentials" }, "That email and password don't match. Check them and try again."],
+    [new Error("Invalid login credentials"), "That email and password don't match. Check them and try again."],
+    [{ code: "email_not_confirmed" }, "Confirm your email first: open the link we sent you, then sign in."],
+    [{ code: "user_already_exists" }, "This email is already in use."],
+    [{ code: "over_email_send_rate_limit" }, "Too many attempts. Wait a minute and try again."],
+    [{ code: "weak_password" }, "Choose a stronger password (at least 8 characters)."],
+  ])("rewrites %o in OrbitTalent's voice", (err, msg) => {
+    expect(authMessage(err)).toBe(msg);
+  });
+
+  it("passes unknown messages through and never returns an empty string", () => {
+    expect(authMessage(new Error("Server exploded"))).toBe("Server exploded");
+    expect(authMessage(null)).toBe("Something went wrong. Please try again.");
+  });
+});
+
+describe("isUnconfirmed", () => {
+  it("only matches the unconfirmed-email code", () => {
+    expect(isUnconfirmed({ code: "email_not_confirmed" })).toBe(true);
+    expect(isUnconfirmed({ code: "invalid_credentials" })).toBe(false);
+    expect(isUnconfirmed(null)).toBe(false);
+  });
+});
