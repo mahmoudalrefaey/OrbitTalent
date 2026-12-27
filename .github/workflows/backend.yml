@@ -32,7 +32,10 @@ jobs:
       - run: uv run pytest -W error
       # Known vulnerabilities in the locked runtime dependencies (audit SEC-09).
       - run: uv export --frozen --no-dev --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-      - run: uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+      # Ignored, each with a reason. Remove an entry once a fixed version ships, then upgrade.
+      # CVE-2026-137940 (Pillow 13.0.0, no fix yet): crash in ImageMath divide/modulo. Not
+      # reachable: nothing here (app, pdfplumber, pdfminer) uses ImageMath.
+      - run: uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt" --ignore-vuln CVE-2026-137940
 
   docker:
     runs-on: ubuntu-latest
