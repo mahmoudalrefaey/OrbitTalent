@@ -64,7 +64,6 @@ frontend/   React web app
 supabase/   local Supabase CLI config
 docs/       product and design docs
 reports/    the December 2026 audit and how v2 resolved it (V2_RESOLUTION.md)
-legacy/     the V1 backend, kept for reference until launch
 ```
 
 ## Running locally

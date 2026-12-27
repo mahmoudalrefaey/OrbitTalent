@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.base import Out
+
 JobStatus = Literal["draft", "ready", "archived"]
 
 MAX_ITEMS = 50
@@ -65,6 +67,8 @@ class CriteriaIn(BaseModel):
 
 
 class CriteriaOut(CriteriaIn):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: int
     job_id: int
 
@@ -90,7 +94,7 @@ class ExtractIn(BaseModel):
     jd_text: str | None = Field(None, min_length=1, max_length=50_000)
 
 
-class JobOut(BaseModel):
+class JobOut(Out):
     id: int
     title: str
     jd_text: str

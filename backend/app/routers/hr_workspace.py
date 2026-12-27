@@ -3,15 +3,10 @@ from pydantic import BaseModel, Field
 
 from app.core.errors import forbidden, not_found
 from app.models import Workspace
+from app.routers.me import WorkspaceOut
 from app.tenancy import DB, HR
 
 router = APIRouter(prefix="/hr/workspace", tags=["hr"])
-
-
-class WorkspaceOut(BaseModel):
-    id: int
-    name: str
-    role: str
 
 
 class WorkspaceUpdate(BaseModel):

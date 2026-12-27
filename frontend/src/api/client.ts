@@ -1,80 +1,79 @@
 // Typed client for the OrbitTalent API. Sends the Supabase access token as a Bearer token.
 
 import { supabase } from "@/lib/supabase";
+import type { components } from "./schema";
 
-export type JobStatus = "draft" | "ready" | "archived";
+// API types come from the backend's OpenAPI contract (backend/openapi.json), generated into
+// ./schema.d.ts by `npm run gen:api`. Don't hand-write response shapes here (audit ARCH-07).
+type Schemas = components["schemas"];
 
-export type CandidateStage =
-  | "new"
-  | "ai_screened"
-  | "qualified"
-  | "shortlisted"
-  | "assessment_pending"
-  | "assessment_passed"
-  | "interview_scheduled"
-  | "interview_passed"
-  | "final_review"
-  | "offer_sent"
-  | "hired"
-  | "rejected"
-  | "withdrawn";
+export type Job = Schemas["JobOut"];
+export type JobDetail = Schemas["JobDetailOut"];
+export type JobStatus = Job["status"];
+export type Criteria = Schemas["CriteriaOut"];
+export type EditableCriteria = Omit<Criteria, "id" | "job_id">;
 
-export const CANDIDATE_STAGES: CandidateStage[] = [
+export type Candidate = Schemas["CandidateOut"];
+export type CandidateDetail = Schemas["CandidateDetailOut"];
+export type CandidateStage = Candidate["stage"];
+export type RejectionReason = NonNullable<Candidate["rejection_reason"]>;
+export type ScoreStatus = Candidate["score_status"];
+export type CoverageRow = Schemas["RequirementCoverage"];
+export type Verdict = Schemas["VerdictOut"];
+export type StageEvent = Schemas["StageEventOut"];
+export type RejectedFile = Schemas["RejectedFile"];
+export type UploadResult = Schemas["UploadResult"];
+
+export type AutomationRule = Schemas["RuleOut"];
+export type SkillGap = Schemas["SkillGap"];
+export type FunnelStage = Schemas["FunnelStage"];
+export type JobSummary = Schemas["JobSummary"];
+export type Overview = Schemas["Overview"];
+export type Analytics = Schemas["Analytics"];
+/** Request bodies: fields with server-side defaults may be left out. */
+export type CandidateSearchRequest = Partial<Schemas["SearchRequest"]>;
+export type SearchHit = Schemas["SearchHit"];
+export type SearchResult = Schemas["SearchResult"];
+
+export type Health = Schemas["HealthOut"];
+export type Me = Schemas["MeOut"];
+export type AccountType = NonNullable<Me["account_type"]>;
+
+export type CV = Schemas["CVOut"];
+export type CVDetail = Schemas["CVDetailOut"];
+export type ParseStatus = CV["parse_status"];
+export type Assessment = Schemas["AssessmentOut"];
+export type AssessmentDetail = Schemas["AssessmentDetailOut"];
+export type AssessmentStatus = Assessment["status"];
+export type Review = Schemas["ReviewOut"];
+export type TailorEdit = Schemas["EditOut"];
+export type Tailored = Schemas["TailoredOut"];
+export type TailorStatus = Tailored["status"];
+export type EditStatus = TailorEdit["status"];
+export type Preview = Schemas["PreviewOut"];
+export type CoachUsage = Schemas["UsageOut"];
+
+// Display orders. `satisfies` keeps them in step with the generated unions.
+export const CANDIDATE_STAGES = [
   "new", "ai_screened", "qualified", "shortlisted", "assessment_pending",
   "assessment_passed", "interview_scheduled", "interview_passed",
   "final_review", "offer_sent", "hired", "rejected", "withdrawn",
-];
+] as const satisfies readonly CandidateStage[];
 
-// Ordered "happy path" (excludes rejected/withdrawn) — for funnel/board.
+// Ordered "happy path" (excludes rejected/withdrawn): for the funnel and board.
 export const FUNNEL_STAGES: CandidateStage[] = [
   "new", "ai_screened", "qualified", "shortlisted", "assessment_pending",
   "assessment_passed", "interview_scheduled", "interview_passed",
   "final_review", "offer_sent", "hired",
 ];
 
-export type RejectionReason =
-  | "low_ai_score"
-  | "missing_required_skills"
-  | "wrong_experience_level"
-  | "wrong_location"
-  | "country_restriction"
-  | "duplicate_application"
-  | "recruiter_decision";
-
-export const REJECTION_REASONS: RejectionReason[] = [
+export const REJECTION_REASONS = [
   "low_ai_score", "missing_required_skills", "wrong_experience_level",
   "wrong_location", "country_restriction", "duplicate_application",
   "recruiter_decision",
-];
+] as const satisfies readonly RejectionReason[];
 
-export type ScoreStatus =
-  | "pending"
-  | "processing"
-  | "scored"
-  | "failed"
-  | "filtered_out";
-
-export interface Criteria {
-  id: number;
-  job_id: number;
-  required_skills: string[];
-  preferred_skills: string[];
-  min_years: number;
-  must_haves: string[];
-  weights: Record<string, number>;
-  // Hiring rules (V2).
-  geo_allow: string[];
-  geo_block: string[];
-  min_degree: string | null;
-  preferred_universities: string[];
-  min_experience: number | null;
-  max_experience: number | null;
-  ranking_weights: Record<string, number>;
-}
-
-export type EditableCriteria = Omit<Criteria, "id" | "job_id">;
-
-/** Default criteria payload — includes the V2 hiring-rule fields. */
+/** Default criteria for a new role. */
 export const EMPTY_CRITERIA: EditableCriteria = {
   required_skills: [],
   preferred_skills: [],
@@ -89,320 +88,6 @@ export const EMPTY_CRITERIA: EditableCriteria = {
   max_experience: null,
   ranking_weights: {},
 };
-
-export interface Job {
-  id: number;
-  title: string;
-  jd_text: string;
-  status: JobStatus;
-  created_at: string;
-  candidate_count: number;
-}
-
-export interface JobDetail extends Job {
-  criteria: Criteria | null;
-}
-
-export interface Candidate {
-  id: number;
-  job_id: number;
-  filename: string;
-  ats_score: number | null;
-  job_match_pct: number | null;
-  overall_score: number | null;
-  ats_issues: string[];
-  matched_keywords: string[];
-  missing_keywords: string[];
-  reasoning: string;
-  stage: CandidateStage;
-  rejection_reason: RejectionReason | null;
-  assigned_recruiter_id: number | null;
-  score_status: ScoreStatus;
-  error: string;
-  created_at: string;
-  applied_at: string | null;
-  // ATS profile (V2).
-  country: string | null;
-  city: string | null;
-  experience_years: number | null;
-  education: string | null;
-  certifications: string[];
-  languages: string[];
-  expected_salary: number | null;
-  // Cascade telemetry.
-  tier_reached: number;
-  cache_hit: boolean;
-  est_cost_usd: number;
-}
-
-export interface CandidateDetail extends Candidate {
-  parsed_text: string;
-  /** Per requirement: how well the CV covers it, with the CV excerpt that matched. */
-  coverage: CoverageRow[];
-  /** Deep evaluation (only for strong candidates). */
-  evaluation: {
-    score: number;
-    verdicts: Verdict[];
-    strengths: string[];
-    concerns: string[];
-    reasoning: string;
-  } | null;
-}
-
-export interface StageEvent {
-  id: number;
-  from_stage: CandidateStage | null;
-  to_stage: CandidateStage;
-  reason: string;
-  rejection_reason?: RejectionReason | null;
-  by_user_id: string | null;
-  rule_id?: number | null;
-  at: string;
-}
-
-export interface SkillGap {
-  keyword: string;
-  /** A must-have for the role (any role, on the dashboard), not a nice-to-have. */
-  required: boolean;
-  count: number;
-  pct: number;
-  example_candidate_ids: number[];
-}
-
-export interface FunnelStage {
-  stage: string;
-  count: number;
-  conversion_from_prev: number | null;
-}
-
-export interface AutomationRule {
-  id: number;
-  name: string;
-  job_id: number | null;
-  trigger_json: Array<Record<string, unknown>>;
-  action_json: Record<string, unknown>;
-  enabled: boolean;
-  priority: number;
-}
-
-export interface JobSummary {
-  id: number;
-  title: string;
-  status: JobStatus;
-  total_candidates: number;
-  hired: number;
-  rejected: number;
-  avg_overall_score: number | null;
-}
-
-export interface Overview {
-  total_jobs: number;
-  active_jobs: number;
-  total_candidates: number;
-  total_hired: number;
-  total_rejected: number;
-  avg_overall_score: number | null;
-  top_missing_skills: SkillGap[];
-  by_country: Record<string, number>;
-  jobs: JobSummary[];
-}
-
-export interface CandidateSearchRequest {
-  query?: string;
-  job_id?: number | null;
-  skills?: string[];
-  country?: string | null;
-  city?: string | null;
-  min_experience?: number | null;
-  max_experience?: number | null;
-  education?: string | null;
-  min_score?: number | null;
-  max_score?: number | null;
-  stage?: CandidateStage | null;
-  applied_after?: string | null;
-  applied_before?: string | null;
-  max_salary?: number | null;
-  languages?: string[];
-  limit?: number;
-  offset?: number;
-}
-
-export interface Analytics {
-  job_id: number;
-  total: number;
-  scored: number;
-  pending: number;
-  filtered_out: number;
-  failed: number;
-  avg_overall_score: number | null;
-  avg_ats_score: number | null;
-  avg_job_match_pct: number | null;
-  stage_counts: Record<string, number>;
-  top_missing_keywords: { keyword: string; count: number }[];
-  skill_gaps: SkillGap[];
-  funnel: FunnelStage[];
-  score_distribution: Record<string, number>;
-  by_country: Record<string, number>;
-  by_city: Record<string, number>;
-  rejection_reasons: Record<string, number>;
-  tier_distribution: Record<string, number>;
-  cache_hit_rate: number;
-  est_total_cost_usd: number;
-}
-
-export interface Health {
-  status: string;
-  environment: string;
-  llm_enabled: boolean;
-}
-
-export type AccountType = "hr" | "candidate";
-
-/** GET /api/me: who is signed in, and their workspace for hiring accounts. */
-export interface Me {
-  user_id: string;
-  email: string | null;
-  account_type: AccountType | null;
-  needs_account_type: boolean;
-  workspace: { id: number; name: string; role: string } | null;
-}
-
-export interface RejectedFile {
-  filename: string;
-  reason: string;
-}
-
-export interface UploadResult {
-  created: Candidate[];
-  rejected: RejectedFile[];
-}
-
-export interface SearchHit extends Candidate {
-  relevance: number | null;
-  snippet: string | null;
-}
-
-export interface SearchResult {
-  total: number;
-  results: SearchHit[];
-  mode: "semantic" | "keyword" | "filters";
-}
-
-// ============================================================================ coach
-
-export type ParseStatus = "pending" | "parsed" | "failed";
-export type AssessmentStatus = "pending" | "processing" | "done" | "failed";
-export type TailorStatus = "pending" | "processing" | "ready" | "failed";
-export type EditStatus = "proposed" | "accepted" | "rejected" | "blocked";
-
-export interface CV {
-  id: number;
-  filename: string;
-  label: string | null;
-  kind: "pdf" | "docx";
-  size_bytes: number;
-  parse_status: ParseStatus;
-  parse_error: string;
-  page_count: number | null;
-  derived_from_id: number | null;
-  created_at: string;
-}
-
-export interface CVDetail extends CV {
-  text: string;
-}
-
-export interface Assessment {
-  id: number;
-  cv_document_id: number;
-  parent_id: number | null;
-  job_title: string;
-  status: AssessmentStatus;
-  error: string;
-  match_pct: number | null;
-  fit_score: number | null;
-  created_at: string;
-  completed_at: string | null;
-}
-
-export interface CoverageRow {
-  requirement: string;
-  kind: "required_skill" | "preferred_skill" | "must_have";
-  coverage: number;
-  evidence: string;
-  section: string;
-  stated: boolean;
-}
-
-export interface Verdict {
-  requirement: string;
-  met: "yes" | "partial" | "no";
-  evidence: string;
-}
-
-export interface Review {
-  score: number;
-  summary: string;
-  verdicts: Verdict[];
-  strengths: string[];
-  gaps: { requirement: string; severity: "missing" | "weak"; advice: string }[];
-  recommendations: {
-    priority: "high" | "medium" | "low";
-    title: string;
-    detail: string;
-    requirement: string;
-  }[];
-}
-
-export interface AssessmentDetail extends Assessment {
-  jd_text: string;
-  criteria: Partial<EditableCriteria> | null;
-  coverage: CoverageRow[];
-  keywords: { matched?: string[]; missing?: string[]; required_missing?: string[] };
-  quick: { score: number; ats_score: number; ats_issues: string[] } | null;
-  review: Review | null;
-  parent_fit_score: number | null;
-  tailored_id: number | null;
-}
-
-export interface TailorEdit {
-  id: string;
-  span_id: string;
-  page: number;
-  original: string;
-  proposed: string;
-  text: string;
-  reason: string;
-  requirement: string;
-  status: EditStatus;
-  problems: string[];
-  custom: boolean;
-}
-
-export interface Tailored {
-  id: number;
-  assessment_id: number;
-  source_document_id: number;
-  kind: "pdf" | "docx";
-  status: TailorStatus;
-  error: string;
-  edits: TailorEdit[];
-  created_at: string;
-}
-
-export interface Preview {
-  version: "original" | "tailored";
-  pages: { n: number; width: number; height: number }[];
-  highlights: { edit_id: string; status: EditStatus; page: number; rects: number[][] }[];
-}
-
-export interface CoachUsage {
-  assessments_used: number;
-  assessments_limit: number;
-  tailorings_used: number;
-  tailorings_limit: number;
-  period: string;
-}
 
 // ============================================================================ transport
 

@@ -4,6 +4,8 @@
   uv run python -m app.cli configure-worker --url URL
                                                     point Supabase's wake-up hook at the API
   uv run python -m app.cli drain                    run queued work now (no wake-up needed)
+  uv run python -m app.cli export-openapi           write openapi.json, the contract the
+                                                    frontend's types are generated from
 
 configure-worker needs WORKER_SECRET (same value the API runs with) and connects to
 DATABASE_URL. For local development the API runs on the host, so Supabase's database
@@ -11,7 +13,9 @@ container reaches it at http://host.docker.internal:8000/internal/worker.
 """
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
@@ -19,6 +23,19 @@ from app.core.config import get_settings
 from app.services.storage import MIME_BY_KIND, get_supabase_storage
 
 CRON_JOB = "orbittalent-worker"
+OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
+
+
+def openapi_text() -> str:
+    """The API contract as committed in backend/openapi.json (stable formatting)."""
+    from app.main import create_app
+
+    return json.dumps(create_app().openapi(), indent=2, ensure_ascii=False) + "\n"
+
+
+def export_openapi(out: Path) -> None:
+    out.write_text(openapi_text(), encoding="utf-8", newline="\n")
+    print(f"wrote {out}")
 
 
 def setup_storage() -> None:
@@ -83,11 +100,15 @@ def main(argv: list[str] | None = None) -> None:
     cw = sub.add_parser("configure-worker")
     cw.add_argument("--url", required=True, help="Public URL of POST /internal/worker")
     sub.add_parser("drain")
+    eo = sub.add_parser("export-openapi")
+    eo.add_argument("--out", type=Path, default=OPENAPI_PATH)
     args = parser.parse_args(argv)
     if args.cmd == "setup-storage":
         setup_storage()
     elif args.cmd == "configure-worker":
         configure_worker(args.url)
+    elif args.cmd == "export-openapi":
+        export_openapi(args.out)
     else:
         drain()
 

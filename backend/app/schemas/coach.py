@@ -1,19 +1,23 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.base import Out
+from app.schemas.candidates import RequirementCoverage, VerdictOut
 
 ParseStatus = Literal["pending", "parsed", "failed"]
 AssessmentStatus = Literal["pending", "processing", "done", "failed"]
 TailorStatus = Literal["pending", "processing", "ready", "failed"]
 EditStatus = Literal["proposed", "accepted", "rejected", "blocked"]
+DocKind = Literal["pdf", "docx"]
 
 
-class CVOut(BaseModel):
+class CVOut(Out):
     id: int
     filename: str
     label: str | None
-    kind: str
+    kind: DocKind
     size_bytes: int
     parse_status: ParseStatus
     parse_error: str
@@ -41,7 +45,7 @@ class AssessmentIn(BaseModel):
         return v.strip()
 
 
-class AssessmentOut(BaseModel):
+class AssessmentOut(Out):
     id: int
     cv_document_id: int
     parent_id: int | None
@@ -54,19 +58,66 @@ class AssessmentOut(BaseModel):
     completed_at: datetime | None
 
 
+class AssessmentCriteria(Out):
+    """What was read from the pasted job description."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    required_skills: list[str] = []
+    preferred_skills: list[str] = []
+    min_years: int = 0
+    must_haves: list[str] = []
+
+
+class KeywordsOut(Out):
+    matched: list[str] = []
+    missing: list[str] = []
+    required_missing: list[str] = []
+
+
+class QuickOut(Out):
+    score: float
+    ats_score: float
+    ats_issues: list[str] = []
+    model: str | None = None
+
+
+class GapOut(Out):
+    requirement: str
+    severity: Literal["missing", "weak"]
+    advice: str
+
+
+class RecommendationOut(Out):
+    priority: Literal["high", "medium", "low"]
+    title: str
+    detail: str
+    requirement: str = ""
+
+
+class ReviewOut(Out):
+    score: float
+    summary: str
+    verdicts: list[VerdictOut] = []
+    strengths: list[str] = []
+    gaps: list[GapOut] = []
+    recommendations: list[RecommendationOut] = []
+    model: str | None = None
+
+
 class AssessmentDetailOut(AssessmentOut):
     jd_text: str
-    criteria: dict[str, Any] | None
-    coverage: list[dict[str, Any]]
-    keywords: dict[str, Any]
-    quick: dict[str, Any] | None
-    review: dict[str, Any] | None
+    criteria: AssessmentCriteria | None
+    coverage: list[RequirementCoverage]
+    keywords: KeywordsOut
+    quick: QuickOut | None
+    review: ReviewOut | None
     # For a re-assessment of a tailored CV: the original's fit, to show the change.
     parent_fit_score: float | None = None
     tailored_id: int | None = None
 
 
-class EditOut(BaseModel):
+class EditOut(Out):
     id: str
     span_id: str
     page: int
@@ -80,11 +131,11 @@ class EditOut(BaseModel):
     custom: bool
 
 
-class TailoredOut(BaseModel):
+class TailoredOut(Out):
     id: int
     assessment_id: int
     source_document_id: int
-    kind: str
+    kind: DocKind
     status: TailorStatus
     error: str
     edits: list[EditOut]
@@ -96,26 +147,26 @@ class EditAction(BaseModel):
     text: str | None = Field(None, max_length=2000)
 
 
-class Highlight(BaseModel):
+class Highlight(Out):
     edit_id: str
     status: EditStatus
     page: int
     rects: list[list[float]]
 
 
-class PreviewPage(BaseModel):
+class PreviewPage(Out):
     n: int
     width: float
     height: float
 
 
-class PreviewOut(BaseModel):
+class PreviewOut(Out):
     version: Literal["original", "tailored"]
     pages: list[PreviewPage]
     highlights: list[Highlight]
 
 
-class UsageOut(BaseModel):
+class UsageOut(Out):
     assessments_used: int
     assessments_limit: int
     tailorings_used: int

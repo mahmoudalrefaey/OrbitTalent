@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel
+from app.schemas.base import Out
 
 CandidateStage = Literal[
     "new",
@@ -19,9 +19,19 @@ CandidateStage = Literal[
     "withdrawn",
 ]
 ScoreStatus = Literal["pending", "processing", "scored", "failed", "filtered_out"]
+RejectionReason = Literal[
+    "low_ai_score",
+    "missing_required_skills",
+    "wrong_experience_level",
+    "wrong_location",
+    "country_restriction",
+    "duplicate_application",
+    "recruiter_decision",
+]
+RequirementKind = Literal["required_skill", "preferred_skill", "must_have"]
 
 
-class CandidateOut(BaseModel):
+class CandidateOut(Out):
     """Matches the frontend's Candidate type. Score and profile fields stay empty until the
     scoring cascade (Phase 4) fills them."""
 
@@ -29,7 +39,7 @@ class CandidateOut(BaseModel):
     job_id: int
     filename: str
     stage: CandidateStage
-    rejection_reason: str | None
+    rejection_reason: RejectionReason | None
     score_status: ScoreStatus
     error: str
     created_at: datetime
@@ -54,26 +64,43 @@ class CandidateOut(BaseModel):
     est_cost_usd: float = 0.0
 
 
-class RequirementCoverage(BaseModel):
+class RequirementCoverage(Out):
     requirement: str
-    kind: str
+    kind: RequirementKind
     coverage: float  # 0-1
     evidence: str
     section: str
     stated: bool  # the CV states it literally (vs. a semantic match)
 
 
+class VerdictOut(Out):
+    requirement: str
+    met: Literal["yes", "partial", "no"]
+    evidence: str = ""
+
+
+class EvaluationOut(Out):
+    """The T3 deep evaluation, as stored."""
+
+    score: float
+    verdicts: list[VerdictOut] = []
+    strengths: list[str] = []
+    concerns: list[str] = []
+    reasoning: str = ""
+    model: str | None = None
+
+
 class CandidateDetailOut(CandidateOut):
     parsed_text: str
     coverage: list[RequirementCoverage] = []
-    evaluation: dict[str, Any] | None = None  # T3: verdicts, strengths, concerns
+    evaluation: EvaluationOut | None = None  # T3, only for strong candidates
 
 
-class RejectedFile(BaseModel):
+class RejectedFile(Out):
     filename: str
     reason: str
 
 
-class UploadResult(BaseModel):
+class UploadResult(Out):
     created: list[CandidateOut]
     rejected: list[RejectedFile]

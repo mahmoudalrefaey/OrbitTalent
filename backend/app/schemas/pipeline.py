@@ -4,17 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.candidates import CandidateOut, CandidateStage
-
-RejectionReason = Literal[
-    "low_ai_score",
-    "missing_required_skills",
-    "wrong_experience_level",
-    "wrong_location",
-    "country_restriction",
-    "duplicate_application",
-    "recruiter_decision",
-]
+from app.schemas.base import Out
+from app.schemas.candidates import CandidateOut, CandidateStage, RejectionReason
 
 
 class StageChange(BaseModel):
@@ -23,12 +14,12 @@ class StageChange(BaseModel):
     rejection_reason: RejectionReason | None = None
 
 
-class StageEventOut(BaseModel):
+class StageEventOut(Out):
     id: int
     from_stage: CandidateStage | None
     to_stage: CandidateStage
     reason: str
-    rejection_reason: str | None
+    rejection_reason: RejectionReason | None
     by_user_id: UUID | None
     rule_id: int | None
     at: datetime
@@ -60,7 +51,7 @@ class BulkAction(BaseModel):
         return self
 
 
-class BulkResult(BaseModel):
+class BulkResult(Out):
     action: str
     updated: int = 0
     skipped: list[int] = []
@@ -142,7 +133,7 @@ class RuleIn(BaseModel):
         return v
 
 
-class RuleOut(BaseModel):
+class RuleOut(Out):
     id: int
     name: str
     job_id: int | None
@@ -157,6 +148,6 @@ class ApplyRules(BaseModel):
     rule_ids: list[int] | None = Field(None, max_length=100)
 
 
-class ApplyResult(BaseModel):
+class ApplyResult(Out):
     applied: int
     matched_candidate_ids: list[int]

@@ -88,9 +88,9 @@ Test names below are in `backend/tests/`. Checked on 2026-12-27 at the Phase 10 
 | ARCH-04 | Stringly-typed JSON contracts | Fixed | Stored JSON (criteria, rules, edits) and every AI answer go through Pydantic models |
 | ARCH-05 | Business logic in routers | Mitigated | Scoring, coach, automation, analytics and search live in `app/services/`. `routers/me_coach.py` still holds the preview/export glue and could be split. |
 | ARCH-06 | Fabricated scores for filtered candidates | Fixed | Filtered candidates keep `overall_score = None` and are labelled as filtered |
-| ARCH-07 | Hand-maintained API contract | Open | `frontend/src/api/client.ts` is still written by hand. Generating types from `/openapi.json` (for example with openapi-typescript) is the follow-up. |
+| ARCH-07 | Hand-maintained API contract | Tested | `backend/openapi.json` is the contract (`python -m app.cli export-openapi`). `test_committed_openapi_matches_the_app` fails if it's stale. The frontend's types are generated from it (`npm run gen:api`), and CI fails if they drift (`npm run check:api`). |
 | ARCH-08 | No stage transition model | Tested | `services/pipeline.py` (terminal stages, history); `test_stage_moves_and_history`, `test_same_stage_is_a_no_op` |
-| ARCH-09 | Dead, stale and legacy code | Open | `legacy/backend/` is kept as reference until launch, then deleted (plan). Every frontend page is routed. |
+| ARCH-09 | Dead, stale and legacy code | Fixed | `legacy/backend/` deleted (still in git history). Every frontend page is routed. |
 | ARCH-10 | Documentation drift | Fixed | Phase 10: root README rewritten for v2; `backend/README.md` and `frontend/README.md` cover setup |
 | ARCH-11 | Testing gaps and fragility | Mitigated | 182 backend tests, including golden sets, isolation and guardrails. The frontend has type checks and a build but no automated UI tests; the e2e runs were done by hand (Phase 8). |
 | ARCH-12 | No enforced tooling | Fixed | CI: ruff, format check, pytest, pip-audit, Docker build (backend); tsc, build, npm audit (frontend) |
@@ -99,7 +99,6 @@ Test names below are in `backend/tests/`. Checked on 2026-12-27 at the Phase 10 
 
 ## Summary
 
-- 65 findings: 24 tested, 25 fixed, 7 N/A by design, 7 mitigated, 2 open.
-- Open: ARCH-07 (generated API types) and ARCH-09 (delete `legacy/` before launch).
+- 65 findings: 25 tested, 26 fixed, 7 N/A by design, 7 mitigated, 0 open.
 - Left for deploy (Phase 9): request IDs and metrics (PERF-12), the dedicated DB role, and the
   worker secret in Vault.

@@ -24,6 +24,11 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 enables pg_net and pg_cron and points Supabase's wake-up hook at the API. Without it, run
 queued work by hand with `uv run python -m app.cli drain`.
 
+The API contract lives in `openapi.json`. After changing a request or response model, run
+`uv run python -m app.cli export-openapi` and regenerate the frontend's types (see
+`frontend/README.md`). A test fails if the committed file is stale. Response models inherit from
+`app.schemas.base.Out`, which marks fields with defaults as required in the contract.
+
 - API docs: http://localhost:8000/docs (disabled in production)
 - Supabase Studio: http://127.0.0.1:54323 · Mailpit (local email inbox): http://127.0.0.1:54324
 

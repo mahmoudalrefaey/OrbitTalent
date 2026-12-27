@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.core.security import AccountType, Principal
 from app.models import Membership, Workspace
+from app.schemas.base import Out
 from app.services.accounts import claim_account_type, ensure_profile
 from app.services.supabase_admin import AuthAdmin, get_auth_admin
 from app.tenancy import DB, get_principal
@@ -14,13 +15,13 @@ from app.tenancy import DB, get_principal
 router = APIRouter(prefix="/me", tags=["me"])
 
 
-class WorkspaceOut(BaseModel):
+class WorkspaceOut(Out):
     id: int
     name: str
     role: str
 
 
-class MeOut(BaseModel):
+class MeOut(Out):
     user_id: UUID
     email: str | None
     account_type: AccountType | None
@@ -33,7 +34,7 @@ class AccountTypeIn(BaseModel):
     account_type: AccountType
 
 
-class AccountTypeOut(BaseModel):
+class AccountTypeOut(Out):
     account_type: AccountType
     # The client must refresh its session so the new claim appears in the access token.
     refresh_session: bool = True

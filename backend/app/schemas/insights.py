@@ -3,7 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.base import Out
 from app.schemas.candidates import CandidateOut, CandidateStage, RequirementCoverage
+from app.schemas.jobs import JobStatus
 
 
 class SearchRequest(BaseModel):
@@ -31,7 +33,7 @@ class SearchHit(CandidateOut):
     snippet: str | None = None  # best-matching CV excerpt
 
 
-class SearchResult(BaseModel):
+class SearchResult(Out):
     total: int
     results: list[SearchHit]
     # semantic = embeddings + full text; keyword = full text only (AI unavailable or busy)
@@ -42,7 +44,7 @@ class CompareItem(CandidateOut):
     coverage: list[RequirementCoverage] = []
 
 
-class SkillGap(BaseModel):
+class SkillGap(Out):
     keyword: str
     required: bool = False
     count: int
@@ -50,18 +52,18 @@ class SkillGap(BaseModel):
     example_candidate_ids: list[int]
 
 
-class FunnelStage(BaseModel):
+class FunnelStage(Out):
     stage: str
     count: int
     conversion_from_prev: float | None
 
 
-class KeywordCount(BaseModel):
+class KeywordCount(Out):
     keyword: str
     count: int
 
 
-class Analytics(BaseModel):
+class Analytics(Out):
     job_id: int
     total: int
     scored: int
@@ -84,17 +86,17 @@ class Analytics(BaseModel):
     est_total_cost_usd: float
 
 
-class JobSummary(BaseModel):
+class JobSummary(Out):
     id: int
     title: str
-    status: str
+    status: JobStatus
     total_candidates: int
     hired: int
     rejected: int
     avg_overall_score: float | None
 
 
-class Overview(BaseModel):
+class Overview(Out):
     total_jobs: int
     active_jobs: int
     total_candidates: int

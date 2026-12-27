@@ -2,9 +2,9 @@ name: frontend
 
 on:
   push:
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+    paths: ["frontend/**", "backend/openapi.json", ".github/workflows/frontend.yml"]
   pull_request:
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+    paths: ["frontend/**", "backend/openapi.json", ".github/workflows/frontend.yml"]
 
 jobs:
   check:
@@ -20,6 +20,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      # The API types must match the backend's contract (backend/openapi.json).
+      - run: npm run check:api
       - run: npx tsc --noEmit
       - run: npm run build
       - run: test -s dist/_headers  # the CSP file Cloudflare Pages serves
