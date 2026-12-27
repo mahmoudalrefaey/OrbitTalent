@@ -107,6 +107,21 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
   free tier the estimate is $0.
 - `score_runs` keeps one row per tier per candidate (score, model, tokens, cached, cost).
 
+## Pipeline and automation
+
+- Stages follow the frontend's list. Any active stage can move to any other active stage or
+  to hired/rejected/withdrawn. Rejected/withdrawn can be reopened; hired can only become
+  withdrawn. Every change is a `stage_events` row with its reason, the person (or NULL for the
+  system and automation) and the rule that caused it.
+- `PATCH /api/hr/candidates/{id}/stage`, `GET .../history`, `PATCH /api/hr/candidates/{id}`
+  (profile corrections only, never scores), and `POST /api/hr/candidates/bulk` (move_stage,
+  reject, shortlist, export; skipped ids are returned).
+- Automation rules (`/api/hr/automation-rules`) are validated on save: known fields and
+  operators, typed values, real actions (`shortlist` is a real move). A rule's job must belong
+  to the same workspace. They run after every CV finishes scoring, in priority order; the first
+  rule that changes the stage wins, and hired/rejected/withdrawn candidates are never touched.
+  A rule that can't apply is logged and skipped; it never fails scoring.
+
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.

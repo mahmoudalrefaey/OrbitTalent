@@ -5,7 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.limits import BodySizeLimit
-from app.routers import health, hr_candidates, hr_jobs, hr_workspace, internal, me
+from app.routers import (
+    health,
+    hr_automation,
+    hr_candidates,
+    hr_jobs,
+    hr_pipeline,
+    hr_workspace,
+    internal,
+    me,
+)
 
 
 def create_app() -> FastAPI:
@@ -33,7 +42,9 @@ def create_app() -> FastAPI:
         me.router,
         hr_workspace.router,
         hr_jobs.router,
+        hr_pipeline.router,  # before hr_candidates: /candidates/bulk vs /candidates/{id}
         hr_candidates.router,
+        hr_automation.router,
     ):
         app.include_router(router, prefix="/api")
     app.include_router(internal.router)

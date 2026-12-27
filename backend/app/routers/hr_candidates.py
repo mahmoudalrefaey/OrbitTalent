@@ -20,7 +20,7 @@ from app.schemas.candidates import (
     ScoreStatus,
     UploadResult,
 )
-from app.services import parsing, quotas
+from app.services import parsing, pipeline, quotas
 from app.services.candidates import enqueue_object_deletion, enqueue_processing
 from app.services.storage import MIME_BY_KIND, Storage, StorageUnavailable, get_storage
 from app.tenancy import DB, HR, HRContext
@@ -166,6 +166,9 @@ def upload_cvs(
             rejected.append(RejectedFile(filename=name, reason=DUPLICATE))
             orphaned.append(path)
             continue
+        pipeline.record(
+            db, cand, None, "new", reason="CV uploaded", by_user_id=ctx.principal.user_id
+        )
         created.append(cand)
 
     enqueue_processing(db, [c.id for c in created])

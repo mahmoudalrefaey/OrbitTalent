@@ -6,6 +6,7 @@ raises (the job retries and the candidate is eventually marked failed): it is ne
 into a score or a rejection (audit BUG-01/02).
 """
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Candidate, CVChunk, CVDocument, Job, JobCriteria, JobRequirement, ScoreRun
-from app.services import quotas, usage
+from app.services import automation, pipeline, quotas, usage
 from app.services.ai.calls import Answer, cached_json, worker_quota
 from app.services.ai.gemini import LLM
 from app.services.cascade import hybrid, keywords
@@ -32,6 +33,8 @@ from app.services.cascade.llm_tiers import (
 )
 from app.services.queue import Permanent
 from app.services.worker_deps import WorkerDeps
+
+log = logging.getLogger(__name__)
 
 _LEXICAL = text(
     """
@@ -99,12 +102,18 @@ def _llm_run(
     c.est_cost_usd = round((c.est_cost_usd or 0) + ans.cost_usd, 6)
 
 
-def _finish(c: Candidate, status: str) -> None:
+def _finish(db: Session, c: Candidate, status: str) -> None:
     c.score_status = status
     c.scored_at = _now()
     c.pipeline_step = "scored"
     if status == "scored" and c.stage == "new":
-        c.stage = "ai_screened"
+        pipeline.change_stage(db, c, "ai_screened", reason="AI screening finished")
+    # Rules run on every finished CV (scored or filtered). A broken rule must never fail
+    # scoring, so anything unexpected is logged and skipped.
+    try:
+        automation.run(db, c, automation.rules_for(db, c.workspace_id, c.job_id))
+    except Exception:
+        log.exception("automation failed for candidate %s", c.id)
 
 
 def job_context(job: Job, crit: JobCriteria) -> JobContext:
@@ -193,7 +202,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
             "Filtered at the keyword check: the CV doesn't mention enough of the required "
             f"skills. Missing: {', '.join(gate.missing)}."
         )
-        _finish(cand, "filtered_out")
+        _finish(db, cand, "filtered_out")
         return
     _run(
         db,
@@ -246,7 +255,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
             f"Filtered at requirement matching: {t1.match_pct:.0f}% of the job's requirements "
             f"are covered. Weak or missing: {', '.join(weak[:8])}."
         )
-        _finish(cand, "filtered_out")
+        _finish(db, cand, "filtered_out")
         return
     _run(db, cand, 1, "passed", t1.match_pct)
     db.commit()
@@ -316,4 +325,4 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
         cand.reasoning = d.reasoning[:3000]
         cand.overall_score = combine(t1.match_pct, deep_score)
 
-    _finish(cand, "scored")
+    _finish(db, cand, "scored")
