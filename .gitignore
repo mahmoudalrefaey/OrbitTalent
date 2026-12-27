@@ -24,3 +24,10 @@ tmp/
 .DS_Store
 .vscode/
 .idea/
+
+# Supabase local CLI state
+supabase/.temp/
+supabase/.branches/
+
+# Python tooling
+.ruff_cache/
