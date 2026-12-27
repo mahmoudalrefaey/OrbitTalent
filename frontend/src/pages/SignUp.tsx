@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Mail,
@@ -14,9 +14,11 @@ import {
   ArrowRight,
   ArrowLeft,
   ShieldCheck,
+  Search,
+  MailCheck,
 } from "lucide-react";
-import { ApiError } from "@/api/client";
-import { useAuth } from "@/context/auth";
+import type { AccountType } from "@/api/client";
+import { homeFor, useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label, Progress } from "@/components/ui/misc";
@@ -27,11 +29,18 @@ import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const VALUE_PROPS = [
-  "Set up your first role and meet candidates in minutes",
-  "Every fit comes with its reasons, so you can explain decisions",
-  "Your roles and candidates stay private to your team",
-];
+const VALUE_PROPS: Record<AccountType, string[]> = {
+  hr: [
+    "Set up your first role and meet candidates in minutes",
+    "Every fit comes with its reasons, so you can explain decisions",
+    "Your roles and candidates stay private to your team",
+  ],
+  candidate: [
+    "See how your CV fits a job, requirement by requirement",
+    "Get concrete, honest suggestions, never invented experience",
+    "Your CVs are private: no employer can see them",
+  ],
+};
 
 const STRENGTH_LABELS = ["Weak", "Weak", "Fair", "Good", "Strong"] as const;
 
@@ -46,19 +55,35 @@ function scorePassword(pw: string): number {
   return score;
 }
 
-function BrandPanel() {
-  return (
+function BrandPanel({ type }: { type: AccountType }) {
+  return type === "hr" ? (
     <AuthBrandPanel
       headline="Find the people who fit, faster."
       subline="OrbitTalent reads every CV and explains who lines up with your role, so you spend your time talking to the right people."
-      points={VALUE_PROPS}
+      points={VALUE_PROPS.hr}
+    />
+  ) : (
+    <AuthBrandPanel
+      headline="Make your CV fit the job you want."
+      subline="Paste a job description and OrbitTalent shows what your CV already covers, what's missing, and how to say it better, in your own words and your own layout."
+      points={VALUE_PROPS.candidate}
     />
   );
 }
 
+const TYPES: { value: AccountType; label: string; hint: string; icon: typeof Briefcase }[] = [
+  { value: "hr", label: "I'm hiring", hint: "Screen and rank CVs for your roles", icon: Briefcase },
+  { value: "candidate", label: "I'm job hunting", hint: "Check and tailor your own CV", icon: Search },
+];
+
 export default function SignUp() {
   const { user, register } = useAuth();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const [accountType, setAccountType] = useState<AccountType>(
+    params.get("as") === "candidate" ? "candidate" : "hr"
+  );
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -81,7 +106,7 @@ export default function SignUp() {
   const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (user) nav("/app", { replace: true });
+    if (user) nav(homeFor(user), { replace: true });
   }, [user, nav]);
 
   const emailValid = EMAIL_RE.test(email);
@@ -111,6 +136,11 @@ export default function SignUp() {
     setTouched({ email: true, password: true });
     setFormError(null);
     if (!canContinue) return;
+    // Job seekers have nothing more to fill in.
+    if (accountType === "candidate") {
+      createAccount();
+      return;
+    }
     setDirection(1);
     setStep(2);
   }
@@ -124,17 +154,24 @@ export default function SignUp() {
     setFormError(null);
     setSubmitting(true);
     try {
-      await register(email.trim(), password, name.trim());
-      nav("/onboarding", { replace: true });
+      const { needsConfirmation } = await register(
+        email.trim(),
+        password,
+        name.trim(),
+        accountType
+      );
+      if (needsConfirmation) {
+        setSentTo(email.trim());
+        return;
+      }
+      nav(accountType === "candidate" ? "/me" : "/onboarding", { replace: true });
     } catch (err) {
-      const isConflict =
-        err instanceof ApiError && err.status === 409;
       setFormError(
         err instanceof Error
           ? err.message
           : "Something went wrong. Please try again."
       );
-      if (isConflict || (err instanceof Error && /already registered/i.test(err.message))) {
+      if (err instanceof Error && /already in use/i.test(err.message)) {
         setEmailConflict(true);
         setDirection(-1);
         setStep(1);
@@ -160,7 +197,7 @@ export default function SignUp() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <BrandPanel />
+      <BrandPanel type={accountType} />
 
       {/* Form side */}
       <div className="relative flex w-full flex-col lg:w-1/2">
@@ -184,13 +221,33 @@ export default function SignUp() {
               <Logo variant="full" height={32} />
             </Link>
 
+            {sentTo ? (
+              <div role="status" className="space-y-4">
+                <MailCheck className="h-10 w-10 text-primary" aria-hidden />
+                <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                  Check your email
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  We sent a confirmation link to <span className="font-medium text-foreground">{sentTo}</span>.
+                  Open it on this device to finish creating your account. It can take a minute to arrive;
+                  check your spam folder too.
+                </p>
+                <Link
+                  to="/signin"
+                  className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Back to sign in
+                </Link>
+              </div>
+            ) : (
+            <>
             {/* Header + step indicator */}
             <div className="mb-6">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Step {step} of 2
+                  {accountType === "hr" ? `Step ${step} of 2` : "Job seeker account"}
                 </span>
-                <div className="flex gap-1.5">
+                <div className={cn("flex gap-1.5", accountType === "candidate" && "hidden")}>
                   <span
                     className={cn(
                       "h-1.5 w-8 rounded-full transition-colors",
@@ -255,6 +312,39 @@ export default function SignUp() {
                       noValidate
                       className="space-y-5"
                     >
+                      {/* Account type */}
+                      <fieldset className="space-y-1.5">
+                        <legend className="mb-1.5 text-sm font-medium text-foreground">
+                          What brings you here?
+                        </legend>
+                        <div className="grid grid-cols-2 gap-2">
+                          {TYPES.map((t) => (
+                            <label
+                              key={t.value}
+                              className={cn(
+                                "flex cursor-pointer flex-col gap-1 rounded-lg border px-3 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring",
+                                accountType === t.value
+                                  ? "border-primary bg-primary-tint text-primary-tint-foreground"
+                                  : "border-border hover:bg-secondary"
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="account-type"
+                                value={t.value}
+                                checked={accountType === t.value}
+                                onChange={() => setAccountType(t.value)}
+                                className="sr-only"
+                              />
+                              <span className="flex items-center gap-2 text-sm font-semibold">
+                                <t.icon className="h-4 w-4" aria-hidden /> {t.label}
+                              </span>
+                              <span className="text-xs text-muted-foreground">{t.hint}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+
                       {/* Name */}
                       <div className="space-y-1.5">
                         <Label htmlFor="name">
@@ -287,7 +377,7 @@ export default function SignUp() {
                             ref={emailRef}
                             type="email"
                             autoComplete="email"
-                            placeholder="you@company.com"
+                            placeholder={accountType === "hr" ? "you@company.com" : "you@example.com"}
                             className={cn(
                               "pl-9",
                               emailConflict &&
@@ -416,10 +506,26 @@ export default function SignUp() {
                         type="submit"
                         size="lg"
                         className="w-full"
-                        disabled={!canContinue}
+                        disabled={!canContinue || submitting}
                       >
-                        Continue
-                        <ArrowRight className="h-4 w-4" />
+                        {accountType === "candidate" ? (
+                          submitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Creating account…
+                            </>
+                          ) : (
+                            <>
+                              Create account
+                              <ArrowRight className="h-4 w-4" />
+                            </>
+                          )
+                        ) : (
+                          <>
+                            Continue
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
                       </Button>
                     </form>
                   </motion.div>
@@ -543,6 +649,8 @@ export default function SignUp() {
                 Sign in
               </Link>
             </p>
+            </>
+            )}
           </motion.div>
         </div>
       </div>

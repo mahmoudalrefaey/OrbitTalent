@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { Link, NavLink, useParams } from "react-router-dom";
+import { PageOutlet } from "@/components/page-outlet";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { api, type JobStatus } from "@/api/client";
@@ -75,7 +76,7 @@ export function JobLayout() {
         </ul>
       </nav>
 
-      <Outlet />
+      <PageOutlet />
     </div>
   );
 }

@@ -82,9 +82,8 @@ export default function Onboarding() {
     setError("");
     setBusy(true);
     try {
-      const c = await api.extractCriteria(jobId, jd);
-      const { id: _i, job_id: _j, ...rest } = c;
-      setCrit(rest);
+      const { model: _m, ...proposal } = await api.extractCriteria(jobId, jd);
+      setCrit(proposal);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -111,8 +110,10 @@ export default function Onboarding() {
     setError("");
     setBusy(true);
     try {
-      const created = await api.uploadCandidates(jobId, files);
+      const { created, rejected } = await api.uploadCandidates(jobId, files);
       setUploaded(created.map((c) => c.filename));
+      if (rejected.length > 0)
+        setError(rejected.map((r) => `${r.filename}: ${r.reason}`).join(" "));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -365,7 +366,7 @@ export default function Onboarding() {
                     <div>
                       <h2 className="text-xl font-semibold">Upload CVs</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Drop in résumés as PDF, DOCX or TXT. We'll score and rank
+                        Drop in résumés as PDF or DOCX. We'll score and rank
                         them with the cascade.
                       </p>
                     </div>
@@ -387,14 +388,14 @@ export default function Onboarding() {
                           Click to upload, or drag &amp; drop
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          PDF, DOCX or TXT — multiple files supported
+                          PDF or DOCX · up to 5 MB each · 10 at a time
                         </p>
                       </div>
                       <Input
                         id="cv-upload"
                         type="file"
                         multiple
-                        accept=".pdf,.docx,.txt"
+                        accept=".pdf,.docx"
                         className="hidden"
                         onChange={(e) => void handleUpload(e.target.files)}
                       />

@@ -10,7 +10,7 @@ import {
   Loader2,
   ArrowRight,
 } from "lucide-react";
-import { useAuth } from "@/context/auth";
+import { homeFor, useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
@@ -49,7 +49,7 @@ export default function SignIn() {
 
   // Already authenticated → bounce to the app.
   useEffect(() => {
-    if (user) nav("/app", { replace: true });
+    if (user) nav(homeFor(user), { replace: true });
   }, [user, nav]);
 
   const emailError =
@@ -71,8 +71,10 @@ export default function SignIn() {
 
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      nav(from || "/app", { replace: true });
+      const u = await login(email.trim(), password);
+      const home = homeFor(u);
+      // Only return to a page in this person's own area.
+      nav(from && from.startsWith(home) ? from : home, { replace: true });
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Something went wrong. Please try again."

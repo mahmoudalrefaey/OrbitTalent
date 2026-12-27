@@ -175,8 +175,10 @@ function Funnel({ a }: { a: Analytics }) {
     const pct = steps[i].movedOn!;
     if (!worst || pct < worst.pct) worst = { from: label(steps[i - 1].stage), to: label(steps[i].stage), pct };
   }
-  const takeaway = worst
+  const takeaway = worst && worst.pct < 100
     ? `The biggest drop is from ${worst.from} to ${worst.to}: ${worst.pct}% move on.`
+    : worst
+    ? `Nobody has dropped out yet: everyone who reached ${worst.from} moved on to ${worst.to}.`
     : `${a.total} ${a.total === 1 ? "person" : "people"} so far, ${a.scored} of them fully assessed.`;
 
   return (
@@ -217,12 +219,16 @@ function Funnel({ a }: { a: Analytics }) {
 function SkillGapsPanel({ a, jobId }: { a: Analytics; jobId: number }) {
   const gaps = a.skill_gaps.length
     ? a.skill_gaps
-    : a.top_missing_keywords.map((m) => ({ keyword: m.keyword, count: m.count, pct: 0, example_candidate_ids: [] }));
+    : a.top_missing_keywords.map((m) => ({ keyword: m.keyword, required: false, count: m.count, pct: 0, example_candidate_ids: [] }));
   const top = gaps.slice(0, 10);
   const max = top[0]?.count ?? 1;
   const lead = top[0];
   const takeaway = lead
-    ? `${lead.pct ? `${lead.pct}% of people` : `${lead.count} people`} don't list ${lead.keyword}. If it can be learned on the job, consider making it a nice-to-have.`
+    ? `${lead.pct ? `${lead.pct}% of people` : `${lead.count} people`} don't list ${lead.keyword}.${
+        lead.required
+          ? " If it can be learned on the job, consider making it a nice-to-have."
+          : " It's already a nice-to-have, so it lowers fit a little but doesn't rule anyone out."
+      }`
     : "No skill gaps yet. Everyone covers what the role asks for.";
 
   return (

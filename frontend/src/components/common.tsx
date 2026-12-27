@@ -62,9 +62,9 @@ export function StageBadge({ stage, className }: { stage: CandidateStage; classN
   );
 }
 
-/** Kept for existing call sites: overall score (0–10) shown as a fit label. */
+/** Overall score (0–100) shown as a fit label. */
 export function ScoreBadge({ score }: { score: number | null }) {
-  return <FitBadge value={score == null ? null : Math.round(score * 10)} />;
+  return <FitBadge value={score == null ? null : Math.round(score)} />;
 }
 
 export function Meter({ value, label }: { value: number | null; label: string }) {

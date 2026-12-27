@@ -9,15 +9,24 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Big libraries change rarely: own chunks so a redeploy doesn't re-download them.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("@supabase")) return "supabase";
+          if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) return "motion";
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@tanstack)\//.test(id)) return "react";
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
-    // Proxy API calls to the FastAPI backend during dev.
+    // Dev: proxy /api to the FastAPI backend (its routes already start with /api).
     proxy: {
-      "/api": {
-        target: "http://localhost:8000",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ""),
-      },
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
     },
   },
 });

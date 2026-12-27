@@ -3,68 +3,186 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { api, ApiError, type User } from "@/api/client";
+import type { Session } from "@supabase/supabase-js";
+import { api, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
+import { supabase } from "@/lib/supabase";
+
+/** The signed-in person, as the app shows them. */
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  account_type: AccountType | null;
+  needs_account_type: boolean;
+  workspace: Me["workspace"];
+}
 
 interface AuthCtx {
   user: User | null;
-  loading: boolean; // true while hydrating the session on first load
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
+  loading: boolean; // true while the session is being restored
+  login: (email: string, password: string) => Promise<User>;
+  /** Returns needsConfirmation=true when the person must click the link in their email first. */
+  register: (
+    email: string,
+    password: string,
+    name: string,
+    accountType: AccountType
+  ) => Promise<{ needsConfirmation: boolean }>;
+  chooseAccountType: (t: AccountType) => Promise<User>;
   logout: () => Promise<void>;
+  refresh: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthCtx | undefined>(undefined);
+
+/** Where a person lands after signing in. */
+export function homeFor(user: User | null): string {
+  if (!user) return "/signin";
+  if (user.needs_account_type) return "/welcome";
+  return user.account_type === "candidate" ? "/me" : "/app";
+}
+
+/** Supabase's English error messages, in OrbitTalent's voice. */
+export function authMessage(err: unknown): string {
+  const code = (err as { code?: string } | null)?.code;
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (code === "invalid_credentials" || /invalid login credentials/i.test(msg))
+    return "That email and password don't match. Check them and try again.";
+  if (code === "email_not_confirmed" || /email not confirmed/i.test(msg))
+    return "Confirm your email first: open the link we sent you, then sign in.";
+  if (code === "user_already_exists" || /already registered/i.test(msg))
+    return "This email is already in use.";
+  if (code === "over_email_send_rate_limit" || /rate limit/i.test(msg))
+    return "Too many attempts. Wait a minute and try again.";
+  if (code === "weak_password") return "Choose a stronger password (at least 8 characters).";
+  return msg || "Something went wrong. Please try again.";
+}
+
+function toUser(me: Me, session: Session): User {
+  const meta = session.user.user_metadata ?? {};
+  return {
+    id: me.user_id,
+    email: me.email ?? session.user.email ?? "",
+    name: typeof meta.name === "string" ? meta.name : "",
+    account_type: me.account_type,
+    needs_account_type: me.needs_account_type,
+    workspace: me.workspace,
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Hydrate from the session cookie once on mount.
+  const load = useCallback(async (session: Session | null): Promise<User | null> => {
+    if (!session) {
+      setUser(null);
+      return null;
+    }
+    try {
+      const u = toUser(await api.me(), session);
+      setUser(u);
+      return u;
+    } catch (e) {
+      console.error("could not load your account", e);
+      setUser(null);
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    api
-      .me()
-      .then((u) => active && setUser(u))
-      .catch((e) => {
-        // 401 just means "not logged in" — anything else is unexpected.
-        if (!(e instanceof ApiError && e.status === 401)) {
-          console.error("auth hydrate failed", e);
-        }
-        if (active) setUser(null);
-      })
-      .finally(() => active && setLoading(false));
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      load(data.session).finally(() => active && setLoading(false));
+    });
+    // Supabase advises against awaiting its own calls inside this callback, so the
+    // profile load is deferred to the next tick.
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") setUser(null);
+      else if (event === "SIGNED_IN" || event === "USER_UPDATED")
+        setTimeout(() => active && load(session), 0);
+    });
+    // The API rejected the token (expired or revoked): end the local session.
+    setUnauthorizedHandler(() => {
+      supabase.auth.signOut({ scope: "local" }).finally(() => setUser(null));
+    });
     return () => {
       active = false;
+      sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [load]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    setUser(await api.login(email, password));
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(authMessage(error));
+      const u = await load(data.session);
+      if (!u) throw new Error("We couldn't load your account. Please try again.");
+      return u;
+    },
+    [load]
+  );
 
   const register = useCallback(
-    async (email: string, password: string, name: string) => {
-      setUser(await api.register(email, password, name));
+    async (email: string, password: string, name: string, accountType: AccountType) => {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          // A database trigger copies account_type into app_metadata at signup.
+          data: { name, account_type: accountType },
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw new Error(authMessage(error));
+      // With email confirmation on, Supabase returns no session (and, for an address that's
+      // already registered, a user with no identities).
+      if (data.user && data.user.identities?.length === 0)
+        throw new Error(authMessage({ code: "user_already_exists" }));
+      if (!data.session) return { needsConfirmation: true };
+      await load(data.session);
+      return { needsConfirmation: false };
     },
-    []
+    [load]
+  );
+
+  const chooseAccountType = useCallback(
+    async (t: AccountType) => {
+      const res = await api.chooseAccountType(t);
+      // The new claim is only in a fresh access token.
+      const { data } = res.refresh_session
+        ? await supabase.auth.refreshSession()
+        : await supabase.auth.getSession();
+      const u = await load(data.session);
+      if (!u) throw new Error("We couldn't load your account. Please try again.");
+      return u;
+    },
+    [load]
   );
 
   const logout = useCallback(async () => {
     try {
-      await api.logout();
+      await supabase.auth.signOut();
     } finally {
       setUser(null);
     }
   }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const refresh = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    return load(data.session);
+  }, [load]);
+
+  const value = useMemo(
+    () => ({ user, loading, login, register, chooseAccountType, logout, refresh }),
+    [user, loading, login, register, chooseAccountType, logout, refresh]
   );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthCtx {

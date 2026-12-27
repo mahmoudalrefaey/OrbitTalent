@@ -1,24 +1,36 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { LoadingScreen } from "@/components/loading-screen";
 import { MarketingLayout } from "@/components/marketing-layout";
-import { AppLayout } from "@/components/app-layout";
+import { AppLayout, CoachLayout } from "@/components/app-layout";
 import { JobLayout } from "@/components/job-layout";
 import { RequireAuth } from "@/components/require-auth";
 import Landing from "@/pages/Landing";
 import Pricing from "@/pages/Pricing";
-import Onboarding from "@/pages/Onboarding";
 import SignIn from "@/pages/SignIn";
 import SignUp from "@/pages/SignUp";
-import Dashboard from "@/pages/Dashboard";
-import JobsList from "@/pages/JobsList";
-import JobSetup from "@/pages/JobSetup";
-import CandidatesDashboard from "@/pages/CandidatesDashboard";
-import CandidateDetail from "@/pages/CandidateDetail";
-import Insights from "@/pages/Insights";
-import Automation from "@/pages/Automation";
-import SearchPage from "@/pages/Search";
-import Compare from "@/pages/Compare";
-import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
+import Welcome from "@/pages/Welcome";
+import AuthCallback from "@/pages/AuthCallback";
+
+// Signed-in areas load on demand, so the landing and sign-in pages stay small.
+const Onboarding = lazy(() => import("@/pages/Onboarding"));
+const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const JobsList = lazy(() => import("@/pages/JobsList"));
+const JobSetup = lazy(() => import("@/pages/JobSetup"));
+const CandidatesDashboard = lazy(() => import("@/pages/CandidatesDashboard"));
+const CandidateDetail = lazy(() => import("@/pages/CandidateDetail"));
+const Insights = lazy(() => import("@/pages/Insights"));
+const Automation = lazy(() => import("@/pages/Automation"));
+const SearchPage = lazy(() => import("@/pages/Search"));
+const Compare = lazy(() => import("@/pages/Compare"));
+const Settings = lazy(() => import("@/pages/Settings"));
+const MyCVs = lazy(() => import("@/pages/coach/MyCVs"));
+const NewAssessment = lazy(() => import("@/pages/coach/NewAssessment"));
+const Assessments = lazy(() => import("@/pages/coach/Assessments"));
+const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
+const TailorEditor = lazy(() => import("@/pages/coach/TailorEditor"));
+const Account = lazy(() => import("@/pages/coach/Account"));
 
 export default function App() {
   return (
@@ -32,11 +44,32 @@ export default function App() {
       {/* Public auth */}
       <Route path="/signin" element={<SignIn />} />
       <Route path="/signup" element={<SignUp />} />
+      <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/welcome" element={<Welcome />} />
 
-      {/* Authenticated routes */}
-      <Route element={<RequireAuth />}>
+      {/* Job seekers: the CV coach */}
+      <Route element={<RequireAuth type="candidate" />}>
+        <Route path="/me" element={<CoachLayout />}>
+          <Route index element={<MyCVs />} />
+          <Route path="assess" element={<NewAssessment />} />
+          <Route path="assessments" element={<Assessments />} />
+          <Route path="assessments/:assessmentId" element={<AssessmentResult />} />
+          <Route path="tailored/:tailoredId" element={<TailorEditor />} />
+          <Route path="account" element={<Account />} />
+        </Route>
+      </Route>
+
+      {/* Hiring teams */}
+      <Route element={<RequireAuth type="hr" />}>
         {/* Standalone onboarding (own chrome) */}
-        <Route path="/onboarding" element={<Onboarding />} />
+        <Route
+          path="/onboarding"
+          element={
+            <Suspense fallback={<LoadingScreen />}>
+              <Onboarding />
+            </Suspense>
+          }
+        />
 
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Dashboard />} />

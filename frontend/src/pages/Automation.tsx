@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { REJECTION_LABELS } from "@/components/common";
 
 const FIELDS = [
-  { value: "overall_score", label: "Overall fit (0–10)" },
+  { value: "overall_score", label: "Overall fit (0–100)" },
   { value: "experience_years", label: "Experience (yrs)" },
   { value: "country", label: "Country" },
   { value: "expected_salary", label: "Expected salary" },

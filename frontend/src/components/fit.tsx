@@ -25,13 +25,13 @@ export function fitBand(score: number): FitBand {
 }
 
 /**
- * The candidate's fit on a 0–100 scale. Uses the blended overall score (0–10)
- * when available, otherwise the job-match percentage.
+ * The candidate's fit on a 0–100 scale. Uses the blended overall score when
+ * available, otherwise the job-match percentage.
  */
 export function candidateFit(
   c: Pick<Candidate, "overall_score" | "job_match_pct">
 ): number | null {
-  if (c.overall_score != null) return Math.round(c.overall_score * 10);
+  if (c.overall_score != null) return Math.round(c.overall_score);
   if (c.job_match_pct != null) return Math.round(c.job_match_pct);
   return null;
 }

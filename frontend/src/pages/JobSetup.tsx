@@ -56,11 +56,9 @@ export default function JobSetup() {
     setInfo("");
     setBusy(true);
     try {
-      const c = await api.extractCriteria(id, jd);
-      const { id: _i, job_id: _j, ...rest } = c;
-      void _i;
-      void _j;
-      setCrit(rest);
+      const { model: _m, ...proposal } = await api.extractCriteria(id, jd);
+      void _m;
+      setCrit(proposal);
       setInfo("We found these in the description. Adjust anything that's off, then confirm.");
     } catch (e) {
       setError(String(e));

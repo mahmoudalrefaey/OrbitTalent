@@ -94,6 +94,12 @@ export default function Landing() {
               See pricing
             </Link>
           </div>
+          <p className="mt-4 text-body text-muted-foreground">
+            Looking for a job?{" "}
+            <Link to="/signup?as=candidate" className="font-medium text-link underline-offset-4 hover:underline">
+              Check and tailor your own CV for free
+            </Link>
+          </p>
         </div>
         <div className="flex justify-center lg:justify-end">
           <ProductPreview />
