@@ -1,0 +1,82 @@
+"""Candidate CV coach. Everything here is owned by one user (user_id) and never by an HR
+workspace, so no HR query can reach it."""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Identity,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, Timestamped
+
+
+class Assessment(Timestamped, Base):
+    __tablename__ = "assessments"
+    __table_args__ = (
+        CheckConstraint("status in ('pending', 'processing', 'done', 'failed')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+    cv_document_id: Mapped[int] = mapped_column(
+        ForeignKey("cv_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # A re-assessment of a tailored CV points at the assessment it was tailored from.
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("assessments.id", ondelete="SET NULL"))
+    job_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    criteria: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    requirements: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    match_pct: Mapped[float | None] = mapped_column(Float)
+    fit_score: Mapped[float | None] = mapped_column(Float)
+    coverage: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    keywords: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    quick: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    review: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class TailoredCV(Timestamped, Base):
+    """Proposed text-only edits to the candidate's own file, with their decisions."""
+
+    __tablename__ = "tailored_cvs"
+    __table_args__ = (
+        CheckConstraint("status in ('pending', 'processing', 'ready', 'failed')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+    assessment_id: Mapped[int] = mapped_column(
+        ForeignKey("assessments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_document_id: Mapped[int] = mapped_column(
+        ForeignKey("cv_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    edits: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    model: Mapped[str | None] = mapped_column(String(60))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

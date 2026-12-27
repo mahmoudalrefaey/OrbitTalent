@@ -1,0 +1,130 @@
+import io
+import os
+
+import docx
+import pymupdf
+import pytest
+
+from app.services.tailoring import guardrail
+from app.services.tailoring.spans import (
+    apply_docx,
+    apply_pdf,
+    check_pdf_fit,
+    docx_units,
+    norm,
+    pdf_units,
+)
+
+ARIAL = "C:/Windows/Fonts/arial.ttf"
+DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+TTF = next((p for p in (ARIAL, DEJAVU) if os.path.exists(p)), None)
+
+
+def cv_pdf(fontfile: str | None = None) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    kw = {"fontname": "F1", "fontfile": fontfile} if fontfile else {}
+    page.insert_text((72, 72), "Jane Doe", fontsize=18, **kw)
+    page.insert_text(
+        (72, 110),
+        "Backend engineer building APIs for fintech teams.",
+        fontsize=11,
+        color=(0.1, 0.1, 0.4),
+        **kw,
+    )
+    page.insert_text(
+        (72, 150), "Built Python services for payments and reporting", fontsize=11, **kw
+    )
+    page.insert_text((72, 166), "used by the finance team every day.", fontsize=11, **kw)
+    page.draw_rect(pymupdf.Rect(60, 95, 540, 120), color=(0.8, 0, 0))
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _unit(units, startswith):
+    return next(u for u in units if u.text.startswith(startswith))
+
+
+@pytest.mark.parametrize("fontfile", [None, TTF], ids=["base14", "embedded-ttf"])
+def test_pdf_edit_in_place_keeps_layout(fontfile):
+    if fontfile is None and "embedded" in os.environ.get("PYTEST_CURRENT_TEST", ""):
+        pytest.skip("no TrueType font on this machine")
+    data = cv_pdf(fontfile)
+    units = {u.id: u for u in pdf_units(data)}
+    summary = _unit(units.values(), "Backend engineer")
+    assert summary.editable and summary.max_chars >= len(summary.text)
+    new = "Backend engineer building payment APIs for fintech."
+    fit = check_pdf_fit(data, summary, new)
+    assert fit.ok, fit.reason
+    out = apply_pdf(data, units, {summary.id: (new, fit.lineheight, fit.dy)})
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        page = doc[0]
+        text = norm(page.get_text())
+        assert new in text and "Jane Doe" in text
+        assert "Built Python services" in text  # neighbours untouched
+        assert len(page.get_drawings()) == 1  # graphics kept
+        spans = [
+            s
+            for b in page.get_text("dict")["blocks"]
+            for line in b["lines"]
+            for s in line["spans"]
+            if s["text"].startswith("Backend")
+        ]
+        assert round(spans[0]["size"], 1) == summary.size and spans[0]["color"] == summary.color
+        assert abs(spans[0]["bbox"][1] - summary.rect[1]) < 1.0  # same position
+
+
+def test_pdf_too_long_is_refused():
+    data = cv_pdf()
+    u = _unit(pdf_units(data), "Backend engineer")
+    fit = check_pdf_fit(data, u, "Backend engineer " * 12)
+    assert not fit.ok and "doesn't fit" in fit.reason
+
+
+@pytest.mark.skipif(TTF is None, reason="no TrueType font on this machine")
+def test_pdf_missing_glyph_is_refused():
+    data = cv_pdf(TTF)
+    u = _unit(pdf_units(data), "Backend engineer")
+    fit = check_pdf_fit(data, u, "Backend engineer \u2603 APIs")  # snowman: not in the font
+    assert not fit.ok and "no character" in fit.reason
+
+
+def test_docx_units_and_in_place_replace():
+    d = docx.Document()
+    p = d.add_paragraph()
+    r = p.add_run("Built Python services for payments.")
+    r.bold = True
+    r.font.size = docx.shared.Pt(13)
+    mixed = d.add_paragraph()
+    mixed.add_run("Skills: ").bold = True
+    mixed.add_run("Python, SQL")
+    buf = io.BytesIO()
+    d.save(buf)
+    units = docx_units(buf.getvalue())
+    first, second = units[0], units[1]
+    assert first.editable and not second.editable and second.why_not == "mixed formatting"
+    out = apply_docx(buf.getvalue(), {first.id: "Built Python payment services."})
+    p2 = docx.Document(io.BytesIO(out)).paragraphs[0]
+    assert p2.text == "Built Python payment services."
+    assert p2.runs[0].bold and p2.runs[0].font.size == docx.shared.Pt(13)
+
+
+SOURCE = "Senior Engineer, Acme GmbH, 2021-2025. Built Python APIs handling 2M requests a day."
+
+
+@pytest.mark.parametrize(
+    ("new", "expect"),
+    [
+        ("Built Python APIs serving 2M daily requests at Acme GmbH.", []),
+        ("Built Python APIs handling 5M requests a day.", ["numbers"]),
+        ("Built Python APIs at Google handling 2M requests a day.", ["names"]),
+        ("Built Python and Kubernetes APIs handling 2M requests a day.", ["skills"]),
+        ("x" * 200, ["Too long"]),
+    ],
+)
+def test_guardrail(new, expect):
+    issues = guardrail.problems(SOURCE, new, max_chars=120, job_terms=["Python", "Kubernetes"])
+    assert len(issues) == len(expect)
+    for word, issue in zip(expect, issues, strict=True):
+        assert word in issue

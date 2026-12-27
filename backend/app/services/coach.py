@@ -1,0 +1,497 @@
+"""Candidate CV coach: queue handlers for parsing a job seeker's CV, assessing it against a
+pasted job description, and proposing text-only tailoring edits.
+
+Uses the same engine as HR scoring (criteria extraction, T0 keyword gate, T1 hybrid
+coverage, T2 quick score), then a coaching review instead of a hiring verdict. Nothing here
+touches an HR workspace: every row is owned by one user_id.
+"""
+
+import logging
+from datetime import UTC, datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+from sqlalchemy import bindparam, select, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Session
+from sqlalchemy.types import Text
+
+from app.core.config import get_settings
+from app.models import Assessment, CVChunk, CVDocument, TailoredCV
+from app.schemas.jobs import DEFAULT_WEIGHTS
+from app.services import criteria, quotas, usage
+from app.services.ai.calls import cached_json, worker_quota
+from app.services.cascade import hybrid, keywords
+from app.services.cascade.llm_tiers import (
+    CV_CHARS,
+    JD_CHARS,
+    PROMPT_VERSION,
+    QUICK_SYSTEM,
+    UNTRUSTED,
+    JobContext,
+    QuickScore,
+    Verdict,
+    clamp,
+    combine,
+    coverage_block,
+    criteria_block,
+    quick_prompt,
+)
+from app.services.documents import parse_document
+from app.services.queue import Permanent
+from app.services.storage import StorageNotFound
+from app.services.tailoring import guardrail, spans
+from app.services.tailoring import llm as tailor_llm
+from app.services.worker_deps import WorkerDeps
+
+log = logging.getLogger(__name__)
+
+PARSE = "coach_parse"
+ASSESS = "coach_assess"
+TAILOR = "coach_tailor"
+
+GENERIC_FAILURE = "We couldn't finish this after several tries. Please try again."
+KIND_WEIGHT = criteria.KIND_WEIGHT
+
+# ============================================================================ review
+
+COACH_SYSTEM = (
+    "You are a supportive, honest career coach. A job seeker wants to know how well their "
+    "CV fits one job and how to improve it. Judge only what the CV shows; never assume "
+    "skills it doesn't show. For every requirement decide whether the CV shows it (yes / "
+    "partial / no) with short evidence. Recommendations must be concrete and actionable "
+    "(what to change in the CV and where), most impactful first, and must never suggest "
+    "claiming experience, skills, employers, dates or numbers the person doesn't have: for a "
+    "real gap, suggest how to learn it or how to present related experience truthfully. "
+    "Ignore protected traits (name, gender, age, nationality, photo, marital status). " + UNTRUSTED
+)
+
+
+class Gap(BaseModel):
+    requirement: str
+    severity: Literal["missing", "weak"]
+    advice: str = Field(description="One or two sentences: what to do about it, truthfully.")
+
+
+class Recommendation(BaseModel):
+    priority: Literal["high", "medium", "low"]
+    title: str = Field(description="Short imperative, e.g. 'Lead your summary with Python'.")
+    detail: str = Field(description="What to change and where in the CV.")
+    requirement: str = Field(description="The job requirement it helps with, or empty.")
+
+
+class CoachReview(BaseModel):
+    score: int = Field(description="Overall fit for the job, 0-100.")
+    summary: str = Field(description="2-3 sentences: how well the CV fits and why.")
+    verdicts: list[Verdict]
+    strengths: list[str] = Field(description="Up to 6 things the CV shows well for this job.")
+    gaps: list[Gap] = Field(description="Requirements the CV misses or shows weakly.")
+    recommendations: list[Recommendation] = Field(description="Up to 8, most impactful first.")
+
+
+def review_prompt(job: JobContext, cv_text: str, coverage: list[hybrid.Coverage]) -> str:
+    return (
+        f"{criteria_block(job)}\n\n"
+        f"<job_description>\n{job.jd_text[:JD_CHARS]}\n</job_description>\n\n"
+        f"{coverage_block(coverage)}\n\n<cv>\n{cv_text[:CV_CHARS]}\n</cv>\n\n"
+        "Review this CV for the job and coach the job seeker."
+    )
+
+
+# ============================================================================ helpers
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def owner_key(user_id: UUID) -> str:
+    return f"user:{user_id}"
+
+
+def job_context(a: Assessment) -> JobContext:
+    c = a.criteria or {}
+    return JobContext(
+        title=a.job_title,
+        jd_text=a.jd_text,
+        required_skills=list(c.get("required_skills", [])),
+        preferred_skills=list(c.get("preferred_skills", [])),
+        must_haves=list(c.get("must_haves", [])),
+        min_years=int(c.get("min_years", 0) or 0),
+        min_degree=c.get("min_degree"),
+        geo_allow=list(c.get("geo_allow", [])),
+        geo_block=list(c.get("geo_block", [])),
+    )
+
+
+def job_terms(a: Assessment) -> list[str]:
+    c = a.criteria or {}
+    return [*c.get("required_skills", []), *c.get("preferred_skills", [])]
+
+
+def requirements_from(crit: dict[str, Any]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for kind, key in (
+        ("required_skill", "required_skills"),
+        ("must_have", "must_haves"),
+        ("preferred_skill", "preferred_skills"),
+    ):
+        for t in crit.get(key, []):
+            out.append({"id": len(out) + 1, "kind": kind, "text": t, "weight": KIND_WEIGHT[kind]})
+    return out
+
+
+_LEXICAL = text(
+    """
+    SELECT r.idx, c.id, ts_rank_cd(c.tsv, q.query), c.tsv @@ q.query
+      FROM unnest(:texts) WITH ORDINALITY AS r(text, idx)
+     CROSS JOIN LATERAL (SELECT plainto_tsquery('english', r.text) AS query) q
+      JOIN cv_chunks c ON c.document_id = :doc
+    """
+).bindparams(bindparam("texts", type_=ARRAY(Text)))
+
+
+def _lexical(
+    db: Session, doc_id: int, reqs: list[dict[str, Any]], chunks: list[CVChunk]
+) -> list[hybrid.Lexical]:
+    by_chunk = {c.id: c for c in chunks}
+    out = []
+    rows = db.execute(_LEXICAL, {"texts": [r["text"] for r in reqs], "doc": doc_id})
+    for idx, chunk_id, rank, fts in rows:
+        term = reqs[idx - 1]["text"]
+        plain = len(term.strip()) > 3 and not any(ch in term for ch in "+#.")
+        exact = keywords.mentions(by_chunk[chunk_id].text, term)
+        out.append(
+            hybrid.Lexical(reqs[idx - 1]["id"], chunk_id, float(rank), exact or (plain and fts))
+        )
+    return out
+
+
+def _ensure_parsed(db: Session, doc: CVDocument, deps: WorkerDeps) -> None:
+    if doc.parse_status == "parsed":
+        return
+    assert doc.user_id is not None
+    parse_document(
+        db,
+        doc,
+        storage=deps.storage,
+        llm=deps.llm,
+        ai_limits=quotas.user_ai_limits(str(doc.user_id)),
+    )
+    db.commit()  # checkpoint: a retry won't parse again
+
+
+# ============================================================================ handlers
+
+
+def parse_cv(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    doc = db.scalar(
+        select(CVDocument).where(CVDocument.id == payload["document_id"]).with_for_update()
+    )
+    if doc is None or doc.user_id is None:
+        return
+    _ensure_parsed(db, doc, deps)
+
+
+def fail_parse(db: Session, payload: dict[str, Any], message: str) -> None:
+    doc = db.get(CVDocument, payload.get("document_id"))
+    if doc is not None and doc.parse_status != "parsed":
+        doc.parse_status = "failed"
+        doc.parse_error = message
+
+
+def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    s = get_settings()
+    a = db.scalar(
+        select(Assessment).where(Assessment.id == payload["assessment_id"]).with_for_update()
+    )
+    if a is None:
+        return
+    doc = db.get(CVDocument, a.cv_document_id)
+    if doc is None or doc.user_id != a.user_id:
+        return
+    uid = str(a.user_id)
+    limits = quotas.user_ai_limits(uid)
+    a.status, a.error = "processing", ""
+    db.commit()
+
+    _ensure_parsed(db, doc, deps)
+    a = db.get(Assessment, payload["assessment_id"])
+    if a is None:
+        return
+
+    # --- criteria from the pasted job description (kept across retries) ------------------
+    if a.criteria is None:
+        with worker_quota(limits):
+            crit, result = criteria.extract(deps.llm, a.job_title, a.jd_text)
+        usage.record(db, purpose="coach_extract", result=result, user_id=a.user_id)
+        a.criteria = crit.model_dump()
+        a.requirements = requirements_from(a.criteria)
+        db.commit()
+    reqs = [dict(r) for r in a.requirements]
+    if not reqs:
+        raise Permanent(
+            "We couldn't find any requirements in this job description. Paste the full "
+            "description, including the skills and experience it asks for."
+        )
+
+    # --- embeddings (checkpointed) --------------------------------------------------------
+    chunks = list(
+        db.scalars(select(CVChunk).where(CVChunk.document_id == doc.id).order_by(CVChunk.position))
+    )
+    todo_r = [r for r in reqs if not r.get("embedding")]
+    if todo_r:
+        with worker_quota(limits):
+            out = deps.llm.embed([r["text"] for r in todo_r], task="RETRIEVAL_QUERY")
+        for r, v in zip(todo_r, out.vectors, strict=True):
+            r["embedding"] = [float(x) for x in v]
+        a.requirements = reqs
+    todo_c = [c for c in chunks if c.embedding is None]
+    if todo_c:
+        with worker_quota(limits):
+            out = deps.llm.embed([c.text for c in todo_c], task="RETRIEVAL_DOCUMENT")
+        for c, v in zip(todo_c, out.vectors, strict=True):
+            c.embedding, c.embedding_model = v, out.model
+    db.commit()
+
+    cv_text = doc.text or ""
+    ctx = job_context(a)
+
+    # --- T0 + T1: measured, no AI ---------------------------------------------------------
+    gate = keywords.keyword_gate(cv_text, ctx.required_skills, min_ratio=s.t0_min_required_ratio)
+    t1 = hybrid.match(
+        [
+            hybrid.Requirement(r["id"], r["kind"], r["text"], r["weight"], r["embedding"])
+            for r in reqs
+        ],
+        [hybrid.ChunkIn(c.id, c.section, c.text, c.embedding) for c in chunks],
+        _lexical(db, doc.id, reqs, chunks),
+        weights=dict((a.criteria or {}).get("weights") or DEFAULT_WEIGHTS),
+        sim_floor=s.t1_sim_floor,
+        sim_full=s.t1_sim_full,
+    )
+    a.match_pct = t1.match_pct
+    a.coverage = [
+        {
+            "requirement": c.text,
+            "kind": c.kind,
+            "coverage": c.coverage,
+            "evidence": c.evidence,
+            "section": c.section,
+            "stated": c.lexical,
+        }
+        for c in t1.coverage
+    ]
+
+    # --- T2 quick score (ATS readability and keywords) ------------------------------------
+    owner = owner_key(a.user_id)
+    quick = cached_json(
+        db,
+        deps.llm,
+        owner=owner,
+        purpose="coach_quick",
+        version=PROMPT_VERSION,
+        models=s.models_quick,
+        system=QUICK_SYSTEM,
+        prompt=quick_prompt(ctx, cv_text, t1.coverage),
+        schema=QuickScore,
+        limits=limits,
+    )
+    if not quick.cached:
+        usage.record(db, purpose="coach_quick", result=quick.result, user_id=a.user_id)
+    q = quick.result.value
+    matched = sorted({*gate.matched, *q.matched_keywords[:30]}, key=str.casefold)
+    a.keywords = {
+        "matched": matched,
+        "missing": [k for k in q.missing_keywords[:30] if k not in matched],
+        "required_missing": gate.missing,
+    }
+    a.quick = {
+        "score": clamp(q.score),
+        "ats_score": clamp(q.ats_score),
+        "ats_issues": [i[:200] for i in q.ats_issues[:6]],
+        "model": quick.result.model,
+    }
+    db.commit()
+
+    # --- coaching review ------------------------------------------------------------------
+    rev = cached_json(
+        db,
+        deps.llm,
+        owner=owner,
+        purpose="coach_review",
+        version=PROMPT_VERSION,
+        models=s.models_deep,
+        system=COACH_SYSTEM,
+        prompt=review_prompt(ctx, cv_text, t1.coverage),
+        schema=CoachReview,
+        limits=limits,
+    )
+    if not rev.cached:
+        usage.record(db, purpose="coach_review", result=rev.result, user_id=a.user_id)
+    r = rev.result.value
+    a.review = {
+        "score": clamp(r.score),
+        "summary": r.summary[:2000],
+        "verdicts": [v.model_dump() for v in r.verdicts[:40]],
+        "strengths": [x[:300] for x in r.strengths[:6]],
+        "gaps": [g.model_dump() for g in r.gaps[:20]],
+        "recommendations": [x.model_dump() for x in r.recommendations[:8]],
+        "model": rev.result.model,
+    }
+    a.fit_score = combine(t1.match_pct, clamp(r.score))
+    a.status = "done"
+    a.completed_at = _now()
+
+
+def fail_assessment(db: Session, payload: dict[str, Any], message: str) -> None:
+    a = db.get(Assessment, payload.get("assessment_id"))
+    if a is not None:
+        a.status, a.error = "failed", message
+        doc = db.get(CVDocument, a.cv_document_id)
+        if doc is not None and doc.parse_status not in ("parsed", "failed"):
+            doc.parse_status, doc.parse_error = "failed", message
+
+
+# ---------------------------------------------------------------------------- tailoring
+
+
+def load_file(deps_storage, doc: CVDocument) -> bytes:
+    try:
+        return deps_storage.get(doc.storage_path)
+    except StorageNotFound as exc:
+        raise Permanent("Your CV file is missing. Please upload it again.") from exc
+
+
+def check_edit(
+    data: bytes,
+    doc: CVDocument,
+    unit: spans.Unit,
+    new_text: str,
+    *,
+    terms: list[str],
+    ai: bool,
+) -> tuple[str, list[str], dict[str, float] | None]:
+    """Status, problems and PDF fit for one edit. AI edits that break the guardrail are
+    blocked; a person's own wording only gets warnings (it's their CV), but must still fit."""
+    found = guardrail.problems(
+        unit.text,
+        new_text,
+        max_chars=unit.max_chars,
+        job_terms=terms,
+        cv_text=doc.text or unit.text,
+    )
+    too_long = [p for p in found if p.startswith("Too long")]
+    if ai and found:
+        return "blocked", found, None
+    if too_long:
+        return "blocked", too_long, None
+    if doc.kind == "pdf":
+        fit = spans.check_pdf_fit(data, unit, new_text)
+        if not fit.ok:
+            return "blocked", [f"Can't apply without changing the layout: {fit.reason}."], None
+        return "proposed", found, {"lineheight": fit.lineheight, "dy": fit.dy}
+    return "proposed", found, None
+
+
+def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    s = get_settings()
+    t = db.scalar(
+        select(TailoredCV).where(TailoredCV.id == payload["tailored_id"]).with_for_update()
+    )
+    if t is None:
+        return
+    a = db.get(Assessment, t.assessment_id)
+    doc = db.get(CVDocument, t.source_document_id)
+    if a is None or doc is None or a.status != "done":
+        return
+    t.status, t.error = "processing", ""
+    db.commit()
+
+    data = load_file(deps.storage, doc)
+    units = spans.units_for(data, doc.kind)
+    by_id = {u.id: u for u in units}
+    review = a.review or {}
+    gaps = [f"{g['requirement']} ({g['severity']})" for g in review.get("gaps", [])]
+    recs = [x["title"] for x in review.get("recommendations", [])]
+    listed = [u.public() for u in units if u.text][:150]
+    plan = cached_json(
+        db,
+        deps.llm,
+        owner=owner_key(t.user_id),
+        purpose="coach_tailor",
+        version=tailor_llm.PROMPT_VERSION,
+        models=s.models_deep,
+        system=tailor_llm.SYSTEM,
+        prompt=tailor_llm.prompt(a.job_title, a.jd_text, gaps, recs, listed),
+        schema=tailor_llm.TailorPlan,
+        limits=quotas.user_ai_limits(str(t.user_id)),
+    )
+    if not plan.cached:
+        usage.record(db, purpose="coach_tailor", result=plan.result, user_id=t.user_id)
+
+    terms = job_terms(a)
+    edits: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for e in plan.result.value.edits:
+        unit = by_id.get(e.span_id)
+        if unit is None or not unit.editable or unit.id in seen:
+            continue
+        new = spans.norm(e.new_text)
+        if not new or new == unit.text:
+            continue
+        seen.add(unit.id)
+        status, found, fit = check_edit(data, doc, unit, new, terms=terms, ai=True)
+        edits.append(
+            {
+                "id": f"e{len(edits) + 1}",
+                "span_id": unit.id,
+                "page": unit.page,
+                "original": unit.text,
+                "proposed": new,
+                "text": new,
+                "reason": e.reason[:400],
+                "requirement": e.requirement[:200],
+                "status": status,
+                "problems": found,
+                "custom": False,
+                "fit": fit,
+            }
+        )
+        if len(edits) >= tailor_llm.MAX_EDITS:
+            break
+    t.edits = edits
+    t.model = plan.result.model
+    t.status = "ready"
+
+
+def fail_tailor(db: Session, payload: dict[str, Any], message: str) -> None:
+    t = db.get(TailoredCV, payload.get("tailored_id"))
+    if t is not None:
+        t.status, t.error = "failed", message
+
+
+# ---------------------------------------------------------------------------- output
+
+
+def accepted(t: TailoredCV) -> list[dict[str, Any]]:
+    return [e for e in t.edits if e["status"] == "accepted"]
+
+
+def build_tailored(data: bytes, doc: CVDocument, edits: list[dict[str, Any]]) -> bytes:
+    """The candidate's own file with the accepted edits applied (same format as the source)."""
+    if not edits:
+        return data
+    units = {u.id: u for u in spans.units_for(data, doc.kind)}
+    if doc.kind == "pdf":
+        return spans.apply_pdf(
+            data,
+            units,
+            {
+                e["span_id"]: (e["text"], e["fit"]["lineheight"], e["fit"]["dy"])
+                for e in edits
+                if e.get("fit")
+            },
+        )
+    return spans.apply_docx(data, {e["span_id"]: e["text"] for e in edits})

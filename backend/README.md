@@ -137,6 +137,51 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
 - `GET /api/hr/jobs/{id}/analytics/export`: CSV. Cells starting with `= + - @`, tab or CR
   are prefixed with `'` so spreadsheets can't run them as formulas.
 
+## Candidate CV coach
+
+Job seekers (account type `candidate`) get their own area under `/api/me`. Nothing there has
+a workspace, so no HR route can reach it (tested in `tests/test_coach.py`).
+
+- **CVs**: `POST /api/me/cvs` (one PDF or DOCX, optional `label`), list, detail, rename,
+  download (`/file`), delete, retry. Parsing runs on the work queue (`coach_parse`). Up to
+  `COACH_MAX_CVS` CVs per person.
+- **Assess**: `POST /api/me/assessments` with `cv_id`, `job_title` and the pasted `jd_text`
+  (202). The worker (`coach_assess`) extracts the job's requirements with the same Gemini
+  prompt as HR jobs, then runs the same engine: keyword check, per-requirement coverage with
+  evidence (T1), a quick score with ATS issues (T2) and a coaching review: verdicts,
+  strengths, gaps and prioritised recommendations. `fit_score` = half coverage, half review.
+- **Tailor (text only)**: `POST /api/me/assessments/{id}/tailor` (202, `coach_tailor`).
+  Gemini proposes rewrites of existing lines in the candidate's own file. Each change has a
+  `reason` and the `requirement` it serves. Changes are never applied on their own:
+  - A guardrail blocks any AI rewrite that adds a number or date the line doesn't have, a
+    name the CV doesn't mention, or a job skill the CV doesn't show.
+  - PDF: the change is dry-run in place (same font, size, colour, position and line
+    spacing; PyMuPDF). If it doesn't fit, needs a missing glyph or would move other text,
+    it is blocked with the reason.
+  - DOCX: the text goes into the paragraph's existing run, so every style stays.
+  - `PATCH /api/me/tailored/{id}/edits/{edit_id}` with `accept`, `reject`, `reset` or
+    `edit` (the person's own text: guardrail findings become warnings, but it must still
+    fit).
+- **Preview**: `GET /api/me/tailored/{id}/preview?version=original|tailored` returns page
+  sizes and highlight boxes per change; `/preview/{n}.png` is the page image. Highlights are
+  drawn by the browser only.
+- **Export**: `GET /api/me/tailored/{id}/export?format=pdf|docx`, with only the accepted
+  changes. A Word CV becomes PDF through LibreOffice (in the Docker image); without it the
+  API answers 503 and says so.
+- **Re-assess**: `POST /api/me/tailored/{id}/reassess` saves the tailored file as a new CV
+  version and assesses it against the same requirements, so the change in fit is like for
+  like (`parent_fit_score`).
+- **Freemium limits**: `QUOTA_COACH_ASSESSMENTS_PER_MONTH` (5, re-assessments count) and
+  `QUOTA_COACH_TAILORINGS_PER_MONTH` (3; retrying a failed run is free), plus the daily AI
+  allowance. `GET /api/me/coach/usage` shows them.
+- **Delete my account**: `DELETE /api/me/account` hard-deletes CVs, chunks and vectors,
+  assessments, tailored versions, cached AI answers, usage, counters, the profile and the
+  Supabase sign-in. If the sign-in can't be deleted, nothing is (503). Files are removed by
+  the worker.
+
+PyMuPDF is AGPL-3.0: fine while this repository is public. A closed-source launch needs
+Artifex's commercial licence or a replacement.
+
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.

@@ -84,7 +84,7 @@ def clamp(v: float | int | None, lo: float = 0, hi: float = 100) -> float:
     return float(min(max(v or 0, lo), hi))
 
 
-def _criteria_block(job: JobContext) -> str:
+def criteria_block(job: JobContext) -> str:
     lines = [
         f"Job title: {job.title}",
         f"Required skills: {', '.join(job.required_skills) or 'none'}",
@@ -99,14 +99,14 @@ def _criteria_block(job: JobContext) -> str:
     return "\n".join(lines)
 
 
-def _coverage_block(coverage: list[Coverage]) -> str:
+def coverage_block(coverage: list[Coverage]) -> str:
     rows = [f"- {c.text}: {round(c.coverage * 100)}% match" for c in coverage]
     return "Automatic requirement matching (a hint, may be imperfect):\n" + "\n".join(rows)
 
 
 def quick_prompt(job: JobContext, cv_text: str, coverage: list[Coverage]) -> str:
     return (
-        f"{_criteria_block(job)}\n\n{_coverage_block(coverage)}\n\n"
+        f"{criteria_block(job)}\n\n{coverage_block(coverage)}\n\n"
         f"<cv>\n{cv_text[:CV_CHARS]}\n</cv>\n\nScore this CV for the job."
     )
 
@@ -114,9 +114,9 @@ def quick_prompt(job: JobContext, cv_text: str, coverage: list[Coverage]) -> str
 def deep_prompt(job: JobContext, cv_text: str, coverage: list[Coverage]) -> str:
     reqs = [*job.required_skills, *job.must_haves, *job.preferred_skills]
     return (
-        f"{_criteria_block(job)}\n\n"
+        f"{criteria_block(job)}\n\n"
         f"<job_description>\n{job.jd_text[:JD_CHARS]}\n</job_description>\n\n"
-        f"{_coverage_block(coverage)}\n\n"
+        f"{coverage_block(coverage)}\n\n"
         f"Requirements to judge one by one: {'; '.join(reqs) or 'the job description'}\n\n"
         f"<cv>\n{cv_text[:CV_CHARS]}\n</cv>\n\nEvaluate this CV in depth."
     )

@@ -164,3 +164,51 @@ def hr_ai_limits(
             ),
         )
     return limits
+
+
+def user_ai_limits(user_id: str) -> list[Limit]:
+    """Limits for AI calls made on a job seeker's behalf (coach)."""
+    s = get_settings()
+    today = day()
+    return [
+        Limit(
+            "user",
+            user_id,
+            "ai_calls",
+            today,
+            s.quota_user_ai_calls_per_day,
+            "You've used today's AI allowance. It resets at midnight UTC.",
+        ),
+        Limit(
+            "global",
+            "all",
+            "ai_calls",
+            today,
+            s.quota_global_ai_calls_per_day,
+            "OrbitTalent's AI is at capacity for today. Please try again tomorrow.",
+        ),
+    ]
+
+
+def coach_assessment_limit(user_id: str) -> Limit:
+    n = get_settings().quota_coach_assessments_per_month
+    return Limit(
+        "user",
+        user_id,
+        "coach_assessments",
+        month(),
+        n,
+        f"You've used this month's {n} free assessments. They reset on the 1st.",
+    )
+
+
+def coach_tailoring_limit(user_id: str) -> Limit:
+    n = get_settings().quota_coach_tailorings_per_month
+    return Limit(
+        "user",
+        user_id,
+        "coach_tailorings",
+        month(),
+        n,
+        f"You've used this month's {n} free tailorings. They reset on the 1st.",
+    )

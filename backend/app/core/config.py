@@ -59,6 +59,11 @@ class Settings(BaseSettings):
         default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
     )
 
+    # --- Candidate CV coach (freemium) ---
+    quota_coach_assessments_per_month: int = 5
+    quota_coach_tailorings_per_month: int = 3
+    coach_max_cvs: int = 10
+
     # --- Scoring cascade ---
     # T0: share of required skills that must appear in the CV to continue.
     t0_min_required_ratio: float = 0.5

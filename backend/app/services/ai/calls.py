@@ -83,6 +83,7 @@ def cached_json[T: BaseModel](
         .values(
             key=key,
             purpose=purpose,
+            owner=owner,
             model=res.model,
             value=json.loads(res.value.model_dump_json()),
             input_tokens=res.input_tokens,

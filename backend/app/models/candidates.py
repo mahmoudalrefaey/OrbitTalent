@@ -73,6 +73,11 @@ class CVDocument(Timestamped, Base):
     parse_error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     page_count: Mapped[int | None] = mapped_column(Integer)
     parse_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    # Candidate coach: a name for the CV, and the CV a tailored copy was made from.
+    label: Mapped[str | None] = mapped_column(String(120))
+    derived_from_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cv_documents.id", ondelete="SET NULL")
+    )
 
 
 class CVChunk(Base):
@@ -213,6 +218,8 @@ class AICache(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     purpose: Mapped[str] = mapped_column(String(40), nullable=False)
+    # "ws:<id>" or "user:<uuid>": lets account and workspace deletion remove cached answers.
+    owner: Mapped[str | None] = mapped_column(String(64), index=True)
     model: Mapped[str] = mapped_column(String(60), nullable=False)
     value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False)

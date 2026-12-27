@@ -15,6 +15,8 @@ from app.core.config import get_settings
 class AuthAdmin(Protocol):
     def merge_app_metadata(self, user_id: UUID, data: dict[str, Any]) -> None: ...
 
+    def delete_user(self, user_id: UUID) -> None: ...
+
 
 class SupabaseAuthAdmin:
     def __init__(self, base_url: str, secret_key: str) -> None:
@@ -30,6 +32,11 @@ class SupabaseAuthAdmin:
             timeout=10,
         )
         res.raise_for_status()
+
+    def delete_user(self, user_id: UUID) -> None:
+        res = httpx.delete(f"{self._url}/{user_id}", headers=self._headers, timeout=10)
+        if res.status_code != 404:  # already gone is fine
+            res.raise_for_status()
 
 
 @lru_cache

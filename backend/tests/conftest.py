@@ -162,6 +162,11 @@ class FakeAuthAdmin:
     def merge_app_metadata(self, user_id: uuid.UUID, data: dict[str, Any]) -> None:
         self.calls.append((user_id, data))
 
+    def delete_user(self, user_id: uuid.UUID) -> None:
+        if getattr(self, "fail_delete", False):
+            raise RuntimeError("auth admin unavailable")
+        self.deleted = [*getattr(self, "deleted", []), user_id]
+
 
 class FakeStorage:
     """In-memory Supabase Storage. Set `.fail = True` to simulate an outage."""
