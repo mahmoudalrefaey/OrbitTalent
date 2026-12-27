@@ -131,7 +131,11 @@ def cv_upload_limit(workspace_id: int) -> Limit:
 
 
 def hr_ai_limits(
-    workspace_id: int, user_id: str, *, per_minute_metric: str | None = None
+    workspace_id: int,
+    user_id: str,
+    *,
+    per_minute_metric: str | None = None,
+    per_minute_limit: int | None = None,
 ) -> list[Limit]:
     s = get_settings()
     ws, glob = workspace_ai_limits(workspace_id)
@@ -155,7 +159,7 @@ def hr_ai_limits(
                 user_id,
                 per_minute_metric,
                 minute(),
-                s.rate_extract_per_minute,
+                per_minute_limit or s.rate_extract_per_minute,
                 "Too many requests. Wait a minute and try again.",
             ),
         )

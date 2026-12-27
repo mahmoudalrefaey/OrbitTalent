@@ -122,6 +122,21 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
   rule that changes the stage wins, and hired/rejected/withdrawn candidates are never touched.
   A rule that can't apply is logged and skipped; it never fails scoring.
 
+## Search, compare and insights
+
+- `POST /api/hr/candidates/search`: with a `query`, candidates are ranked by RRF over two
+  lists: chunk embedding similarity (HNSW index, same calibrated floor as T1) and Postgres
+  full-text rank. Each hit has a `snippet`. If Gemini is unavailable or the allowance is used
+  up, search still answers with full text only (`mode: "keyword"`). Filters (job, skills,
+  location, experience, education, score, stage, dates, salary, languages) apply in both
+  modes; with no query the results are sorted by score (`mode: "filters"`).
+- `GET /api/hr/candidates/compare?ids=1,2` (2 to 5) includes per-requirement coverage.
+- `GET /api/hr/jobs/{id}/analytics` and `GET /api/hr/analytics/overview`. The funnel counts
+  everyone who *reached* a stage (from stage history), so rejected candidates still count for
+  earlier stages. Score buckets are 0-10 ... 90-100, with 100 in the last one.
+- `GET /api/hr/jobs/{id}/analytics/export`: CSV. Cells starting with `= + - @`, tab or CR
+  are prefixed with `'` so spreadsheets can't run them as formulas.
+
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.

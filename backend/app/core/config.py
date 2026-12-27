@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     quota_user_ai_calls_per_day: int = 50
     quota_global_ai_calls_per_day: int = 1200
     rate_extract_per_minute: int = 6
+    rate_search_per_minute: int = 20
 
     # --- CV uploads and storage ---
     storage_bucket: str = "cvs"
