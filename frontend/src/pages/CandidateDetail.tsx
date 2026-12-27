@@ -216,6 +216,54 @@ export default function CandidateDetail() {
             </details>
           </Section>
 
+          {(c.evaluation?.verdicts.length ?? 0) > 0 && (
+            <Section title="Requirement by requirement">
+              <ul className="space-y-3">
+                {c.evaluation!.verdicts.map((v) => (
+                  <li key={v.requirement} className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "h-2 w-2 shrink-0 rounded-full",
+                          v.met === "yes" ? "bg-success" : v.met === "partial" ? "bg-warning" : "bg-muted-foreground/40"
+                        )}
+                        aria-hidden
+                      />
+                      <span className="text-label font-semibold text-foreground">{v.requirement}</span>
+                      <span className="text-caption text-muted-foreground">
+                        {v.met === "yes" ? "shown" : v.met === "partial" ? "partly shown" : "not shown"}
+                      </span>
+                    </div>
+                    {v.evidence && <p className="pl-4 text-caption text-muted-foreground">“{v.evidence}”</p>}
+                  </li>
+                ))}
+              </ul>
+              {(c.evaluation!.concerns.length ?? 0) > 0 && (
+                <div className="mt-4 space-y-1">
+                  <p className="text-label font-semibold text-foreground">Worth asking about</p>
+                  <ul className="list-disc space-y-1 pl-5 text-body text-copy">
+                    {c.evaluation!.concerns.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Section>
+          )}
+
+          {!c.evaluation && c.coverage.length > 0 && (
+            <Section title="Requirement by requirement">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {c.coverage.map((r) => (
+                  <div key={r.requirement} className="space-y-1">
+                    <Meter value={Math.round(r.coverage * 100)} label={r.requirement} />
+                    {r.evidence && <p className="line-clamp-2 text-caption text-muted-foreground">“{r.evidence}”</p>}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
           {c.ats_issues.length > 0 && (
             <Section title="About this CV's format">
               <p className="mb-2 text-body text-muted-foreground">

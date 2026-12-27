@@ -5,7 +5,8 @@ import { Search as SearchIcon, Loader2 } from "lucide-react";
 import {
   api,
   CANDIDATE_STAGES,
-  type Candidate,
+  type SearchHit,
+  type SearchResult,
   type CandidateSearchRequest,
   type CandidateStage,
 } from "@/api/client";
@@ -20,13 +21,17 @@ import { candidateLocation, candidateName } from "@/lib/people";
 
 export default function SearchPage() {
   const [form, setForm] = useState<CandidateSearchRequest>({ query: "" });
-  const [results, setResults] = useState<Candidate[]>([]);
+  const [results, setResults] = useState<SearchHit[]>([]);
+  const [total, setTotal] = useState(0);
+  const [mode, setMode] = useState<SearchResult["mode"]>("filters");
   const [searched, setSearched] = useState(false);
 
   const search = useMutation({
     mutationFn: () => api.searchCandidates(form),
     onSuccess: (r) => {
       setResults(r.results);
+      setTotal(r.total);
+      setMode(r.mode);
       setSearched(true);
     },
   });
@@ -88,7 +93,7 @@ export default function SearchPage() {
             </div>
             <div>
               <Label htmlFor="people-fit">Fit</Label>
-              {/* Same bands as the fit badges: strong 80+, good 65+, partial 45+ (API scale is 0–10). */}
+              {/* Same bands as the fit badges: strong 80+, good 65+, partial 45+ (0–100). */}
               <Select
                 id="people-fit"
                 value={form.min_score ?? ""}
@@ -96,9 +101,9 @@ export default function SearchPage() {
                 className="w-full"
               >
                 <option value="">Any fit</option>
-                <option value="8">Strong fit</option>
-                <option value="6.5">Good fit or better</option>
-                <option value="4.5">Partial fit or better</option>
+                <option value="80">Strong fit</option>
+                <option value="65">Good fit or better</option>
+                <option value="45">Partial fit or better</option>
               </Select>
             </div>
             <div>
@@ -128,8 +133,13 @@ export default function SearchPage() {
           <p className="text-caption text-muted-foreground" aria-live="polite">
             {results.length === 0
               ? "No one matches yet. Try fewer filters or different words."
-              : `${results.length} ${results.length === 1 ? "person" : "people"} found`}
+              : `${total} ${total === 1 ? "person" : "people"} found${total > results.length ? `, showing the first ${results.length}` : ""}`}
           </p>
+          {mode === "keyword" && results.length > 0 && (
+            <p className="text-caption text-muted-foreground">
+              Matched on exact words only: meaning-based search is unavailable right now.
+            </p>
+          )}
           <ul className="space-y-2">
           {results.map((c) => {
             const name = candidateName(c);
@@ -147,6 +157,7 @@ export default function SearchPage() {
                     <p className="truncate text-caption text-muted-foreground">
                       {[candidateLocation(c), c.experience_years != null ? `${c.experience_years} yrs experience` : null].filter(Boolean).join(" · ") || c.filename}
                     </p>
+                    {c.snippet && <p className="mt-1 line-clamp-2 text-caption text-muted-foreground">“{c.snippet}”</p>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

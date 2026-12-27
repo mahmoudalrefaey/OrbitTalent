@@ -1,6 +1,6 @@
-// Typed client for the OrbitTalent backend. Calls go through the Vite /api proxy.
+// Typed client for the OrbitTalent API. Sends the Supabase access token as a Bearer token.
 
-const BASE = "/api";
+import { supabase } from "@/lib/supabase";
 
 export type JobStatus = "draft" | "ready" | "archived";
 
@@ -137,6 +137,16 @@ export interface Candidate {
 
 export interface CandidateDetail extends Candidate {
   parsed_text: string;
+  /** Per requirement: how well the CV covers it, with the CV excerpt that matched. */
+  coverage: CoverageRow[];
+  /** Deep evaluation (only for strong candidates). */
+  evaluation: {
+    score: number;
+    verdicts: Verdict[];
+    strengths: string[];
+    concerns: string[];
+    reasoning: string;
+  } | null;
 }
 
 export interface StageEvent {
@@ -144,12 +154,16 @@ export interface StageEvent {
   from_stage: CandidateStage | null;
   to_stage: CandidateStage;
   reason: string;
-  by_user_id: number | null;
+  rejection_reason?: RejectionReason | null;
+  by_user_id: string | null;
+  rule_id?: number | null;
   at: string;
 }
 
 export interface SkillGap {
   keyword: string;
+  /** A must-have for the role (any role, on the dashboard), not a nice-to-have. */
+  required: boolean;
   count: number;
   pct: number;
   example_candidate_ids: number[];
@@ -238,18 +252,162 @@ export interface Analytics {
 
 export interface Health {
   status: string;
+  environment: string;
   llm_enabled: boolean;
-  provider: string;
-  today_cost_usd: number;
 }
 
-export interface User {
+export type AccountType = "hr" | "candidate";
+
+/** GET /api/me: who is signed in, and their workspace for hiring accounts. */
+export interface Me {
+  user_id: string;
+  email: string | null;
+  account_type: AccountType | null;
+  needs_account_type: boolean;
+  workspace: { id: number; name: string; role: string } | null;
+}
+
+export interface RejectedFile {
+  filename: string;
+  reason: string;
+}
+
+export interface UploadResult {
+  created: Candidate[];
+  rejected: RejectedFile[];
+}
+
+export interface SearchHit extends Candidate {
+  relevance: number | null;
+  snippet: string | null;
+}
+
+export interface SearchResult {
+  total: number;
+  results: SearchHit[];
+  mode: "semantic" | "keyword" | "filters";
+}
+
+// ============================================================================ coach
+
+export type ParseStatus = "pending" | "parsed" | "failed";
+export type AssessmentStatus = "pending" | "processing" | "done" | "failed";
+export type TailorStatus = "pending" | "processing" | "ready" | "failed";
+export type EditStatus = "proposed" | "accepted" | "rejected" | "blocked";
+
+export interface CV {
   id: number;
-  email: string;
-  name: string;
-  tenant_id: number;
+  filename: string;
+  label: string | null;
+  kind: "pdf" | "docx";
+  size_bytes: number;
+  parse_status: ParseStatus;
+  parse_error: string;
+  page_count: number | null;
+  derived_from_id: number | null;
   created_at: string;
 }
+
+export interface CVDetail extends CV {
+  text: string;
+}
+
+export interface Assessment {
+  id: number;
+  cv_document_id: number;
+  parent_id: number | null;
+  job_title: string;
+  status: AssessmentStatus;
+  error: string;
+  match_pct: number | null;
+  fit_score: number | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface CoverageRow {
+  requirement: string;
+  kind: "required_skill" | "preferred_skill" | "must_have";
+  coverage: number;
+  evidence: string;
+  section: string;
+  stated: boolean;
+}
+
+export interface Verdict {
+  requirement: string;
+  met: "yes" | "partial" | "no";
+  evidence: string;
+}
+
+export interface Review {
+  score: number;
+  summary: string;
+  verdicts: Verdict[];
+  strengths: string[];
+  gaps: { requirement: string; severity: "missing" | "weak"; advice: string }[];
+  recommendations: {
+    priority: "high" | "medium" | "low";
+    title: string;
+    detail: string;
+    requirement: string;
+  }[];
+}
+
+export interface AssessmentDetail extends Assessment {
+  jd_text: string;
+  criteria: Partial<EditableCriteria> | null;
+  coverage: CoverageRow[];
+  keywords: { matched?: string[]; missing?: string[]; required_missing?: string[] };
+  quick: { score: number; ats_score: number; ats_issues: string[] } | null;
+  review: Review | null;
+  parent_fit_score: number | null;
+  tailored_id: number | null;
+}
+
+export interface TailorEdit {
+  id: string;
+  span_id: string;
+  page: number;
+  original: string;
+  proposed: string;
+  text: string;
+  reason: string;
+  requirement: string;
+  status: EditStatus;
+  problems: string[];
+  custom: boolean;
+}
+
+export interface Tailored {
+  id: number;
+  assessment_id: number;
+  source_document_id: number;
+  kind: "pdf" | "docx";
+  status: TailorStatus;
+  error: string;
+  edits: TailorEdit[];
+  created_at: string;
+}
+
+export interface Preview {
+  version: "original" | "tailored";
+  pages: { n: number; width: number; height: number }[];
+  highlights: { edit_id: string; status: EditStatus; page: number; rects: number[][] }[];
+}
+
+export interface CoachUsage {
+  assessments_used: number;
+  assessments_limit: number;
+  tailorings_used: number;
+  tailorings_limit: number;
+  period: string;
+}
+
+// ============================================================================ transport
+
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+const BASE = `${API_ORIGIN}/api`;
 
 /** Error carrying the HTTP status so callers can react to 401 etc. */
 export class ApiError extends Error {
@@ -261,76 +419,130 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    credentials: "include", // send/receive the session cookie
-    ...init,
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
+async function authHeader(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** Called when the API rejects the session (expired or revoked). Set by the auth context. */
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+async function errorFrom(res: Response): Promise<ApiError> {
+  // The body may be JSON (FastAPI) or an HTML page from a proxy; never parse blindly.
+  let detail = `${res.status} ${res.statusText}`.trim();
+  if (res.headers.get("content-type")?.includes("application/json")) {
     try {
       const body = await res.json();
-      detail = body.detail ?? detail;
+      const d = body?.detail;
+      if (typeof d === "string") detail = d;
+      else if (Array.isArray(d) && d[0]?.msg) detail = String(d[0].msg).replace(/^Value error, /, "");
     } catch {
-      /* ignore */
+      /* keep the status text */
     }
-    throw new ApiError(res.status, detail);
   }
+  return new ApiError(res.status, detail);
+}
+
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  for (const [k, v] of Object.entries(await authHeader())) headers.set(k, v);
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
+    headers.set("Content-Type", "application/json");
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized();
+    throw await errorFrom(res);
+  }
+  return res;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await send(path, init);
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
+
+/** Fetch every page of a list endpoint that reports X-Total-Count. */
+async function all<T>(path: string, pageSize = 200, cap = 2000): Promise<T[]> {
+  const out: T[] = [];
+  const sep = path.includes("?") ? "&" : "?";
+  for (let offset = 0; offset < cap; offset += pageSize) {
+    const res = await send(`${path}${sep}limit=${pageSize}&offset=${offset}`);
+    const page = (await res.json()) as T[];
+    out.push(...page);
+    const total = Number(res.headers.get("X-Total-Count") ?? out.length);
+    if (page.length < pageSize || out.length >= total) break;
+  }
+  return out;
+}
+
+/** Authenticated download (an <a href> can't send the Bearer token). */
+async function blob(path: string): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await send(path);
+  const cd = res.headers.get("Content-Disposition") ?? "";
+  const m = /filename="([^"]+)"/.exec(cd);
+  return { blob: await res.blob(), filename: m ? m[1] : null };
+}
+
+export function saveBlob(b: Blob, filename: string) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
   health: () => req<Health>("/health"),
 
-  // --- Auth ---
-  register: (email: string, password: string, name: string) =>
-    req<User>("/auth/register", {
+  // --- Account ---
+  me: () => req<Me>("/me"),
+  chooseAccountType: (account_type: AccountType) =>
+    req<{ account_type: AccountType; refresh_session: boolean }>("/me/account-type", {
       method: "POST",
-      body: JSON.stringify({ email, password, name }),
+      body: json({ account_type }),
     }),
-  login: (email: string, password: string) =>
-    req<User>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
-  logout: () => req<void>("/auth/logout", { method: "POST" }),
-  me: () => req<User>("/auth/me"),
 
-  listJobs: () => req<Job[]>("/jobs"),
+  // --- HR: roles ---
+  listJobs: () => req<Job[]>("/hr/jobs"),
   createJob: (title: string, jd_text: string) =>
-    req<Job>("/jobs", { method: "POST", body: JSON.stringify({ title, jd_text }) }),
-  getJob: (id: number) => req<JobDetail>(`/jobs/${id}`),
-  deleteJob: (id: number) => req<void>(`/jobs/${id}`, { method: "DELETE" }),
+    req<Job>("/hr/jobs", { method: "POST", body: json({ title, jd_text }) }),
+  getJob: (id: number) => req<JobDetail>(`/hr/jobs/${id}`),
+  updateJob: (id: number, patch: { title?: string; jd_text?: string; status?: JobStatus }) =>
+    req<Job>(`/hr/jobs/${id}`, { method: "PATCH", body: json(patch) }),
+  deleteJob: (id: number) => req<void>(`/hr/jobs/${id}`, { method: "DELETE" }),
+  /** A proposal only: nothing is saved until updateCriteria. */
   extractCriteria: (id: number, jd_text?: string) =>
-    req<Criteria>(`/jobs/${id}/extract-criteria`, {
+    req<EditableCriteria & { model: string }>(`/hr/jobs/${id}/extract-criteria`, {
       method: "POST",
-      body: JSON.stringify({ jd_text: jd_text ?? null }),
+      body: json({ jd_text: jd_text ?? null }),
     }),
-  updateCriteria: (id: number, c: Omit<Criteria, "id" | "job_id">) =>
-    req<Criteria>(`/jobs/${id}/criteria`, { method: "PUT", body: JSON.stringify(c) }),
+  updateCriteria: (id: number, c: EditableCriteria) =>
+    req<Criteria>(`/hr/jobs/${id}/criteria`, { method: "PUT", body: json(c) }),
+  rescoreJob: (id: number) => req<{ queued: number }>(`/hr/jobs/${id}/rescore`, { method: "POST" }),
 
+  // --- HR: candidates ---
   listCandidates: (jobId: number, stage?: CandidateStage) =>
-    req<Candidate[]>(
-      `/jobs/${jobId}/candidates${stage ? `?stage=${stage}` : ""}`
-    ),
-  getCandidate: (id: number) => req<CandidateDetail>(`/candidates/${id}`),
-  candidateHistory: (id: number) =>
-    req<StageEvent[]>(`/candidates/${id}/history`),
+    all<Candidate>(`/hr/jobs/${jobId}/candidates${stage ? `?stage=${stage}` : ""}`),
+  getCandidate: (id: number) => req<CandidateDetail>(`/hr/candidates/${id}`),
+  deleteCandidate: (id: number) => req<void>(`/hr/candidates/${id}`, { method: "DELETE" }),
+  retryCandidate: (id: number) => req<Candidate>(`/hr/candidates/${id}/retry`, { method: "POST" }),
+  candidateHistory: (id: number) => req<StageEvent[]>(`/hr/candidates/${id}/history`),
   updateStage: (
     id: number,
     stage: CandidateStage,
     opts?: { reason?: string; rejection_reason?: RejectionReason | null }
-  ) =>
-    req<Candidate>(`/candidates/${id}/stage`, {
-      method: "PATCH",
-      body: JSON.stringify({ stage, ...opts }),
-    }),
+  ) => req<Candidate>(`/hr/candidates/${id}/stage`, { method: "PATCH", body: json({ stage, ...opts }) }),
   patchCandidate: (id: number, patch: Partial<Candidate>) =>
-    req<Candidate>(`/candidates/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    }),
+    req<Candidate>(`/hr/candidates/${id}`, { method: "PATCH", body: json(patch) }),
   bulkAction: (body: {
     candidate_ids: number[];
     action: "move_stage" | "reject" | "shortlist" | "export";
@@ -339,62 +551,89 @@ export const api = {
     reason?: string;
   }) =>
     req<{ action: string; updated?: number; skipped?: number[]; candidates?: Candidate[] }>(
-      "/candidates/bulk",
-      { method: "POST", body: JSON.stringify(body) }
+      "/hr/candidates/bulk",
+      { method: "POST", body: json(body) }
     ),
-
-  searchCandidates: (body: CandidateSearchRequest) =>
-    req<{ total: number; results: Candidate[] }>("/candidates/search", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  compareCandidates: (ids: number[]) =>
-    req<Candidate[]>(`/candidates/compare?ids=${ids.join(",")}`),
-
-  analytics: (jobId: number) => req<Analytics>(`/jobs/${jobId}/analytics`),
-  overview: () => req<Overview>("/analytics/overview"),
-  exportCsvUrl: (jobId: number) => `${BASE}/jobs/${jobId}/analytics/export`,
-
-  listAutomationRules: (jobId?: number) =>
-    req<AutomationRule[]>(`/automation-rules${jobId ? `?job_id=${jobId}` : ""}`),
-  createAutomationRule: (body: Omit<AutomationRule, "id">) =>
-    req<AutomationRule>("/automation-rules", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  updateAutomationRule: (id: number, body: Omit<AutomationRule, "id">) =>
-    req<AutomationRule>(`/automation-rules/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(body),
-    }),
-  deleteAutomationRule: (id: number) =>
-    req<void>(`/automation-rules/${id}`, { method: "DELETE" }),
-  // Apply rules to a job's existing candidates (rules are not removed).
-  applyAutomationRules: (job_id: number, rule_ids?: number[]) =>
-    req<{ applied: number; matched_candidate_ids: number[] }>(
-      "/automation-rules/apply",
-      { method: "POST", body: JSON.stringify({ job_id, rule_ids: rule_ids ?? null }) }
-    ),
-
-  // Multipart upload — no JSON Content-Type header.
-  uploadCandidates: async (jobId: number, files: FileList): Promise<Candidate[]> => {
+  /** Multipart upload; the response lists accepted CVs and rejected files with reasons. */
+  uploadCandidates: (jobId: number, files: FileList | File[]) => {
     const form = new FormData();
     Array.from(files).forEach((f) => form.append("files", f));
-    const res = await fetch(`${BASE}/jobs/${jobId}/candidates`, {
-      method: "POST",
-      body: form,
-      credentials: "include",
-    });
-    if (!res.ok) {
-      // Error body may be JSON (FastAPI) or HTML (nginx/Vercel/proxy error pages).
-      // Parsing blindly as JSON would throw "Unexpected token '<'" and hide the real status.
-      const body = await res.text();
-      let detail: string | undefined;
-      if (res.headers.get("content-type")?.includes("application/json")) {
-        try { detail = JSON.parse(body)?.detail; } catch { /* fall through */ }
-      }
-      throw new Error(detail ?? `Upload failed (${res.status} ${res.statusText})`);
-    }
-    return res.json();
+    return req<UploadResult>(`/hr/jobs/${jobId}/candidates`, { method: "POST", body: form });
   },
+
+  searchCandidates: (body: CandidateSearchRequest) =>
+    req<SearchResult>("/hr/candidates/search", { method: "POST", body: json(body) }),
+  compareCandidates: (ids: number[]) =>
+    req<(Candidate & { coverage: CoverageRow[] })[]>(`/hr/candidates/compare?ids=${ids.join(",")}`),
+
+  analytics: (jobId: number) => req<Analytics>(`/hr/jobs/${jobId}/analytics`),
+  overview: () => req<Overview>("/hr/analytics/overview"),
+  downloadAnalyticsCsv: async (jobId: number) => {
+    const { blob: b, filename } = await blob(`/hr/jobs/${jobId}/analytics/export`);
+    saveBlob(b, filename ?? `role-${jobId}.csv`);
+  },
+
+  listAutomationRules: (jobId?: number) =>
+    req<AutomationRule[]>(`/hr/automation-rules${jobId ? `?job_id=${jobId}` : ""}`),
+  createAutomationRule: (body: Omit<AutomationRule, "id">) =>
+    req<AutomationRule>("/hr/automation-rules", { method: "POST", body: json(body) }),
+  updateAutomationRule: (id: number, body: Omit<AutomationRule, "id">) =>
+    req<AutomationRule>(`/hr/automation-rules/${id}`, { method: "PUT", body: json(body) }),
+  deleteAutomationRule: (id: number) =>
+    req<void>(`/hr/automation-rules/${id}`, { method: "DELETE" }),
+  // Apply rules to a job's existing candidates (rules are not removed).
+  applyAutomationRules: (job_id: number, rule_ids?: number[]) =>
+    req<{ applied: number; matched_candidate_ids: number[] }>("/hr/automation-rules/apply", {
+      method: "POST",
+      body: json({ job_id, rule_ids: rule_ids ?? null }),
+    }),
+
+  // --- Job seeker: CV coach ---
+  coachUsage: () => req<CoachUsage>("/me/coach/usage"),
+  listCVs: () => req<CV[]>("/me/cvs"),
+  getCV: (id: number) => req<CVDetail>(`/me/cvs/${id}`),
+  uploadCV: (file: File, label?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (label) form.append("label", label);
+    return req<CV>("/me/cvs", { method: "POST", body: form });
+  },
+  renameCV: (id: number, label: string | null) =>
+    req<CV>(`/me/cvs/${id}`, { method: "PATCH", body: json({ label }) }),
+  deleteCV: (id: number) => req<void>(`/me/cvs/${id}`, { method: "DELETE" }),
+  retryCV: (id: number) => req<CV>(`/me/cvs/${id}/retry`, { method: "POST" }),
+  downloadCV: async (cv: CV) => {
+    const { blob: b, filename } = await blob(`/me/cvs/${cv.id}/file`);
+    saveBlob(b, filename ?? cv.filename);
+  },
+
+  listAssessments: (cvId?: number) =>
+    req<Assessment[]>(`/me/assessments${cvId ? `?cv_id=${cvId}` : ""}`),
+  createAssessment: (body: { cv_id: number; job_title: string; jd_text: string }) =>
+    req<Assessment>("/me/assessments", { method: "POST", body: json(body) }),
+  getAssessment: (id: number) => req<AssessmentDetail>(`/me/assessments/${id}`),
+  deleteAssessment: (id: number) => req<void>(`/me/assessments/${id}`, { method: "DELETE" }),
+  retryAssessment: (id: number) => req<Assessment>(`/me/assessments/${id}/retry`, { method: "POST" }),
+
+  startTailoring: (assessmentId: number) =>
+    req<Tailored>(`/me/assessments/${assessmentId}/tailor`, { method: "POST" }),
+  getTailored: (id: number) => req<Tailored>(`/me/tailored/${id}`),
+  decideEdit: (
+    id: number,
+    editId: string,
+    body: { action: "accept" | "reject" | "edit" | "reset"; text?: string }
+  ) => req<Tailored>(`/me/tailored/${id}/edits/${editId}`, { method: "PATCH", body: json(body) }),
+  preview: (id: number, version: "original" | "tailored") =>
+    req<Preview>(`/me/tailored/${id}/preview?version=${version}`),
+  /** A page image as an object URL (revoke it when done). */
+  previewPage: async (id: number, n: number, version: "original" | "tailored") => {
+    const { blob: b } = await blob(`/me/tailored/${id}/preview/${n}.png?version=${version}`);
+    return URL.createObjectURL(b);
+  },
+  exportTailored: async (id: number, format: "pdf" | "docx") => {
+    const { blob: b, filename } = await blob(`/me/tailored/${id}/export?format=${format}`);
+    saveBlob(b, filename ?? `cv-tailored.${format}`);
+  },
+  reassess: (id: number) => req<Assessment>(`/me/tailored/${id}/reassess`, { method: "POST" }),
+  deleteAccount: () => req<void>("/me/account", { method: "DELETE" }),
 };

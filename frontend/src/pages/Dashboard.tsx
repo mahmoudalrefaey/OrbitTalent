@@ -204,7 +204,8 @@ export default function Dashboard() {
               <Sparkles className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
               <p className="text-body text-foreground">
                 <span className="font-semibold">{topGap.keyword}</span> is the skill people most often don't list
-                {topGap.pct ? ` (${topGap.pct}% across your roles)` : ""}. If it can be learned on the job, making it a nice-to-have could widen your pool.
+                {topGap.pct ? ` (${topGap.pct}% across your roles)` : ""}.
+                {topGap.required && " If it can be learned on the job, making it a nice-to-have could widen your pool."}
               </p>
             </aside>
           )}

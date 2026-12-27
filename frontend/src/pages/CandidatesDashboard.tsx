@@ -22,7 +22,8 @@ import { BulkActionBar } from "@/components/bulk-action-bar";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { candidateLocation, candidateName, firstName } from "@/lib/people";
 import { useScoringDetails } from "@/lib/prefs";
-import { cn, formatUsd } from "@/lib/utils";
+import { cn, errorText, formatUsd } from "@/lib/utils";
+import { pollEvery, resetPolling } from "@/lib/poll";
 
 /** Stage views replace the old Interviews and Rejected tabs. */
 export const STAGE_VIEWS: { key: string; label: string; stages: CandidateStage[] | null }[] = [
@@ -36,9 +37,7 @@ export const STAGE_VIEWS: { key: string; label: string; stages: CandidateStage[]
 
 type Sort = "fit" | "newest" | "name";
 
-function friendly(e: unknown): string {
-  return String(e).replace(/^Error:\s*/, "");
-}
+const friendly = errorText;
 
 export default function CandidatesDashboard() {
   const { jobId } = useParams();
@@ -62,26 +61,33 @@ export default function CandidatesDashboard() {
     queryKey: ["candidates", id],
     queryFn: () => api.listCandidates(id),
     enabled: !Number.isNaN(id),
-    // Poll while any CV is still being read.
+    // Poll while any CV is still being read (slowing down, and capped).
     refetchInterval: (q) =>
-      (q.state.data ?? []).some(
-        (c) => c.score_status === "pending" || c.score_status === "processing"
-      )
-        ? 2000
-        : false,
+      pollEvery(
+        `candidates:${id}`,
+        (q.state.data ?? []).some(
+          (c) => c.score_status === "pending" || c.score_status === "processing"
+        )
+      ),
   });
 
   const upload = useMutation({
     mutationFn: (files: FileList) => api.uploadCandidates(id, files),
     onMutate: () => setUploadError(""),
-    onSuccess: (added) => {
+    onSuccess: ({ created, rejected }) => {
+      resetPolling(`candidates:${id}`);
       qc.invalidateQueries({ queryKey: ["candidates", id] });
       qc.invalidateQueries({ queryKey: ["job", id] });
-      const n = added.length;
-      toast({
-        tone: "success",
-        message: `Got ${n === 1 ? "it" : `all ${n} CVs`}. We're reading ${n === 1 ? "the CV" : "them"} now; this usually takes under a minute.`,
-      });
+      const n = created.length;
+      if (n > 0)
+        toast({
+          tone: "success",
+          message: `Got ${n === 1 ? "it" : `${n} CVs`}. We're reading ${n === 1 ? "the CV" : "them"} now; this usually takes under a minute.`,
+        });
+      if (rejected.length > 0)
+        setUploadError(
+          rejected.map((r) => `${r.filename}: ${r.reason}`).join(" ")
+        );
     },
     onError: (e) => setUploadError(friendly(e)),
     onSettled: () => {
@@ -209,7 +215,7 @@ export default function CandidatesDashboard() {
         <p className="text-label font-semibold text-foreground">
           {upload.isPending ? "Uploading…" : "Drag CVs here, or browse your files"}
         </p>
-        <p className="text-caption text-muted-foreground">PDF, Word or plain text · up to 2 MB each · 20 a day</p>
+        <p className="text-caption text-muted-foreground">PDF or Word (.docx) · up to 5 MB each · 10 at a time</p>
       </div>
       <Button
         variant={compact ? "secondary" : "default"}
@@ -223,7 +229,7 @@ export default function CandidatesDashboard() {
         ref={fileRef}
         type="file"
         multiple
-        accept=".pdf,.docx,.txt"
+        accept=".pdf,.docx"
         className="sr-only"
         tabIndex={-1}
         aria-hidden

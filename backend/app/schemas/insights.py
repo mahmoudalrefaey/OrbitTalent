@@ -44,6 +44,7 @@ class CompareItem(CandidateOut):
 
 class SkillGap(BaseModel):
     keyword: str
+    required: bool = False
     count: int
     pct: float
     example_candidate_ids: list[int]

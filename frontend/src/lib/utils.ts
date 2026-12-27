@@ -33,3 +33,10 @@ export function formatUsd(n: number): string {
   if (n < 1000) return `$${n.toFixed(2)}`;
   return `$${(n / 1000).toFixed(1)}k`;
 }
+
+/** A plain-language message for an error from the API or the network. */
+export function errorText(e: unknown): string {
+  if (e instanceof TypeError) return "We couldn't reach OrbitTalent. Check your connection and try again.";
+  if (e instanceof Error && e.message) return e.message;
+  return "Something went wrong. Please try again.";
+}

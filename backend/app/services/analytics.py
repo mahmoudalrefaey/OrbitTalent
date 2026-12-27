@@ -67,16 +67,20 @@ def funnel(db: Session, ws: int, cands: list[Candidate]) -> list[FunnelStage]:
     return out
 
 
-def skill_gaps(cands: list[Candidate], skills: list[str]) -> list[SkillGap]:
+def skill_gaps(
+    cands: list[Candidate], required: list[str], preferred: list[str] = ()
+) -> list[SkillGap]:
     finished = [c for c in cands if c.score_status in ("scored", "filtered_out")]
+    must = {s.casefold() for s in required}
     out = []
-    for skill in skills:
+    for skill in [*required, *(p for p in preferred if p.casefold() not in must)]:
         key = skill.casefold()
         missing = [c.id for c in finished if key in {k.casefold() for k in c.missing_keywords}]
         if missing:
             out.append(
                 SkillGap(
                     keyword=skill,
+                    required=key in must,
                     count=len(missing),
                     pct=round(100 * len(missing) / len(finished), 1),
                     example_candidate_ids=missing[:3],
@@ -99,7 +103,6 @@ def job_analytics(db: Session, ws: int, job: Job) -> Analytics:
     for c in scored:
         if c.overall_score is not None:
             dist[score_bucket(c.overall_score)] += 1
-    skills = [*(crit.required_skills if crit else []), *(crit.preferred_skills if crit else [])]
     return Analytics(
         job_id=job.id,
         total=len(cands),
@@ -112,7 +115,11 @@ def job_analytics(db: Session, ws: int, job: Job) -> Analytics:
         avg_job_match_pct=_avg([c.job_match_pct for c in cands if c.job_match_pct is not None]),
         stage_counts=dict(Counter(c.stage for c in cands)),
         top_missing_keywords=[KeywordCount(keyword=k, count=n) for k, n in missing.most_common(10)],
-        skill_gaps=skill_gaps(cands, skills),
+        skill_gaps=skill_gaps(
+            cands,
+            crit.required_skills if crit else [],
+            crit.preferred_skills if crit else [],
+        ),
         funnel=funnel(db, ws, cands),
         score_distribution=dist,
         by_country=dict(Counter(c.country for c in cands if c.country)),
@@ -141,12 +148,18 @@ def overview(db: Session, ws: int) -> Overview:
         by_job[c.job_id].append(c)
     finished = [c for c in cands if c.score_status in ("scored", "filtered_out")]
     missing = Counter(k for c in finished for k in c.missing_keywords)
+    crits = db.scalars(select(JobCriteria).where(JobCriteria.job_id.in_([j.id for j in jobs])))
+    must = {s.casefold() for cr in crits for s in cr.required_skills}
     gaps = []
     for k, n in missing.most_common(10):
         ids = [c.id for c in finished if k in c.missing_keywords][:3]
         gaps.append(
             SkillGap(
-                keyword=k, count=n, pct=round(100 * n / len(finished), 1), example_candidate_ids=ids
+                keyword=k,
+                required=k.casefold() in must,
+                count=n,
+                pct=round(100 * n / len(finished), 1),
+                example_candidate_ids=ids,
             )
         )
     scores = [

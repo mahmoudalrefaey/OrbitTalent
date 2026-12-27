@@ -2,12 +2,12 @@ import csv
 import io
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import Candidate
-from app.services.analytics import csv_cell, score_bucket
+from app.models import AICache, Candidate
+from app.services.analytics import csv_cell, score_bucket, skill_gaps
 from tests.conftest import auth, make_token
 from tests.cvfiles import make_pdf
 from tests.test_candidates import PDF, drain, ready_job, upload
@@ -64,6 +64,9 @@ def test_semantic_search_ranks_and_snippets(client, hr, two, monkeypatch):
     assert res["mode"] == "semantic"
     assert res["results"][0]["id"] == b and "Kafka" in res["results"][0]["snippet"]
     assert res["results"][0]["relevance"] > 0
+    with get_sessionmaker()() as s:  # the cached query vector belongs to the workspace
+        owners = s.scalars(select(AICache.owner).where(AICache.purpose == "embed_query")).all()
+    assert owners and all(o and o.startswith("ws:") for o in owners)
 
 
 def test_keyword_fallback_when_ai_is_down(client, hr, two, llm):
@@ -128,6 +131,21 @@ def test_overview(client, hr, two):
     assert ov["total_jobs"] == 1 and ov["active_jobs"] == 1 and ov["total_candidates"] == 2
     assert ov["jobs"][0]["total_candidates"] == 2
     assert ov["top_missing_skills"][0]["keyword"] == "Terraform"
+
+
+def test_skill_gaps_mark_must_haves():
+    from types import SimpleNamespace as C
+
+    cands = [
+        C(id=1, score_status="scored", missing_keywords=["kafka", "Go"]),
+        C(id=2, score_status="scored", missing_keywords=["Kafka"]),
+        C(id=3, score_status="pending", missing_keywords=["Go"]),  # not finished: ignored
+    ]
+    gaps = skill_gaps(cands, ["Go", "Python"], ["Kafka", "go"])
+    assert [(g.keyword, g.required, g.count, g.pct) for g in gaps] == [
+        ("Kafka", False, 2, 100.0),
+        ("Go", True, 1, 50.0),  # listed as both: counted once, as a must-have
+    ]
 
 
 def test_score_buckets():

@@ -31,3 +31,7 @@ supabase/.branches/
 
 # Python tooling
 .ruff_cache/
+
+# Local env overrides (any app)
+.env.local
+.env.*.local

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/ui/button";
 import { OrbitIllustration } from "@/components/feedback";
-import { useAuth } from "@/context/auth";
+import { homeFor, useAuth } from "@/context/auth";
 
 export default function NotFound() {
   const { user } = useAuth();
@@ -13,8 +13,8 @@ export default function NotFound() {
       <p className="mt-3 max-w-md text-body text-muted-foreground">
         This page drifted out of orbit. It may have moved, or the link might have a typo.
       </p>
-      <Link to={user ? "/app" : "/"} className={buttonVariants({ size: "lg", className: "mt-8" })}>
-        {user ? "Go to Today" : "Go home"}
+      <Link to={user ? homeFor(user) : "/"} className={buttonVariants({ size: "lg", className: "mt-8" })}>
+        {user ? (user.account_type === "candidate" ? "Go to My CVs" : "Go to Today") : "Go home"}
       </Link>
     </main>
   );

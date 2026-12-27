@@ -1,7 +1,7 @@
 def test_health_ok(client):
     res = client.get("/api/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "environment": "test"}
+    assert res.json() == {"status": "ok", "environment": "test", "llm_enabled": False}
 
 
 def test_cors_allows_configured_origin_only(client):

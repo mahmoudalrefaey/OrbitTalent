@@ -108,6 +108,7 @@ def _query_vector(db: Session, llm: LLM, ws: int, user_id: str, q: str) -> list[
         insert(AICache)
         .values(
             key=key,
+            owner=f"ws:{ws}",
             purpose="embed_query",
             model=out.model,
             value=json.loads(json.dumps({"v": vec})),
