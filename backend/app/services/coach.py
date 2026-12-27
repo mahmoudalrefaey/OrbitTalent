@@ -130,6 +130,12 @@ def job_terms(a: Assessment) -> list[str]:
     return [*c.get("required_skills", []), *c.get("preferred_skills", [])]
 
 
+def job_text(a: Assessment) -> str:
+    """Everything the job says, for telling its ordinary words from names."""
+    reqs = " ".join(str(r.get("text", "")) for r in (a.requirements or []))
+    return f"{a.job_title}\n{a.jd_text}\n{reqs}"
+
+
 def requirements_from(crit: dict[str, Any]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for kind, key in (
@@ -372,6 +378,7 @@ def check_edit(
     *,
     terms: list[str],
     ai: bool,
+    job: str = "",
 ) -> tuple[str, list[str], dict[str, float] | None]:
     """Status, problems and PDF fit for one edit. AI edits that break the guardrail are
     blocked; a person's own wording only gets warnings (it's their CV), but must still fit."""
@@ -381,6 +388,7 @@ def check_edit(
         max_chars=unit.max_chars,
         job_terms=terms,
         cv_text=doc.text or unit.text,
+        job_text=job,
     )
     too_long = [p for p in found if p.startswith("Too long")]
     if ai and found:
@@ -442,7 +450,7 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         if not new or new == unit.text:
             continue
         seen.add(unit.id)
-        status, found, fit = check_edit(data, doc, unit, new, terms=terms, ai=True)
+        status, found, fit = check_edit(data, doc, unit, new, terms=terms, ai=True, job=job_text(a))
         edits.append(
             {
                 "id": f"e{len(edits) + 1}",

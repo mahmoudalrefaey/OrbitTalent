@@ -497,7 +497,13 @@ def decide_edit(
             raise conflict("This part of your CV can no longer be found.")
         a = db.get(Assessment, t.assessment_id)
         state, found, fit = coach.check_edit(
-            data, doc, unit, new_text, terms=coach.job_terms(a) if a else [], ai=ai
+            data,
+            doc,
+            unit,
+            new_text,
+            terms=coach.job_terms(a) if a else [],
+            ai=ai,
+            job=coach.job_text(a) if a else "",
         )
         if body.action == "edit" and state == "blocked":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=" ".join(found))

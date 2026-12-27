@@ -93,6 +93,16 @@ def _names(text: str) -> set[str]:
     return out
 
 
+def _squash(word: str) -> str:
+    return word.casefold().replace("-", "")
+
+
+def _ordinary(*texts: str) -> set[str]:
+    """Words written in lowercase somewhere: ordinary vocabulary ("frontend", "front-end"),
+    not names. Employers, schools and products are always capitalised."""
+    return {_squash(w) for t in texts for w in _WORD.findall(t) if w[0].islower()}
+
+
 def problems(
     source_text: str,
     new_text: str,
@@ -100,9 +110,12 @@ def problems(
     max_chars: int,
     job_terms: list[str],
     cv_text: str | None = None,
+    job_text: str = "",
 ) -> list[str]:
     """Numbers must come from the span itself (a metric can't move to another bullet);
-    names and skills may come from anywhere in the CV (`cv_text`, default: the span)."""
+    names and skills may come from anywhere in the CV (`cv_text`, default: the span).
+    A capitalised word only counts as a name if neither the CV nor the job (`job_text`)
+    ever writes it in lowercase."""
     src = norm(source_text)
     whole = norm(cv_text) if cv_text is not None else src
     src_fold = whole.casefold()
@@ -118,8 +131,15 @@ def problems(
     if added_numbers:
         issues.append(f"Adds numbers or dates your CV doesn't contain: {', '.join(added_numbers)}.")
     terms = {t.casefold() for t in job_terms}
+    ordinary = _ordinary(whole, job_text)
+    squashed_cv = src_fold.replace("-", "")
     added_names = sorted(
-        n for n in _names(new) if n.casefold() not in src_fold and n.casefold() not in terms
+        n
+        for n in _names(new)
+        if n.casefold() not in src_fold
+        and _squash(n) not in squashed_cv
+        and _squash(n) not in ordinary
+        and n.casefold() not in terms
     )
     if added_names:
         issues.append(f"Adds names your CV doesn't mention: {', '.join(added_names[:6])}.")

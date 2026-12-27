@@ -131,6 +131,42 @@ def test_guardrail(new, expect):
         assert word in issue
 
 
+JD = "Globex is hiring a Senior Frontend Engineer. You bring React depth and frontend focus."
+
+
+def test_guardrail_allows_job_words_written_in_lowercase():
+    # Reported case: "Frontend" isn't a name; the job ad uses "frontend" as an ordinary word.
+    issues = guardrail.problems(
+        "Full-stack developer, 4 years, mostly Vue and Python.",
+        "Full-stack developer with Frontend focus, 4 years of Vue and Python.",
+        max_chars=200,
+        job_terms=[],
+        job_text=JD,
+    )
+    assert issues == []
+
+
+def test_guardrail_treats_hyphenated_cv_words_as_the_same_word():
+    issues = guardrail.problems(
+        "Built front-end dashboards in Vue.",
+        "Built Vue dashboards for the Frontend team.",
+        max_chars=200,
+        job_terms=[],
+    )
+    assert issues == []
+
+
+def test_guardrail_still_blocks_employers_named_only_in_the_job_ad():
+    issues = guardrail.problems(
+        "Built dashboards in Vue.",
+        "Built dashboards in Vue for Globex.",
+        max_chars=200,
+        job_terms=[],
+        job_text=JD,
+    )
+    assert len(issues) == 1 and "Globex" in issues[0]
+
+
 @pytest.mark.parametrize(
     ("span_name", "font_name"),
     [
