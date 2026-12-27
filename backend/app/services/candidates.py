@@ -18,10 +18,12 @@ DELETE_OBJECTS = "delete_objects"
 GENERIC_FAILURE = "We couldn't process this CV after several tries. Use Retry to try again."
 
 
+def queue_key(candidate_id: int) -> str:
+    return f"candidate:{candidate_id}"
+
+
 def enqueue_processing(db: Session, candidate_ids: list[int]) -> None:
-    enqueue_many(
-        db, PROCESS, [({"candidate_id": cid}, f"candidate:{cid}") for cid in candidate_ids]
-    )
+    enqueue_many(db, PROCESS, [({"candidate_id": cid}, queue_key(cid)) for cid in candidate_ids])
 
 
 def enqueue_object_deletion(db: Session, paths: list[str]) -> None:

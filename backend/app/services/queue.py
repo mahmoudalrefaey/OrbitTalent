@@ -6,11 +6,12 @@ endpoint, and a pg_cron job pings it every minute while due or stuck work exists
 claims rows with FOR UPDATE SKIP LOCKED, so concurrent wake-ups never take the same job.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, Literal
 
-from sqlalchemy import func, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,53 @@ class Claimed:
     payload: dict[str, Any]
     attempts: int
     max_attempts: int
+
+
+WaitReason = Literal["ai_busy", "quota", "retrying"]
+DEFER_PREFIX = "Defer: "
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """A queued job that already failed or was postponed, and when it runs next."""
+
+    reason: WaitReason
+    retry_at: datetime
+    attempt: int
+    max_attempts: int
+
+
+def _reason(last_error: str) -> WaitReason:
+    if last_error.startswith(DEFER_PREFIX):
+        return "quota"
+    if last_error.startswith("AIUnavailable:"):
+        return "ai_busy"
+    return "retrying"
+
+
+def waiting(db: Session, keys: Iterable[str]) -> dict[str, Waiting]:
+    """For each dedupe key whose live job is waiting to try again, why and until when.
+    Keys with no live job, or whose job hasn't failed yet, are left out."""
+    keys = list(dict.fromkeys(keys))
+    if not keys:
+        return {}
+    rows = db.execute(
+        select(
+            QueueJob.dedupe_key,
+            QueueJob.last_error,
+            QueueJob.run_after,
+            QueueJob.attempts,
+            QueueJob.max_attempts,
+        ).where(
+            QueueJob.dedupe_key.in_(keys),
+            QueueJob.status == "queued",
+            QueueJob.last_error != "",
+        )
+    ).all()
+    return {
+        key: Waiting(_reason(err), run_after, attempts, max_attempts)
+        for key, err, run_after, attempts, max_attempts in rows
+    }
 
 
 def enqueue(

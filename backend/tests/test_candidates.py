@@ -242,7 +242,23 @@ def test_ai_unavailable_is_retried_never_scored(client, hr, storage, llm):
     ]
     drain(storage, llm)
     assert queue_rows() == [("process_candidate", "queued", 1)]
-    assert client.get(f"/api/hr/candidates/{cid}", headers=hr).json()["score_status"] == "pending"
+    cand = client.get(f"/api/hr/candidates/{cid}", headers=hr).json()
+    assert cand["score_status"] == "pending"
+    # The page can say the AI is busy and when the next try is, instead of just "pending".
+    waiting = cand["waiting"]
+    assert waiting["reason"] == "ai_busy"
+    assert (waiting["attempt"], waiting["max_attempts"]) == (1, 5)
+    assert waiting["retry_at"]
+    listed = client.get(f"/api/hr/jobs/{job_id}/candidates", headers=hr).json()
+    assert listed[0]["waiting"] == waiting
+
+    llm.fail = False
+    llm.json_value = Transcript(text="\n".join(CV_LINES))
+    with get_sessionmaker()() as s, s.begin():
+        s.execute(update(QueueJob).values(run_after=func.now()))
+    drain(storage, llm)
+    cand = client.get(f"/api/hr/candidates/{cid}", headers=hr).json()
+    assert cand["score_status"] != "pending" and cand["waiting"] is None
 
 
 def test_ai_quota_defers_without_using_attempts(client, hr, storage, llm, monkeypatch):
@@ -253,6 +269,14 @@ def test_ai_quota_defers_without_using_attempts(client, hr, storage, llm, monkey
     upload(client, hr, job_id, ("scan.pdf", make_scanned_pdf(), PDF))
     drain(storage, llm)
     assert queue_rows() == [("process_candidate", "queued", 0)]
+    cand = client.get(f"/api/hr/jobs/{job_id}/candidates", headers=hr).json()[0]
+    assert cand["waiting"]["reason"] == "quota" and cand["waiting"]["attempt"] == 0
+
+
+def test_fresh_upload_is_not_waiting(client, hr):
+    job_id = ready_job(client, hr)
+    cand = upload(client, hr, job_id, ("a.pdf", make_pdf(), PDF)).json()["created"][0]
+    assert cand["waiting"] is None
 
 
 def test_stuck_job_is_reclaimed_after_lease(client, hr, storage, llm):

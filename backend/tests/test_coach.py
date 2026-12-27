@@ -213,6 +213,11 @@ def test_assessment_ai_failure_fails_cleanly_and_retries(client, me, storage, co
         json={"cv_id": cv["id"], "job_title": "Backend engineer", "jd_text": JD},
         headers=me,
     ).json()["id"]
+    drain(storage, coach_llm)
+    a = client.get(f"/api/me/assessments/{aid}", headers=me).json()
+    assert a["status"] in ("pending", "processing") and a["waiting"]["reason"] == "ai_busy"
+    listed = client.get("/api/me/assessments", headers=me).json()
+    assert listed[0]["waiting"] == a["waiting"]
     from sqlalchemy import update
 
     for _ in range(6):
@@ -221,6 +226,7 @@ def test_assessment_ai_failure_fails_cleanly_and_retries(client, me, storage, co
             s.execute(update(QueueJob).values(run_after=func.now()))
     a = client.get(f"/api/me/assessments/{aid}", headers=me).json()
     assert a["status"] == "failed" and a["fit_score"] is None and a["error"]
+    assert a["waiting"] is None
     coach_llm.fail = False
     assert client.post(f"/api/me/assessments/{aid}/retry", headers=me).status_code == 200
     drain(storage, coach_llm)
@@ -447,3 +453,13 @@ def test_delete_account_removes_everything(client, me, storage, coach_llm, auth_
     assert _counts(uid) == (0, 0, 0, 0, 0, 0, 0, 0)
     drain(storage, coach_llm)
     assert storage.objects == {}
+
+
+def test_tailoring_shows_when_it_waits_for_the_ai(client, me, storage, coach_llm):
+    _cv, aid = assessed(client, me, storage, coach_llm)
+    coach_llm.fail = True
+    tid = client.post(f"/api/me/assessments/{aid}/tailor", headers=me).json()["id"]
+    drain(storage, coach_llm)
+    for url in (f"/api/me/tailored/{tid}", f"/api/me/assessments/{aid}/tailored"):
+        waiting = client.get(url, headers=me).json()["waiting"]
+        assert waiting["reason"] == "ai_busy" and waiting["attempt"] == 1, url

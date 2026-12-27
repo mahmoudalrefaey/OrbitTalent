@@ -51,6 +51,19 @@ PARSE = "coach_parse"
 ASSESS = "coach_assess"
 TAILOR = "coach_tailor"
 
+
+def doc_key(document_id: int) -> str:
+    return f"coach-doc:{document_id}"
+
+
+def assessment_key(assessment_id: int) -> str:
+    return f"assessment:{assessment_id}"
+
+
+def tailored_key(tailored_id: int) -> str:
+    return f"tailored:{tailored_id}"
+
+
 GENERIC_FAILURE = "We couldn't finish this after several tries. Please try again."
 KIND_WEIGHT = criteria.KIND_WEIGHT
 

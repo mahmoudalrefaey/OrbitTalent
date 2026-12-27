@@ -904,6 +904,7 @@ export interface components {
             created_at: string;
             /** Completed At */
             completed_at: string | null;
+            waiting: components["schemas"]["WaitingOut"] | null;
             /** Jd Text */
             jd_text: string;
             criteria: components["schemas"]["AssessmentCriteria"] | null;
@@ -954,6 +955,7 @@ export interface components {
             created_at: string;
             /** Completed At */
             completed_at: string | null;
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /** Body_upload_cv_api_me_cvs_post */
         Body_upload_cv_api_me_cvs_post: {
@@ -1041,6 +1043,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            waiting: components["schemas"]["WaitingOut"] | null;
             /** Text */
             text: string;
         };
@@ -1075,6 +1078,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /** CVPatch */
         CVPatch: {
@@ -1173,6 +1177,7 @@ export interface components {
              * @default 0
              */
             est_cost_usd: number;
+            waiting: components["schemas"]["WaitingOut"] | null;
             /** Parsed Text */
             parsed_text: string;
             /**
@@ -1278,6 +1283,7 @@ export interface components {
              * @default 0
              */
             est_cost_usd: number;
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /**
          * CandidatePatch
@@ -1391,6 +1397,7 @@ export interface components {
              * @default 0
              */
             est_cost_usd: number;
+            waiting: components["schemas"]["WaitingOut"] | null;
             /**
              * Coverage
              * @default []
@@ -2113,6 +2120,7 @@ export interface components {
              * @default 0
              */
             est_cost_usd: number;
+            waiting: components["schemas"]["WaitingOut"] | null;
             /** Relevance */
             relevance: number | null;
             /** Snippet */
@@ -2256,6 +2264,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /** UploadResult */
         UploadResult: {
@@ -2304,6 +2313,28 @@ export interface components {
              * @default
              */
             evidence: string;
+        };
+        /**
+         * WaitingOut
+         * @description Set while background work is waiting to try again: `ai_busy` (the AI service was
+         *     unavailable), `quota` (an AI allowance is used up) or `retrying` (another passing
+         *     problem). `attempt` is how many tries were used, out of `max_attempts`.
+         */
+        WaitingOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "ai_busy" | "quota" | "retrying";
+            /**
+             * Retry At
+             * Format: date-time
+             */
+            retry_at: string;
+            /** Attempt */
+            attempt: number;
+            /** Max Attempts */
+            max_attempts: number;
         };
         /** WorkspaceOut */
         WorkspaceOut: {

@@ -94,7 +94,7 @@ def run_one(deps: WorkerDeps) -> bool:
     except queue.Defer as exc:
         log.info("job %s (%s) deferred: %s", job.id, job.kind, exc)
         with sm() as session, session.begin():
-            queue.defer(session, job.id, str(exc), exc.until)
+            queue.defer(session, job.id, f"{queue.DEFER_PREFIX}{exc}", exc.until)
     except Exception as exc:
         expected = isinstance(exc, queue.Retry | AIUnavailable | StorageUnavailable)
         (log.warning if expected else log.exception)(

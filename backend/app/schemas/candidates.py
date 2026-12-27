@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from app.schemas.base import Out
+from app.schemas.base import Out, WaitingOut
 
 CandidateStage = Literal[
     "new",
@@ -62,6 +62,7 @@ class CandidateOut(Out):
     tier_reached: int = 0
     cache_hit: bool = False
     est_cost_usd: float = 0.0
+    waiting: WaitingOut | None = None
 
 
 class RequirementCoverage(Out):

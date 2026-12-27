@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.base import Out
+from app.schemas.base import Out, WaitingOut
 from app.schemas.candidates import RequirementCoverage, VerdictOut
 
 ParseStatus = Literal["pending", "parsed", "failed"]
@@ -24,6 +24,7 @@ class CVOut(Out):
     page_count: int | None
     derived_from_id: int | None
     created_at: datetime
+    waiting: WaitingOut | None = None
 
 
 class CVDetailOut(CVOut):
@@ -56,6 +57,7 @@ class AssessmentOut(Out):
     fit_score: float | None
     created_at: datetime
     completed_at: datetime | None
+    waiting: WaitingOut | None = None
 
 
 class AssessmentCriteria(Out):
@@ -140,6 +142,7 @@ class TailoredOut(Out):
     error: str
     edits: list[EditOut]
     created_at: datetime
+    waiting: WaitingOut | None = None
 
 
 class EditAction(BaseModel):

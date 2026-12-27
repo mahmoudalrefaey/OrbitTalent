@@ -3020,6 +3020,16 @@
             ],
             "title": "Completed At"
           },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jd_text": {
             "type": "string",
             "title": "Jd Text"
@@ -3099,6 +3109,7 @@
           "fit_score",
           "created_at",
           "completed_at",
+          "waiting",
           "jd_text",
           "criteria",
           "coverage",
@@ -3214,6 +3225,16 @@
               }
             ],
             "title": "Completed At"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3227,7 +3248,8 @@
           "match_pct",
           "fit_score",
           "created_at",
-          "completed_at"
+          "completed_at",
+          "waiting"
         ],
         "title": "AssessmentOut"
       },
@@ -3475,6 +3497,16 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -3492,6 +3524,7 @@
           "page_count",
           "derived_from_id",
           "created_at",
+          "waiting",
           "text"
         ],
         "title": "CVDetailOut"
@@ -3568,6 +3601,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3581,7 +3624,8 @@
           "parse_error",
           "page_count",
           "derived_from_id",
-          "created_at"
+          "created_at",
+          "waiting"
         ],
         "title": "CVOut"
       },
@@ -3847,6 +3891,16 @@
             "title": "Est Cost Usd",
             "default": 0.0
           },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "parsed_text": {
             "type": "string",
             "title": "Parsed Text"
@@ -3899,6 +3953,7 @@
           "tier_reached",
           "cache_hit",
           "est_cost_usd",
+          "waiting",
           "parsed_text",
           "coverage",
           "evaluation"
@@ -4148,6 +4203,16 @@
             "type": "number",
             "title": "Est Cost Usd",
             "default": 0.0
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4178,7 +4243,8 @@
           "expected_salary",
           "tier_reached",
           "cache_hit",
-          "est_cost_usd"
+          "est_cost_usd",
+          "waiting"
         ],
         "title": "CandidateOut",
         "description": "Matches the frontend's Candidate type. Score and profile fields stay empty until the\nscoring cascade (Phase 4) fills them."
@@ -4527,6 +4593,16 @@
             "title": "Est Cost Usd",
             "default": 0.0
           },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "coverage": {
             "items": {
               "$ref": "#/components/schemas/RequirementCoverage"
@@ -4565,6 +4641,7 @@
           "tier_reached",
           "cache_hit",
           "est_cost_usd",
+          "waiting",
           "coverage"
         ],
         "title": "CompareItem"
@@ -6355,6 +6432,16 @@
             "title": "Est Cost Usd",
             "default": 0.0
           },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "relevance": {
             "anyOf": [
               {
@@ -6407,6 +6494,7 @@
           "tier_reached",
           "cache_hit",
           "est_cost_usd",
+          "waiting",
           "relevance",
           "snippet"
         ],
@@ -6909,6 +6997,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6920,7 +7018,8 @@
           "status",
           "error",
           "edits",
-          "created_at"
+          "created_at",
+          "waiting"
         ],
         "title": "TailoredOut"
       },
@@ -7049,6 +7148,41 @@
           "evidence"
         ],
         "title": "VerdictOut"
+      },
+      "WaitingOut": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "ai_busy",
+              "quota",
+              "retrying"
+            ],
+            "title": "Reason"
+          },
+          "retry_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retry At"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "retry_at",
+          "attempt",
+          "max_attempts"
+        ],
+        "title": "WaitingOut",
+        "description": "Set while background work is waiting to try again: `ai_busy` (the AI service was\nunavailable), `quota` (an AI allowance is used up) or `retrying` (another passing\nproblem). `attempt` is how many tries were used, out of `max_attempts`."
       },
       "WorkspaceOut": {
         "properties": {

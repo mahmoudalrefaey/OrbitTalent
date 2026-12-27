@@ -12,6 +12,7 @@ import subprocess
 import threading
 import uuid
 from collections import OrderedDict
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
 from fastapi import (
@@ -40,6 +41,7 @@ from app.models import (
     UsageRecord,
 )
 from app.routers.hr_candidates import clean_filename
+from app.schemas.base import WaitingOut
 from app.schemas.coach import (
     AssessmentDetailOut,
     AssessmentIn,
@@ -55,7 +57,7 @@ from app.schemas.coach import (
     TailoredOut,
     UsageOut,
 )
-from app.services import coach, parsing, quotas
+from app.services import coach, parsing, queue, quotas
 from app.services.candidates import enqueue_object_deletion
 from app.services.convert import ConverterMissing, docx_to_pdf
 from app.services.queue import enqueue
@@ -107,16 +109,37 @@ def get_tailored(db: DB, ctx: CandidateContext, tailored_id: int) -> TailoredCV:
     return t
 
 
-def _cv_out(d: CVDocument) -> CVOut:
-    return CVOut.model_validate(d, from_attributes=True)
+def _waiting(w: queue.Waiting | None) -> WaitingOut | None:
+    return WaitingOut.model_validate(w, from_attributes=True) if w else None
 
 
-def _a_out(a: Assessment) -> AssessmentOut:
-    return AssessmentOut.model_validate(a, from_attributes=True)
+def _cv_out(d: CVDocument, waiting: queue.Waiting | None = None) -> CVOut:
+    out = CVOut.model_validate(d, from_attributes=True)
+    out.waiting = _waiting(waiting)
+    return out
 
 
-def _t_out(t: TailoredCV, kind: str) -> TailoredOut:
+def _cv_outs(db: DB, docs: Sequence[CVDocument]) -> list[CVOut]:
+    waiting = queue.waiting(db, (coach.doc_key(d.id) for d in docs))
+    return [_cv_out(d, waiting.get(coach.doc_key(d.id))) for d in docs]
+
+
+def _a_out(a: Assessment, waiting: queue.Waiting | None = None) -> AssessmentOut:
+    out = AssessmentOut.model_validate(a, from_attributes=True)
+    out.waiting = _waiting(waiting)
+    return out
+
+
+def _a_outs(db: DB, rows: Sequence[Assessment]) -> list[AssessmentOut]:
+    waiting = queue.waiting(db, (coach.assessment_key(a.id) for a in rows))
+    return [_a_out(a, waiting.get(coach.assessment_key(a.id))) for a in rows]
+
+
+def _t_out(t: TailoredCV, kind: str, *, db: DB | None = None) -> TailoredOut:
+    """With db, also looks up whether the tailoring job is waiting to try again."""
+    waiting = queue.waiting(db, [coach.tailored_key(t.id)]) if db is not None else {}
     return TailoredOut(
+        waiting=_waiting(waiting.get(coach.tailored_key(t.id))),
         id=t.id,
         assessment_id=t.assessment_id,
         source_document_id=t.source_document_id,
@@ -200,7 +223,7 @@ def _store_cv(
     )
     db.add(doc)
     db.flush()
-    enqueue(db, coach.PARSE, {"document_id": doc.id}, dedupe_key=f"coach-doc:{doc.id}")
+    enqueue(db, coach.PARSE, {"document_id": doc.id}, dedupe_key=coach.doc_key(doc.id))
     return doc
 
 
@@ -242,14 +265,14 @@ def list_cvs(ctx: Candidate, db: DB) -> list[CVOut]:
         select(CVDocument)
         .where(CVDocument.user_id == ctx.user_id)
         .order_by(CVDocument.created_at.desc(), CVDocument.id.desc())
-    )
-    return [_cv_out(d) for d in rows]
+    ).all()
+    return _cv_outs(db, rows)
 
 
 @router.get("/cvs/{cv_id}", response_model=CVDetailOut)
 def read_cv(cv_id: int, ctx: Candidate, db: DB) -> CVDetailOut:
     doc = get_cv(db, ctx, cv_id)
-    return CVDetailOut(**_cv_out(doc).model_dump(), text=doc.text or "")
+    return CVDetailOut(**_cv_outs(db, [doc])[0].model_dump(), text=doc.text or "")
 
 
 @router.patch("/cvs/{cv_id}", response_model=CVOut)
@@ -288,7 +311,7 @@ def retry_cv(cv_id: int, ctx: Candidate, db: DB) -> CVOut:
     if doc.parse_status != "failed":
         raise conflict("Only CVs that failed to read can be retried.")
     doc.parse_status, doc.parse_error = "pending", ""
-    enqueue(db, coach.PARSE, {"document_id": doc.id}, dedupe_key=f"coach-doc:{doc.id}")
+    enqueue(db, coach.PARSE, {"document_id": doc.id}, dedupe_key=coach.doc_key(doc.id))
     db.flush()
     db.refresh(doc)
     return _cv_out(doc)
@@ -298,7 +321,7 @@ def retry_cv(cv_id: int, ctx: Candidate, db: DB) -> CVOut:
 
 
 def _queue_assessment(db: DB, a: Assessment) -> None:
-    enqueue(db, coach.ASSESS, {"assessment_id": a.id}, dedupe_key=f"assessment:{a.id}")
+    enqueue(db, coach.ASSESS, {"assessment_id": a.id}, dedupe_key=coach.assessment_key(a.id))
 
 
 @router.post("/assessments", response_model=AssessmentOut, status_code=status.HTTP_202_ACCEPTED)
@@ -337,8 +360,8 @@ def list_assessments(
         select(Assessment)
         .where(*where)
         .order_by(Assessment.created_at.desc(), Assessment.id.desc())
-    )
-    return [_a_out(a) for a in rows]
+    ).all()
+    return _a_outs(db, rows)
 
 
 def _latest_tailored(db: DB, a: Assessment) -> TailoredCV | None:
@@ -363,7 +386,7 @@ def read_assessment(assessment_id: int, ctx: Candidate, db: DB) -> AssessmentDet
         parent_fit = parent.fit_score if parent else None
     t = _latest_tailored(db, a)
     return AssessmentDetailOut(
-        **_a_out(a).model_dump(),
+        **_a_outs(db, [a])[0].model_dump(),
         jd_text=a.jd_text,
         criteria=a.criteria,
         coverage=a.coverage or [],
@@ -401,7 +424,7 @@ def retry_assessment(assessment_id: int, ctx: Candidate, db: DB) -> AssessmentOu
 
 
 def _queue_tailor(db: DB, t: TailoredCV) -> None:
-    enqueue(db, coach.TAILOR, {"tailored_id": t.id}, dedupe_key=f"tailored:{t.id}")
+    enqueue(db, coach.TAILOR, {"tailored_id": t.id}, dedupe_key=coach.tailored_key(t.id))
 
 
 @router.post(
@@ -444,13 +467,13 @@ def read_assessment_tailored(assessment_id: int, ctx: Candidate, db: DB) -> Tail
     t = _latest_tailored(db, a)
     if t is None:
         raise not_found("This CV hasn't been tailored for this job yet.")
-    return _t_out(t, get_cv(db, ctx, t.source_document_id).kind)
+    return _t_out(t, get_cv(db, ctx, t.source_document_id).kind, db=db)
 
 
 @router.get("/tailored/{tailored_id}", response_model=TailoredOut)
 def read_tailored(tailored_id: int, ctx: Candidate, db: DB) -> TailoredOut:
     t = get_tailored(db, ctx, tailored_id)
-    return _t_out(t, get_cv(db, ctx, t.source_document_id).kind)
+    return _t_out(t, get_cv(db, ctx, t.source_document_id).kind, db=db)
 
 
 @router.patch("/tailored/{tailored_id}/edits/{edit_id}", response_model=TailoredOut)

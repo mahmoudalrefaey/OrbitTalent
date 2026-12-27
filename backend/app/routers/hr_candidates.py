@@ -2,6 +2,7 @@ import hashlib
 import logging
 import re
 import uuid
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
@@ -12,6 +13,7 @@ from app.core.config import get_settings
 from app.core.errors import conflict, not_found
 from app.models import Candidate, CVDocument
 from app.routers.hr_jobs import get_job
+from app.schemas.base import WaitingOut
 from app.schemas.candidates import (
     CandidateDetailOut,
     CandidateOut,
@@ -20,8 +22,8 @@ from app.schemas.candidates import (
     ScoreStatus,
     UploadResult,
 )
-from app.services import parsing, pipeline, quotas
-from app.services.candidates import enqueue_object_deletion, enqueue_processing
+from app.services import parsing, pipeline, queue, quotas
+from app.services.candidates import enqueue_object_deletion, enqueue_processing, queue_key
 from app.services.storage import MIME_BY_KIND, Storage, StorageUnavailable, get_storage
 from app.tenancy import DB, HR, HRContext
 
@@ -43,8 +45,17 @@ def get_candidate(db: DB, ctx: HRContext, candidate_id: int) -> Candidate:
     return cand
 
 
-def _out(c: Candidate) -> CandidateOut:
-    return CandidateOut.model_validate(c, from_attributes=True)
+def _out(c: Candidate, waiting: queue.Waiting | None = None) -> CandidateOut:
+    out = CandidateOut.model_validate(c, from_attributes=True)
+    if waiting is not None:
+        out.waiting = WaitingOut.model_validate(waiting, from_attributes=True)
+    return out
+
+
+def _outs(db: DB, cands: Sequence[Candidate]) -> list[CandidateOut]:
+    """Candidates with their retry state, looked up in one query."""
+    waiting = queue.waiting(db, (queue_key(c.id) for c in cands))
+    return [_out(c, waiting.get(queue_key(c.id))) for c in cands]
 
 
 def clean_filename(name: str | None) -> str:
@@ -212,7 +223,7 @@ def list_candidates(
         .offset(offset)
     ).all()
     response.headers["X-Total-Count"] = str(total)
-    return [_out(c) for c in rows]
+    return _outs(db, rows)
 
 
 @router.get("/candidates/{candidate_id}", response_model=CandidateDetailOut)
@@ -220,7 +231,7 @@ def read_candidate(candidate_id: int, ctx: HR, db: DB) -> CandidateDetailOut:
     cand = get_candidate(db, ctx, candidate_id)
     doc = db.get(CVDocument, cand.document_id)
     return CandidateDetailOut(
-        **_out(cand).model_dump(),
+        **_outs(db, [cand])[0].model_dump(),
         parsed_text=(doc.text if doc else "") or "",
         coverage=cand.coverage or [],
         evaluation=cand.evaluation,
