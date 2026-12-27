@@ -1,0 +1,3 @@
+# Generated files are compared byte for byte (check:api, test_openapi): keep LF everywhere.
+backend/openapi.json text eol=lf
+frontend/src/api/schema.d.ts text eol=lf
