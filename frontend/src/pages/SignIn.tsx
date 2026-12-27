@@ -10,13 +10,14 @@ import {
   Loader2,
   ArrowRight,
 } from "lucide-react";
-import { homeFor, useAuth } from "@/context/auth";
+import { homeFor, isUnconfirmed, useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
+import { ResendConfirmation } from "@/components/confirm-email";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -46,6 +47,8 @@ export default function SignIn() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // Set when sign-in failed only because this address isn't confirmed yet.
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
 
   // Already authenticated → bounce to the app.
   useEffect(() => {
@@ -67,6 +70,7 @@ export default function SignIn() {
     e.preventDefault();
     setSubmitted(true);
     setFormError(null);
+    setUnconfirmed(null);
     if (emailError || passwordError) return;
 
     setSubmitting(true);
@@ -79,6 +83,7 @@ export default function SignIn() {
       setFormError(
         err instanceof Error ? err.message : "Something went wrong. Please try again."
       );
+      if (isUnconfirmed(err)) setUnconfirmed(email.trim());
     } finally {
       setSubmitting(false);
     }
@@ -133,6 +138,11 @@ export default function SignIn() {
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
+                  {unconfirmed && (
+                    <div className="mt-3">
+                      <ResendConfirmation email={unconfirmed} />
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

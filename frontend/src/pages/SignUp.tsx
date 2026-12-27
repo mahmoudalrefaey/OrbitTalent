@@ -25,6 +25,7 @@ import { Label, Progress } from "@/components/ui/misc";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
+import { ResendConfirmation } from "@/components/confirm-email";
 import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -232,6 +233,7 @@ export default function SignUp() {
                   Open it on this device to finish creating your account. It can take a minute to arrive;
                   check your spam folder too.
                 </p>
+                <ResendConfirmation email={sentTo} />
                 <Link
                   to="/signin"
                   className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
