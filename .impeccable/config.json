@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "supabase/templates/confirmation.html"
+        ],
+        "createdAt": "2026-12-27T17:26:45.018Z",
+        "reason": "assistant triage: #FBF8F4 is the project's canvas token (frontend/src/styles.css --background), matching the site's design system"
+      }
+    ]
+  }
+}

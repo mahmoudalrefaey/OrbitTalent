@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label, Progress } from "@/components/ui/misc";
 import { InlineAlert, PageHeader } from "@/components/feedback";
 import { errorText } from "@/lib/utils";
+import { SignInDetailsCard } from "@/components/sign-in-details";
 
 export default function Account() {
   const { user, logout } = useAuth();
@@ -40,6 +41,8 @@ export default function Account() {
           </CardContent>
         </Card>
       )}
+
+      <SignInDetailsCard />
 
       <Card>
         <CardHeader>

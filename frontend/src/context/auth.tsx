@@ -34,6 +34,13 @@ interface AuthCtx {
   ) => Promise<{ needsConfirmation: boolean }>;
   /** Sends the signup confirmation link again (the first one expires after an hour). */
   resendConfirmation: (email: string) => Promise<void>;
+  /** Emails a link that signs the person in on /reset-password to choose a new password. */
+  requestPasswordReset: (email: string) => Promise<void>;
+  /** Sets a new password for the signed-in person (after a reset link, or from settings). */
+  setNewPassword: (password: string) => Promise<void>;
+  /** Starts an email change. Supabase emails a confirmation link to the new address (and, with
+   * secure email change on, to the current one too); nothing changes until it's confirmed. */
+  changeEmail: (newEmail: string) => Promise<void>;
   chooseAccountType: (t: AccountType) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<User | null>;
@@ -61,6 +68,12 @@ export function authMessage(err: unknown): string {
   if (code === "over_email_send_rate_limit" || /rate limit/i.test(msg))
     return "Too many attempts. Wait a minute and try again.";
   if (code === "weak_password") return "Choose a stronger password (at least 8 characters).";
+  if (code === "same_password") return "That's your current password. Choose a different one.";
+  if (code === "email_exists" || /already been registered/i.test(msg))
+    return "That email is already used by another account.";
+  if (code === "email_address_invalid") return "Enter a valid email address.";
+  if (code === "session_not_found" || code === "session_expired" || /auth session missing/i.test(msg))
+    return "Your reset link has expired. Ask for a new one.";
   return msg || "Something went wrong. Please try again.";
 }
 
@@ -75,6 +88,8 @@ export function isUnconfirmed(err: unknown): boolean {
 }
 
 const confirmRedirect = () => `${window.location.origin}/auth/callback`;
+const resetRedirect = () => `${window.location.origin}/reset-password`;
+const emailChangeRedirect = () => `${window.location.origin}/auth/email-change`;
 
 function toUser(me: Me, session: Session): User {
   const meta = session.user.user_metadata ?? {};
@@ -174,6 +189,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw authError(error);
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: resetRedirect() });
+    if (error) throw authError(error);
+  }, []);
+
+  const setNewPassword = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw authError(error);
+  }, []);
+
+  const changeEmail = useCallback(async (newEmail: string) => {
+    const { error } = await supabase.auth.updateUser(
+      { email: newEmail },
+      { emailRedirectTo: emailChangeRedirect() }
+    );
+    if (error) throw authError(error);
+  }, []);
+
   const chooseAccountType = useCallback(
     async (t: AccountType) => {
       const res = await api.chooseAccountType(t);
@@ -202,8 +235,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, resendConfirmation, chooseAccountType, logout, refresh }),
-    [user, loading, login, register, resendConfirmation, chooseAccountType, logout, refresh]
+    () => ({
+      user,
+      loading,
+      login,
+      register,
+      resendConfirmation,
+      requestPasswordReset,
+      setNewPassword,
+      changeEmail,
+      chooseAccountType,
+      logout,
+      refresh,
+    }),
+    [
+      user,
+      loading,
+      login,
+      register,
+      resendConfirmation,
+      requestPasswordReset,
+      setNewPassword,
+      changeEmail,
+      chooseAccountType,
+      logout,
+      refresh,
+    ]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

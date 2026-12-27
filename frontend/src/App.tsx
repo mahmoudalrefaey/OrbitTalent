@@ -31,6 +31,9 @@ const Assessments = lazy(() => import("@/pages/coach/Assessments"));
 const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
 const TailorEditor = lazy(() => import("@/pages/coach/TailorEditor"));
 const Account = lazy(() => import("@/pages/coach/Account"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const EmailChanged = lazy(() => import("@/pages/EmailChanged"));
 
 export default function App() {
   return (
@@ -45,6 +48,30 @@ export default function App() {
       <Route path="/signin" element={<SignIn />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route
+        path="/auth/email-change"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <EmailChanged />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <ForgotPassword />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <ResetPassword />
+          </Suspense>
+        }
+      />
       <Route path="/welcome" element={<Welcome />} />
 
       {/* Job seekers: the CV coach */}

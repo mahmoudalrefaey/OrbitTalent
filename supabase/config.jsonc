@@ -191,7 +191,14 @@
     // "external_url": "",
     // URLs auth may redirect to after sign-in or email confirmation (glob: * stops at "." and "/").
     // Any local port, because Vite moves to 5174, 5175... when 5173 is taken.
-    "additional_redirect_urls": ["http://localhost:*/auth/callback", "http://127.0.0.1:*/auth/callback"],
+    "additional_redirect_urls": [
+      "http://localhost:*/auth/callback",
+      "http://localhost:*/auth/email-change",
+      "http://localhost:*/reset-password",
+      "http://127.0.0.1:*/auth/callback",
+      "http://127.0.0.1:*/auth/email-change",
+      "http://127.0.0.1:*/reset-password"
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -283,22 +290,35 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // The cloud project's templates are pasted into the dashboard from the same files.
+      "template": {
+        "confirmation": {
+          "subject": "Confirm your OrbitTalent email",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Reset your OrbitTalent password",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "email_change": {
+          "subject": "Confirm your new OrbitTalent email",
+          "content_path": "./supabase/templates/email_change.html"
+        }
+      },
 
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Security notices, sent after the change has happened.
+      "notification": {
+        "password_changed": {
+          "enabled": true,
+          "subject": "Your OrbitTalent password was changed",
+          "content_path": "./supabase/templates/password_changed_notification.html"
+        },
+        "email_changed": {
+          "enabled": true,
+          "subject": "Your OrbitTalent email was changed",
+          "content_path": "./supabase/templates/email_changed_notification.html"
+        }
+      },
     },
 
     "sms": {

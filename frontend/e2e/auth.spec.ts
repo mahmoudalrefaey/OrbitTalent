@@ -27,3 +27,53 @@ test.describe("signing in", () => {
     await expect(page).toHaveURL(/\/app$/);
   });
 });
+
+test.describe("account recovery", () => {
+  test("a forgotten password gets a reset link, without saying whether the account exists", async ({
+    page,
+    backend,
+  }) => {
+    await page.goto("/signin");
+    await page.getByLabel("Email").fill(RECRUITER.email);
+    await page.getByRole("link", { name: "Forgot password?" }).click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    await expect(page.getByLabel("Email")).toHaveValue(RECRUITER.email);
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await expect(page.getByText(/If there's an OrbitTalent account for/)).toBeVisible();
+    expect(backend.resetRequests).toEqual([RECRUITER.email]);
+  });
+
+  test("an expired reset link says what to do next", async ({ page, backend: _ }) => {
+    await page.goto("/reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+    await expect(page.getByRole("heading", { name: "That link didn't work" })).toBeVisible();
+    await page.getByRole("link", { name: "Send a new reset link" }).click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+  });
+
+  test("a recruiter starts an email change from Settings", async ({ page, signIn, backend }) => {
+    await signIn(RECRUITER);
+    await page.goto("/app/settings");
+    await page.getByLabel("New email address").fill("sara.new@example.com");
+    await page.getByRole("button", { name: "Change email" }).click();
+    await expect(page.getByText("Waiting to confirm sara.new@example.com")).toBeVisible();
+    expect(backend.emailChanges).toEqual(["sara.new@example.com"]);
+  });
+
+  test("a job seeker can change their email from Account", async ({ page, signIn, backend }) => {
+    await signIn(JOB_SEEKER);
+    await page.goto("/me/account");
+    await page.getByLabel("New email address").fill(JOB_SEEKER.email);
+    await page.getByRole("button", { name: "Change email" }).click();
+    await expect(page.getByText("That's already your email")).toBeVisible();
+    expect(backend.emailChanges).toEqual([]);
+  });
+
+  test("the first of two email-change links explains the second", async ({ page, backend: _ }) => {
+    await page.goto(
+      "/auth/email-change#message=Confirmation+link+accepted.+Please+proceed+to+confirm+link+sent+to+the+other+email"
+    );
+    await expect(page.getByRole("heading", { name: "One more step" })).toBeVisible();
+  });
+});
+

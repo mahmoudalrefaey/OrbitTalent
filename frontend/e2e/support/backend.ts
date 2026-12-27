@@ -53,8 +53,9 @@ function accessToken(a: Account): string {
   ].join(".");
 }
 
-function authUser(a: Account) {
+function authUser(a: Account, newEmail?: string) {
   return {
+    ...(newEmail ? { new_email: newEmail, email_change_sent_at: "2026-12-27T00:00:00Z" } : {}),
     id: a.me.user_id,
     aud: "authenticated",
     role: "authenticated",
@@ -74,6 +75,10 @@ export class MockBackend {
   candidates: Candidate[] = PEOPLE.map((c) => ({ ...c }));
   analytics: Analytics = makeAnalytics();
   stageChanges: { id: number; stage: CandidateStage }[] = [];
+  /** Addresses a password reset link was requested for. */
+  resetRequests: string[] = [];
+  /** New addresses the signed-in person asked to change to (pending confirmation). */
+  emailChanges: string[] = [];
   unhandled: string[] = [];
 
   async install(page: Page) {
@@ -106,7 +111,17 @@ export class MockBackend {
         },
       });
     }
-    if (url.pathname === "/auth/v1/user" && this.signedIn) return route.fulfill({ json: authUser(this.signedIn) });
+    if (req.method() === "POST" && url.pathname === "/auth/v1/recover") {
+      this.resetRequests.push((req.postDataJSON() as { email: string }).email);
+      return route.fulfill({ json: {} });
+    }
+    if (req.method() === "PUT" && url.pathname === "/auth/v1/user" && this.signedIn) {
+      const { email } = req.postDataJSON() as { email?: string };
+      if (email) this.emailChanges.push(email);
+      return route.fulfill({ json: authUser(this.signedIn, this.emailChanges.at(-1)) });
+    }
+    if (url.pathname === "/auth/v1/user" && this.signedIn)
+      return route.fulfill({ json: authUser(this.signedIn, this.emailChanges.at(-1)) });
     if (url.pathname === "/auth/v1/logout") {
       this.signedIn = null;
       return route.fulfill({ status: 204, body: "" });

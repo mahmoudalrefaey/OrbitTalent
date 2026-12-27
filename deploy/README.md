@@ -4,7 +4,7 @@ Everything runs on free plans with no payment card.
 
 | Part | Where | Address |
 | --- | --- | --- |
-| Website | Cloudflare Pages, project `orbittalent` | <https://orbittalent.pages.dev> |
+| Website | Cloudflare Pages, project `orbittalent` | <https://www.orbit-talent.com> (also <https://orbittalent.pages.dev>) |
 | API | Railway Free, project `orbittalent`, service `api`, 1 replica in EU West | <https://api-production-791108b0.up.railway.app> |
 | Database, sign-in, CV storage | Supabase Free, EU West (Ireland) | |
 | Sign-up and password email | Brevo Free (300 a day) as Supabase's custom SMTP | |
@@ -51,8 +51,10 @@ A release that adds a migration: push to `main`, wait for CI, then `db`, then `b
 ## The domain
 
 `orbit-talent.com`'s DNS and mailbox are at Business Identity. The website is served on
-`www.orbit-talent.com` through a CNAME to `orbittalent.pages.dev`. The bare domain can't point
-at Cloudflare Pages unless the whole DNS zone moves to Cloudflare, which would also mean moving
+`www.orbit-talent.com` through a CNAME to `orbittalent.pages.dev.`. Business Identity starts
+the zone with its own `www` A record (66.223.49.89), which has to be deleted before the CNAME
+can be added ("Create DNS Record request failed" otherwise). The bare domain can't point at
+Cloudflare Pages unless the whole DNS zone moves to Cloudflare, which would also mean moving
 the mailbox records. Brevo is authenticated with a `brevo-code` TXT record and the
 `brevo1`/`brevo2._domainkey` CNAMEs. The existing SPF and DMARC records were kept as they were.
 Business Identity wants CNAME values with a trailing dot.

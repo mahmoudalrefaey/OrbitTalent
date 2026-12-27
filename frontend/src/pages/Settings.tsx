@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/feedback";
 import { useTheme } from "@/components/theme-provider";
 import { setScoringDetails, useScoringDetails } from "@/lib/prefs";
 import { useToast } from "@/components/toast";
+import { SignInDetailsCard } from "@/components/sign-in-details";
 
 function Row({
   id,
@@ -34,6 +35,8 @@ export default function Settings() {
   return (
     <div className="max-w-[720px] space-y-6">
       <PageHeader title="Settings" description="Make OrbitTalent work the way you like." />
+
+      <SignInDetailsCard />
 
       <section aria-labelledby="appearance-h" className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <h2 id="appearance-h" className="mb-4 text-title-md text-foreground">Appearance</h2>

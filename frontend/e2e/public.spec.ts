@@ -24,7 +24,7 @@ test.describe("public pages", () => {
     await expect(page).toHaveURL(/\/signin$/);
   });
 
-  for (const path of ["/", "/signin", "/signup", "/pricing"]) {
+  for (const path of ["/", "/signin", "/signup", "/pricing", "/forgot-password"]) {
     test(`${path} has no serious accessibility problems`, async ({ page, backend: _ }) => {
       await page.goto(path);
       await page.getByRole("heading", { level: 1 }).waitFor();

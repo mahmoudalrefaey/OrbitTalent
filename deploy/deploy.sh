@@ -23,7 +23,7 @@ RAILWAY_ENVIRONMENT=${RAILWAY_ENVIRONMENT:-production}
 IMAGE_REPO=${IMAGE_REPO:-ghcr.io/mahmoudalrefaey/orbittalent-api}
 API_URL=${API_URL:-https://api-production-791108b0.up.railway.app}
 PAGES_PROJECT=${PAGES_PROJECT:-orbittalent}
-SITE_URL=${SITE_URL:-https://orbittalent.pages.dev}
+SITE_URL=${SITE_URL:-https://www.orbit-talent.com}
 
 load_env() {
   [[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE (copy deploy/railway.env.example)." >&2; exit 1; }
