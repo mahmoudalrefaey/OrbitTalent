@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./support/backend";
+import { seriousA11yProblems } from "./support/a11y";
 
 test.describe("public pages", () => {
   test("landing page leads to sign-up and sign-in", async ({ page, backend: _ }) => {
@@ -28,9 +28,7 @@ test.describe("public pages", () => {
     test(`${path} has no serious accessibility problems`, async ({ page, backend: _ }) => {
       await page.goto(path);
       await page.getByRole("heading", { level: 1 }).waitFor();
-      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
-      const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-      expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      expect(await seriousA11yProblems(page)).toEqual([]);
     });
   }
 });
