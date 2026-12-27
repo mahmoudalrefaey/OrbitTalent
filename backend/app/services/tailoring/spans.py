@@ -77,7 +77,8 @@ def norm(text: str) -> str:
 def _font_key(name: str) -> str:
     name = name.split("+", 1)[-1].casefold()
     name = re.sub(r"[\s\-_,]", "", name)
-    for suffix in ("regular", "mt", "ps", "roman"):
+    # Names for the regular weight ("Book" in DejaVu, Avenir, Gotham), then PostScript tags.
+    for suffix in ("regular", "book", "normal", "mt", "ps", "roman"):
         if name.endswith(suffix) and len(name) > len(suffix) + 2:
             name = name[: -len(suffix)]
     return name

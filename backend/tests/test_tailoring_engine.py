@@ -7,6 +7,7 @@ import pytest
 
 from app.services.tailoring import guardrail
 from app.services.tailoring.spans import (
+    _font_key,
     apply_docx,
     apply_pdf,
     check_pdf_fit,
@@ -128,3 +129,22 @@ def test_guardrail(new, expect):
     assert len(issues) == len(expect)
     for word, issue in zip(expect, issues, strict=True):
         assert word in issue
+
+
+@pytest.mark.parametrize(
+    ("span_name", "font_name"),
+    [
+        ("DejaVuSans", "DejaVu Sans Book"),  # "Book" is DejaVu's regular weight
+        ("AvenirNext-Book", "Avenir Next Book"),
+        ("ArialMT", "Arial Regular"),
+        ("TimesNewRomanPSMT", "Times New Roman Regular"),
+        ("ABCDEF+Calibri", "Calibri"),
+        ("Verdana", "Verdana Normal"),
+    ],
+)
+def test_font_names_match_across_pdf_spellings(span_name, font_name):
+    assert _font_key(span_name) == _font_key(font_name)
+
+
+def test_font_weights_stay_distinct():
+    assert _font_key("DejaVuSans-Bold") != _font_key("DejaVu Sans Book")
