@@ -35,6 +35,7 @@ from app.core import db as db_module  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.security import TokenVerifier, get_token_verifier  # noqa: E402
 from app.services.ai.gemini import AIResult, AIUnavailable, Embeddings, get_llm  # noqa: E402
+from app.services.cascade.llm_tiers import DeepEvaluation, QuickScore  # noqa: E402
 from app.services.storage import StorageNotFound, StorageUnavailable, get_storage  # noqa: E402
 from app.services.supabase_admin import get_auth_admin  # noqa: E402
 
@@ -74,15 +75,60 @@ def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+QUICK_DEFAULT = {
+    "score": 80,
+    "ats_score": 75,
+    "ats_issues": ["No summary of achievements"],
+    "matched_keywords": ["Python"],
+    "missing_keywords": ["Terraform"],
+    "experience_years": 6,
+    "education": "BSc Computer Science",
+    "country": "Germany",
+    "city": "Berlin",
+    "certifications": [],
+    "languages": ["English", "German"],
+    "expected_salary": None,
+    "reasoning": "Strong Python backend background.",
+}
+DEEP_DEFAULT = {
+    "score": 86,
+    "verdicts": [{"requirement": "Python", "met": "yes", "evidence": "6 years of Python"}],
+    "strengths": ["Python APIs at scale"],
+    "concerns": [],
+    "reasoning": "Clear evidence for every required skill.",
+}
+
+
+def bag_of_words(text_: str) -> list[float]:
+    """Deterministic stand-in embedding: cosine similarity tracks shared words."""
+    import hashlib
+    import math
+    import re
+
+    v = [0.0] * 768
+    for tok in re.findall(r"[a-z0-9+#]+", text_.casefold()):
+        v[int(hashlib.md5(tok.encode()).hexdigest(), 16) % 768] += 1.0  # noqa: S324
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
 class FakeLLM:
     """Deterministic stand-in for Gemini. Set `.json_value` / `.fail` per test."""
 
     def __init__(self) -> None:
         self.json_value: Any = None
+        # Per-schema answers (schema class -> value) take precedence over json_value.
+        self.json_by_schema: dict[type, Any] = {
+            QuickScore: QUICK_DEFAULT,
+            DeepEvaluation: DEEP_DEFAULT,
+        }
         self.fail = False
+        # Fail only calls for these schemas (e.g. make T3 fail but not T2).
+        self.fail_schemas: set[type] = set()
         self.embed_fail = False
         self.json_calls: list[dict[str, Any]] = []
         self.embedded: list[str] = []
+        self.embed_calls = 0
 
     def generate_json(self, *, models, system, prompt, schema, attachments=()):
         self.json_calls.append(
@@ -93,13 +139,10 @@ class FakeLLM:
                 "attachments": list(attachments),
             }
         )
-        if self.fail:
+        if self.fail or schema in self.fail_schemas:
             raise AIUnavailable("Every AI model is busy right now. Try again in a minute.")
-        value = (
-            self.json_value
-            if isinstance(self.json_value, schema)
-            else schema.model_validate(self.json_value or {})
-        )
+        raw = self.json_by_schema.get(schema, self.json_value)
+        value = raw if isinstance(raw, schema) else schema.model_validate(raw or {})
         return AIResult(
             value=value, model="fake-flash", input_tokens=100, output_tokens=20, thinking_tokens=5
         )
@@ -108,12 +151,8 @@ class FakeLLM:
         if self.embed_fail:
             raise AIUnavailable("The embedding service is unavailable.")
         self.embedded.extend(texts)
-        vecs = []
-        for t in texts:
-            v = [0.0] * 768
-            v[hash(t.casefold()) % 768] = 1.0
-            vecs.append(v)
-        return Embeddings(vectors=vecs, model="fake-embedding")
+        self.embed_calls += 1
+        return Embeddings(vectors=[bag_of_words(t) for t in texts], model="fake-embedding")
 
 
 class FakeAuthAdmin:

@@ -217,7 +217,10 @@ def read_candidate(candidate_id: int, ctx: HR, db: DB) -> CandidateDetailOut:
     cand = get_candidate(db, ctx, candidate_id)
     doc = db.get(CVDocument, cand.document_id)
     return CandidateDetailOut(
-        **_out(cand).model_dump(), parsed_text=(doc.text if doc else "") or ""
+        **_out(cand).model_dump(),
+        parsed_text=(doc.text if doc else "") or "",
+        coverage=cand.coverage or [],
+        evaluation=cand.evaluation,
     )
 
 
@@ -251,3 +254,27 @@ def retry_candidate(candidate_id: int, ctx: HR, db: DB) -> CandidateOut:
     db.flush()
     db.refresh(cand)
     return _out(cand)
+
+
+@router.post("/jobs/{job_id}/rescore")
+def rescore_job(job_id: int, ctx: HR, db: DB) -> dict[str, int]:
+    """Re-run the cascade for every CV in the job (e.g. after editing its criteria).
+    Unchanged inputs are answered from the AI cache, so they cost nothing."""
+    job = get_job(db, ctx, job_id)
+    if job.status != "ready":
+        raise conflict("Save the job's criteria before re-scoring.")
+    ids = list(
+        db.scalars(
+            select(Candidate.id).where(
+                Candidate.workspace_id == ctx.workspace_id,
+                Candidate.job_id == job.id,
+                Candidate.score_status != "processing",
+            )
+        )
+    )
+    if ids:
+        db.query(Candidate).filter(Candidate.id.in_(ids)).update(
+            {"score_status": "pending", "error": ""}, synchronize_session=False
+        )
+        enqueue_processing(db, ids)
+    return {"queued": len(ids)}

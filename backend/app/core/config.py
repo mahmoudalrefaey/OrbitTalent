@@ -58,6 +58,21 @@ class Settings(BaseSettings):
         default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
     )
 
+    # --- Scoring cascade ---
+    # T0: share of required skills that must appear in the CV to continue.
+    t0_min_required_ratio: float = 0.5
+    # T1: cosine similarity mapped to coverage between these (gemini-embedding-001, 768 d;
+    # measured 2026-12-27: clear matches 0.63-0.73, unrelated 0.55-0.60).
+    t1_sim_floor: float = 0.60
+    t1_sim_full: float = 0.68
+    # T1: below this match % a CV stops (filtered out) before any LLM call.
+    t1_min_match_pct: float = 30.0
+    # T3 (deep) runs only when the T2 quick score reaches this.
+    t3_min_quick_score: float = 70.0
+    # Optional paid-tier price estimate, USD per 1M tokens: {"model": [input, output]}.
+    # Empty means $0 (the free tier); fill from Google's Gemini pricing page if billing.
+    model_prices_usd_per_mtok: dict[str, list[float]] = Field(default_factory=dict)
+
     # --- Background worker (woken by Supabase pg_net / pg_cron) ---
     # Shared HMAC secret; the worker endpoint is disabled while this is empty.
     worker_secret: SecretStr = SecretStr("")

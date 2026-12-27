@@ -89,7 +89,7 @@ def test_upload_parse_and_list(client, hr, storage, llm):
             select(CVChunk.section).join(CVDocument).where(CVDocument.filename == "jane.pdf")
         ).all()
         assert set(sections) >= {"experience", "skills", "education"}
-        assert s.scalar(select(Candidate.pipeline_step).where(Candidate.id == cid)) == "parsed"
+        assert s.scalar(select(Candidate.pipeline_step).where(Candidate.id == cid)) == "scored"
 
     res = client.get(f"/api/hr/jobs/{job_id}/candidates?limit=1", headers=hr)
     assert res.headers["X-Total-Count"] == "2" and len(res.json()) == 1
@@ -193,13 +193,13 @@ def test_scanned_pdf_is_read_by_ai(client, hr, storage, llm):
         "id"
     ]
     drain(storage, llm)
-    call = llm.json_calls[-1]
+    call = next(c for c in llm.json_calls if c["schema"] is Transcript)
     assert call["schema"] is Transcript and call["attachments"][0][1] == PDF
     with get_sessionmaker()() as s:
         doc = s.scalar(select(CVDocument))
         assert doc.text_source == "ai_read" and "Kubernetes" in doc.text
         assert s.scalar(select(UsageRecord.purpose).where(UsageRecord.purpose == "read_document"))
-    assert client.get(f"/api/hr/candidates/{cid}", headers=hr).json()["score_status"] == "pending"
+    assert client.get(f"/api/hr/candidates/{cid}", headers=hr).json()["score_status"] == "scored"
 
 
 def test_unreadable_file_fails_with_reason_and_can_be_retried(client, hr, storage, llm):

@@ -1,9 +1,7 @@
 """Turn a stored CV file into text and searchable chunks. Shared by HR and the CV coach."""
 
 import logging
-from datetime import timedelta
 
-from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
@@ -11,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import CVChunk, CVDocument
 from app.services import parsing, quotas, usage
+from app.services.ai.calls import worker_quota
 from app.services.ai.gemini import LLM
-from app.services.queue import Defer, Permanent
+from app.services.queue import Permanent
 from app.services.storage import MIME_BY_KIND, Storage, StorageNotFound
 
 log = logging.getLogger(__name__)
@@ -81,19 +80,14 @@ def _ai_read(
 ) -> tuple[str, str]:
     """A scanned or image-only PDF: ask Gemini to transcribe it."""
     s = get_settings()
-    try:
-        with quotas.reserved(ai_limits):
-            result = llm.generate_json(
-                models=s.models_read,
-                system=READ_SYSTEM,
-                prompt="Transcribe this CV.",
-                schema=Transcript,
-                attachments=[(data, MIME_BY_KIND["pdf"])],
-            )
-    except HTTPException as exc:
-        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
-            raise Defer(str(exc.detail), until=timedelta(minutes=15)) from exc
-        raise
+    with worker_quota(ai_limits):
+        result = llm.generate_json(
+            models=s.models_read,
+            system=READ_SYSTEM,
+            prompt="Transcribe this CV.",
+            schema=Transcript,
+            attachments=[(data, MIME_BY_KIND["pdf"])],
+        )
     usage.record(
         db,
         purpose="read_document",

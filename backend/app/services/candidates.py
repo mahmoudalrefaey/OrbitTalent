@@ -9,6 +9,7 @@ from app.models import Candidate, CVDocument
 from app.services import quotas
 from app.services.documents import parse_document
 from app.services.queue import enqueue, enqueue_many
+from app.services.scoring import score_candidate
 from app.services.worker_deps import WorkerDeps
 
 PROCESS = "process_candidate"
@@ -45,9 +46,13 @@ def process_candidate(db: Session, payload: dict[str, Any], deps: WorkerDeps) ->
             llm=deps.llm,
             ai_limits=quotas.workspace_ai_limits(cand.workspace_id),
         )
-    cand.pipeline_step = "parsed"
+        cand.pipeline_step = "parsed"
+        db.commit()  # checkpoint: a retry won't parse again
+        cand = db.get(Candidate, payload["candidate_id"])
+        if cand is None:
+            return
     cand.error = ""
-    # Phase 4: the scoring cascade continues from here.
+    score_candidate(db, cand, deps)
 
 
 def fail_candidate(db: Session, payload: dict[str, Any], message: str) -> None:

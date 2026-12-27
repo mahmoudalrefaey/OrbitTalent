@@ -71,9 +71,15 @@ def run_one(deps: WorkerDeps) -> bool:
     try:
         if handler is None:
             raise queue.Permanent(f"unknown job kind {job.kind!r}")
-        with sm() as session, session.begin():
-            handler(session, job.payload, deps)
-            queue.mark_done(session, job.id)
+        # Handlers may commit checkpoints along the way; the final commit marks the job done.
+        with sm() as session:
+            try:
+                handler(session, job.payload, deps)
+                queue.mark_done(session, job.id)
+                session.commit()
+            except BaseException:
+                session.rollback()
+                raise
         return True
     except queue.Permanent as exc:
         log.info("job %s (%s) failed permanently: %s", job.id, job.kind, exc)

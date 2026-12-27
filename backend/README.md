@@ -85,6 +85,28 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
   chunks by CV section for search and scoring.
 - Deleting a candidate or a job removes the rows at once; a queued job deletes the files.
 
+## Scoring cascade
+
+`app/services/cascade/` holds the engine as plain functions, shared with the CV coach.
+`app/services/scoring.py` runs it for an HR candidate inside the queue job.
+
+| Tier | What | Cost | Stops when |
+| --- | --- | --- | --- |
+| T0 | Required skills found in the CV (word boundaries, aliases such as k8s/Kubernetes) | free | under half the required skills appear (`filtered_out`) |
+| T1 | Per requirement: embedding similarity and Postgres full-text rank, fused with RRF to pick evidence; coverage weighted by the job's weights | 1 embedding call | match below 30 % (`filtered_out`) |
+| T2 | Gemini Flash-Lite quick score, ATS check and profile (location, years, education...) | 1 call | quick score below 70 |
+| T3 | Gemini Flash deep evaluation: a yes/partial/no verdict per requirement, with evidence | 1 call | done |
+
+- Overall score = 50 % T1 coverage + 50 % the latest model score (T3 if it ran, else T2).
+- Filtered CVs keep stage `new`. Nothing is ever auto-rejected, and an AI failure retries
+  and ends as `failed`, never as a score.
+- Each step commits a checkpoint. LLM answers are cached per workspace and exact prompt, so
+  retries and `POST /api/hr/jobs/{id}/rescore` don't pay twice (`cache_hit`).
+- T1 similarity thresholds were measured on gemini-embedding-001 (`T1_SIM_FLOOR`,
+  `T1_SIM_FULL`). Set `MODEL_PRICES_USD_PER_MTOK` to see paid-tier cost estimates; on the
+  free tier the estimate is $0.
+- `score_runs` keeps one row per tier per candidate (score, model, tokens, cached, cost).
+
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.

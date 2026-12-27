@@ -1,12 +1,15 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -16,7 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamped
@@ -78,6 +81,13 @@ class CVChunk(Base):
     __tablename__ = "cv_chunks"
     __table_args__ = (
         Index("ix_cv_chunks_tsv", "tsv", postgresql_using="gin"),
+        # Approximate nearest-neighbour search over CV chunks (semantic search, Phase 6).
+        Index(
+            "ix_cv_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
         CheckConstraint("(workspace_id IS NULL) <> (user_id IS NULL)", name="one_owner"),
     )
 
@@ -130,6 +140,83 @@ class Candidate(Timestamped, Base):
     pipeline_step: Mapped[str] = mapped_column(String(16), nullable=False, server_default="queued")
     error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # --- Scoring results (filled by the cascade) ---
+    tier_reached: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    job_match_pct: Mapped[float | None] = mapped_column(Float)  # T1
+    overall_score: Mapped[float | None] = mapped_column(Float)
+    ats_score: Mapped[float | None] = mapped_column(Float)
+    ats_issues: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    matched_keywords: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    missing_keywords: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    reasoning: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    coverage: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    evaluation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # T3 detail
+    cache_hit: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    est_cost_usd: Mapped[float] = mapped_column(Float, nullable=False, server_default="0")
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # --- Profile read from the CV (T2) ---
+    country: Mapped[str | None] = mapped_column(String(80))
+    city: Mapped[str | None] = mapped_column(String(80))
+    experience_years: Mapped[float | None] = mapped_column(Float)
+    education: Mapped[str | None] = mapped_column(String(200))
+    certifications: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    languages: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    expected_salary: Mapped[float | None] = mapped_column(Float)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class ScoreRun(Base):
+    """One cascade tier's outcome for one candidate (history and cost telemetry)."""
+
+    __tablename__ = "score_runs"
+    __table_args__ = (
+        CheckConstraint("outcome in ('passed', 'filtered', 'scored')", name="outcome"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    candidate_id: Mapped[int] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tier: Mapped[int] = mapped_column(Integer, nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    model: Mapped[str | None] = mapped_column(String(60))
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    cached: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    cost_usd: Mapped[float] = mapped_column(Float, nullable=False, server_default="0")
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AICache(Base):
+    """Validated AI answers keyed by a hash of (owner, purpose, models, prompt version and
+    exact prompt). Retries and re-scores reuse them instead of paying for the call again."""
+
+    __tablename__ = "ai_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(60), nullable=False)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

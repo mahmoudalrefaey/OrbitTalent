@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -54,8 +54,19 @@ class CandidateOut(BaseModel):
     est_cost_usd: float = 0.0
 
 
+class RequirementCoverage(BaseModel):
+    requirement: str
+    kind: str
+    coverage: float  # 0-1
+    evidence: str
+    section: str
+    stated: bool  # the CV states it literally (vs. a semantic match)
+
+
 class CandidateDetailOut(CandidateOut):
     parsed_text: str
+    coverage: list[RequirementCoverage] = []
+    evaluation: dict[str, Any] | None = None  # T3: verdicts, strengths, concerns
 
 
 class RejectedFile(BaseModel):
