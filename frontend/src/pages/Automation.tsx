@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { REJECTION_LABELS } from "@/components/common";
 
 const FIELDS = [
-  { value: "overall_score", label: "AI score" },
+  { value: "overall_score", label: "Overall fit (0–10)" },
   { value: "experience_years", label: "Experience (yrs)" },
   { value: "country", label: "Country" },
   { value: "expected_salary", label: "Expected salary" },
@@ -98,10 +98,9 @@ export default function Automation() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Automation rules</h1>
+          <h2 className="text-title-md text-foreground">Automation</h2>
           <p className="text-sm text-muted-foreground">
-            Auto-reject or auto-progress candidates when conditions match — applied
-            right after AI scoring.
+            Move people along automatically when they meet conditions you set. Rules run as soon as a CV has been read. Decisions about people deserve a second look, so check rules that mark someone as not moving forward.
           </p>
         </div>
         {rules.length > 0 && (
@@ -133,7 +132,7 @@ export default function Automation() {
           <div>
             <Label>Rule name</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Reject low scorers" />
+              placeholder="e.g. Shortlist strong fits" />
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
@@ -161,7 +160,7 @@ export default function Automation() {
             <div>
               <Label>Then</Label>
               <Select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-                <option value="reject">Reject</option>
+                <option value="reject">Mark as not moving forward</option>
                 <option value="move">Move to stage</option>
                 <option value="shortlist">Shortlist</option>
               </Select>

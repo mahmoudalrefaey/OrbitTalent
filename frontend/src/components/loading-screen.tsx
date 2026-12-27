@@ -1,17 +1,19 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Logo } from "@/components/logo";
 
-/** Full-screen branded loader — used while the session hydrates. */
-export function LoadingScreen({ label = "Loading…" }: { label?: string }) {
+/** First app load only. The orbit turns once, then holds still (DESIGN_SYSTEM §11.4). */
+export function LoadingScreen({ label = "Getting things ready…" }: { label?: string }) {
+  const reduce = useReducedMotion();
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background">
+    <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
       <motion.div
-        animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+        initial={reduce ? false : { rotate: -90, opacity: 0 }}
+        animate={{ rotate: 0, opacity: 1 }}
+        transition={{ duration: 0.6, ease: [0.3, 0, 0, 1] }}
       >
-        <Logo variant="symbol" height={56} />
+        <Logo variant="symbol" height={48} />
       </motion.div>
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-body text-muted-foreground">{label}</p>
     </div>
   );
 }

@@ -1,271 +1,255 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import {
-  AlertTriangle,
-  Briefcase,
-  Loader2,
-  Plus,
-  Rocket,
-  Sparkles,
-  Trash2,
-  Users,
-} from "lucide-react";
-import { api, type Job } from "@/api/client";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Plus, Search as SearchIcon, Trash2 } from "lucide-react";
+import { api, type Job, type JobStatus } from "@/api/client";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label, Skeleton } from "@/components/ui/misc";
+import { EmptyState, InlineAlert, PageHeader } from "@/components/feedback";
+import { JOB_STATUS } from "@/components/job-layout";
+import { useToast } from "@/components/toast";
+import { cn } from "@/lib/utils";
 
-const STATUS_VARIANT: Record<Job["status"], "secondary" | "success" | "outline"> = {
-  draft: "secondary",
-  ready: "success",
-  archived: "outline",
-};
+type Filter = "all" | JobStatus;
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "ready", label: "Open" },
+  { key: "draft", label: "Drafts" },
+  { key: "archived", label: "Closed" },
+];
+
+const friendly = (e: unknown) => String(e).replace(/^Error:\s*/, "");
 
 export default function JobsList() {
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
   const [title, setTitle] = useState("");
   const [jd, setJd] = useState("");
-  const [error, setError] = useState("");
-  const [llmEnabled, setLlmEnabled] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [confirmId, setConfirmId] = useState<number | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const nav = useNavigate();
 
-  async function load() {
-    try {
-      setJobs(await api.listJobs());
-      const h = await api.health();
-      setLlmEnabled(h.llm_enabled);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
+  const { data: jobs = [], isLoading, isError, refetch } = useQuery({ queryKey: ["jobs"], queryFn: api.listJobs });
+  const { data: health } = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
 
-  async function create() {
-    if (!title.trim()) return;
-    setError("");
-    setCreating(true);
-    try {
-      const job = await api.createJob(title, jd);
+  const create = useMutation({
+    mutationFn: () => api.createJob(title.trim(), jd),
+    onSuccess: (job) => {
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+      toast({ tone: "success", message: `${job.title} is set up. Next, tell us what matters for this role.` });
       nav(`/app/jobs/${job.id}/settings`);
-    } catch (e) {
-      setError(String(e));
-      setCreating(false);
-    }
-  }
+    },
+  });
 
-  async function remove(id: number) {
-    setDeletingId(id);
-    setError("");
-    try {
-      await api.deleteJob(id);
-      setJobs((prev) => prev.filter((j) => j.id !== id));
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setDeletingId(null);
+  const remove = useMutation({
+    mutationFn: (j: Job) => api.deleteJob(j.id),
+    onSuccess: (_r, j) => {
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+      qc.invalidateQueries({ queryKey: ["overview"] });
       setConfirmId(null);
-    }
-  }
+      toast({ tone: "success", message: `Deleted ${j.title}.` });
+    },
+    onError: (e) => toast({ tone: "error", message: `Couldn't delete that role: ${friendly(e)}` }),
+  });
 
-  return (
-    <div className="space-y-8">
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return jobs
+      .filter((j) => filter === "all" || j.status === filter)
+      .filter((j) => !q || j.title.toLowerCase().includes(q));
+  }, [jobs, filter, query]);
+
+  const form = (
+    <section aria-labelledby="new-role-h" className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Job Postings</h1>
-        <p className="mt-1 text-muted-foreground">
-          Create a role, extract screening criteria, and start ranking CVs.
+        <h2 id="new-role-h" className="text-title-md text-foreground">Quick add a role</h2>
+        <p className="text-body text-muted-foreground">
+          Prefer to be guided?{" "}
+          <Link to="/onboarding" className="text-link hover:underline">Use the step-by-step setup</Link>.
         </p>
       </div>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) create.mutate();
+        }}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="job-title">Role title</Label>
+          <Input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Senior Backend Engineer" required />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="job-jd">
+            Job description <span className="font-normal text-muted-foreground">(optional)</span>
+          </Label>
+          <p id="job-jd-help" className="text-caption text-muted-foreground">
+            Paste it now and we'll pick out the skills that matter. You can also add it later.
+          </p>
+          <Textarea id="job-jd" aria-describedby="job-jd-help" value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the full description…" />
+        </div>
+        {create.isError && (
+          <InlineAlert tone="error" title="That role wasn't created">
+            {friendly(create.error)}. Your text is still here, so you can try again.
+          </InlineAlert>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" loading={create.isPending} disabled={!title.trim()}>
+            {create.isPending ? "Creating…" : "Create role"}
+          </Button>
+          {jobs.length > 0 && (
+            <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </form>
+    </section>
+  );
 
-      {!llmEnabled && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm"
-        >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
-          <div>
-            <p className="font-semibold text-foreground">AI scoring is disabled</p>
-            <p className="mt-0.5 text-muted-foreground">
-              Set <code className="rounded bg-muted px-1 py-0.5">LLM_API_KEY</code> in the
-              backend to enable JD criteria extraction and deep scoring. ATS-readiness and
-              keyword matching still work.
-            </p>
-          </div>
-        </motion.div>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Roles"
+        description="Everyone you're hiring for, in one place."
+        actions={
+          jobs.length > 0 &&
+          !showForm && (
+            <Button onClick={() => setShowForm(true)}>
+              <Plus aria-hidden /> Add a role
+            </Button>
+          )
+        }
+      />
+
+      {health && !health.llm_enabled && (
+        <InlineAlert tone="info" title="Automatic matching is switched off">
+          CVs are still read and compared by keyword, but detailed fit explanations and skill extraction need matching turned on by whoever runs your OrbitTalent workspace.
+        </InlineAlert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5 text-primary" /> New job
-          </CardTitle>
-          <CardDescription>Paste the job description now or add it later.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="job-title">Title</Label>
-            <Input
-              id="job-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Senior Backend Engineer"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="job-jd">Job description (optional)</Label>
-            <Textarea
-              id="job-jd"
-              value={jd}
-              onChange={(e) => setJd(e.target.value)}
-              placeholder="Paste the full job description…"
-            />
-          </div>
-          <div>
-            <Button onClick={create} disabled={!title.trim() || creating}>
-              {creating ? "Creating…" : "Create job"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {isError && (
+        <InlineAlert tone="error" title="Your roles didn't load" action={<Button size="sm" variant="secondary" onClick={() => refetch()}>Try again</Button>}>
+          Check your connection and try again.
+        </InlineAlert>
+      )}
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {(showForm || (!isLoading && jobs.length === 0)) && form}
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
+      {isLoading ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-32 w-full rounded-lg" />
           ))}
         </div>
       ) : jobs.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <div className="rounded-full bg-primary/10 p-4">
-              <Briefcase className="h-7 w-7 text-primary" />
-            </div>
-            <div>
-              <p className="font-semibold">No jobs yet</p>
-              <p className="text-sm text-muted-foreground">
-                Create one above, or launch the guided wizard.
-              </p>
-            </div>
-            <Button variant="outline" onClick={() => nav("/onboarding")}>
-              <Rocket className="h-4 w-4" /> New job wizard
-            </Button>
-          </CardContent>
-        </Card>
+        <EmptyState title="No roles yet" illustration>
+          Start with the one you're hiring for most urgently. You can add the rest any time.
+        </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {jobs.map((j, i) => (
-            <motion.div
-              key={j.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05, duration: 0.25 }}
-            >
-              <Card
-                onClick={() =>
-                  confirmId === j.id ? undefined : nav(`/app/jobs/${j.id}/candidates`)
-                }
-                className="group relative cursor-pointer transition-all hover:border-primary/40 hover:shadow-md"
-              >
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="line-clamp-2 group-hover:text-primary">
-                      {j.title}
-                    </CardTitle>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Badge variant={STATUS_VARIANT[j.status]} className="capitalize">
-                        {j.status}
-                      </Badge>
-                      <button
-                        type="button"
-                        aria-label="Delete job"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmId(j.id);
-                        }}
-                        className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-4 w-4" />
-                    {j.candidate_count} candidate{j.candidate_count === 1 ? "" : "s"}
-                  </span>
-                  <span>{new Date(j.created_at).toLocaleDateString()}</span>
-                </CardContent>
+        <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search roles" aria-label="Search roles" className="pl-9" />
+            </div>
+            <div role="group" aria-label="Filter by status" className="flex gap-1.5 overflow-x-auto">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={filter === f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={cn(
+                    "h-11 shrink-0 rounded-full border px-4 text-label transition-colors duration-quick",
+                    filter === f.key
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-input bg-card text-foreground hover:bg-secondary"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-                {confirmId === j.id && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-card/95 p-4 text-center backdrop-blur-sm"
-                  >
-                    <p className="text-sm font-medium">
-                      Delete &ldquo;{j.title}&rdquo;?
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      This permanently removes the job and all its candidates.
-                    </p>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setConfirmId(null)}
-                        disabled={deletingId === j.id}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => remove(j.id)}
-                        disabled={deletingId === j.id}
-                      >
-                        {deletingId === j.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                        Delete
-                      </Button>
+          {shown.length === 0 ? (
+            <EmptyState
+              illustration={false}
+              title="No roles match"
+              action={<Button variant="secondary" onClick={() => { setFilter("all"); setQuery(""); }}>Clear filters</Button>}
+            >
+              Try a different search or status.
+            </EmptyState>
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {shown.map((j) => (
+                <li key={j.id} className="relative rounded-lg border border-border bg-card p-4 transition-shadow duration-quick hover:shadow-raised focus-within:shadow-raised">
+                  {confirmId === j.id ? (
+                    <div role="alertdialog" aria-labelledby={`del-${j.id}`} className="space-y-3">
+                      <p id={`del-${j.id}`} className="text-label font-semibold text-foreground">
+                        Delete {j.title} and its {j.candidate_count} {j.candidate_count === 1 ? "candidate" : "candidates"}?
+                      </p>
+                      <p className="text-caption text-muted-foreground">This can't be undone.</p>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="ghost" autoFocus onClick={() => setConfirmId(null)} disabled={remove.isPending}>
+                          Keep it
+                        </Button>
+                        <Button size="sm" variant="danger" loading={remove.isPending} onClick={() => remove.mutate(j)}>
+                          Delete role
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <Link
+                          to={`/app/jobs/${j.id}/candidates`}
+                          className="line-clamp-2 text-title-sm text-foreground after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none"
+                        >
+                          {j.title}
+                        </Link>
+                        <div className="relative z-10 flex shrink-0 items-center gap-1">
+                          <Badge variant={JOB_STATUS[j.status].variant}>{JOB_STATUS[j.status].label}</Badge>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={`Delete ${j.title}`}
+                            title="Delete role"
+                            onClick={() => setConfirmId(j.id)}
+                            className="text-muted-foreground hover:text-danger"
+                          >
+                            <Trash2 aria-hidden />
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="mt-1 text-caption text-muted-foreground">
+                        {j.candidate_count} {j.candidate_count === 1 ? "person" : "people"} · added{" "}
+                        {new Date(j.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                      </p>
+                      <span className="mt-3 inline-flex items-center gap-1 text-label font-semibold text-link">
+                        Review people <ArrowRight className="h-4 w-4" aria-hidden />
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
-      {jobs.length > 0 && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Sparkles className="h-4 w-4 text-primary" />
-          Prefer a guided flow?{" "}
-          <Link to="/onboarding" className="text-primary hover:underline">
-            Open the new job wizard
+      {jobs.length > 0 && !showForm && (
+        <p className="text-caption text-muted-foreground">
+          Want a guided setup?{" "}
+          <Link to="/onboarding" className={cn(buttonVariants({ variant: "link" }), "text-caption")}>
+            Set up a role step by step
           </Link>
-        </div>
+        </p>
       )}
     </div>
   );

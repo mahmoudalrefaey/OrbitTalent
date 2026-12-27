@@ -1,133 +1,112 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Briefcase,
-  LayoutDashboard,
-  Menu,
-  Rocket,
-  Search,
-  Settings,
-  X,
-} from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Briefcase, Plus, Settings, Sun, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
 import { UserMenu } from "@/components/user-menu";
 
-const navItemCls = ({ isActive }: { isActive: boolean }) =>
+/** Primary destinations (REDESIGN_BLUEPRINT §3.1). URLs stay stable. */
+const NAV = [
+  { to: "/app", label: "Today", icon: Sun, end: true },
+  { to: "/app/jobs", label: "Roles", icon: Briefcase, end: false },
+  { to: "/app/search", label: "People", icon: Users, end: false },
+  { to: "/app/settings", label: "Settings", icon: Settings, end: false },
+];
+
+const sideItem = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+    "relative flex h-11 items-center gap-3 rounded-md px-3 text-label transition-colors duration-quick",
     isActive
-      ? "bg-primary/10 text-primary"
+      ? "bg-primary-tint font-semibold text-primary-tint-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary-strong"
       : "text-muted-foreground hover:bg-secondary hover:text-foreground"
   );
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <div className="flex h-full flex-col p-4" onClick={onNavigate}>
-      <Link to="/app" className="mb-6 flex items-center px-2">
-        <Logo variant="full" height={30} />
-      </Link>
-      <nav className="flex flex-col gap-1">
-        <NavLink to="/app" end className={navItemCls}>
-          <LayoutDashboard className="h-4 w-4" /> Dashboard
-        </NavLink>
-        <NavLink to="/app/jobs" className={navItemCls}>
-          <Briefcase className="h-4 w-4" /> Jobs
-        </NavLink>
-        <NavLink to="/app/search" className={navItemCls}>
-          <Search className="h-4 w-4" /> Search
-        </NavLink>
-        <NavLink to="/app/settings" className={navItemCls}>
-          <Settings className="h-4 w-4" /> Settings
-        </NavLink>
-      </nav>
-      <div className="mt-auto px-2 pt-4">
-        <Link
-          to="/onboarding"
-          className="flex items-center gap-2 text-sm text-primary hover:underline"
-        >
-          <Rocket className="h-4 w-4" /> New job wizard
-        </Link>
-      </div>
-    </div>
+const tabItem = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    "flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium",
+    isActive ? "text-primary" : "text-muted-foreground"
   );
-}
 
 export function AppLayout() {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const first = useRef(true);
 
-  // Lock body scroll when the mobile drawer is open.
+  // On route change, move focus to the main region so keyboard and
+  // screen-reader users start at the new page (REDESIGN_BLUEPRINT §8).
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <div className="min-h-screen bg-background">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-card lg:block">
-        <SidebarContent />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-border bg-card lg:flex">
+        <Link to="/app" className="flex h-16 items-center px-5" aria-label="OrbitTalent, go to Today">
+          <Logo variant="full" height={26} />
+        </Link>
+        <nav aria-label="Main" className="flex flex-col gap-1 px-3 pt-2">
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={sideItem}>
+              <n.icon className="h-5 w-5" aria-hidden /> {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto border-t border-border p-3">
+          <Link
+            to="/onboarding"
+            className="flex h-11 items-center gap-3 rounded-md px-3 text-label text-link hover:bg-secondary"
+          >
+            <Plus className="h-5 w-5" aria-hidden /> Set up a new role
+          </Link>
+        </div>
       </aside>
 
-      {/* Mobile drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-              onClick={() => setMobileOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ type: "tween", duration: 0.25 }}
-              className="fixed inset-y-0 left-0 z-50 w-64 border-r border-border bg-card lg:hidden"
-            >
-              <SidebarContent onNavigate={() => setMobileOpen(false)} />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
-      <div className="lg:pl-64">
-        {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-lg sm:px-6">
-          <button
-            className="rounded-md p-2 text-muted-foreground hover:bg-secondary lg:hidden"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+      <div className="lg:pl-[248px]">
+        {/* Top bar */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 sm:px-6 lg:px-8">
+          <Link to="/app" className="lg:hidden" aria-label="OrbitTalent, go to Today">
+            <Logo variant="symbol" height={28} />
+          </Link>
           <div className="hidden lg:block" />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1200px] px-4 pb-28 pt-6 focus:outline-none sm:px-6 lg:px-8 lg:pb-12 lg:pt-8"
+        >
           <Outlet />
         </main>
       </div>
 
-      {mobileOpen && (
-        <button
-          className="fixed right-4 top-4 z-50 rounded-md bg-card p-2 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Close menu"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      )}
+      {/* Mobile / tablet bottom tab bar */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {NAV.map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.end} className={tabItem}>
+            <n.icon className="h-5 w-5" aria-hidden />
+            {n.label}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

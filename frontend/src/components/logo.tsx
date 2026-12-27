@@ -1,30 +1,56 @@
-import logoFull from "@/assets/logo-full.png";
-import logoSymbol from "@/assets/logo-symbol.png";
+import fullColor from "@/assets/orbittalent-horizontal-color.svg";
+import fullOnDark from "@/assets/orbittalent-horizontal-on-dark.svg";
+import symbolColor from "@/assets/orbittalent-symbol-color.svg";
+import symbolOnDark from "@/assets/orbittalent-symbol-on-dark.svg";
 import { cn } from "@/lib/utils";
 
 interface LogoProps {
   variant?: "full" | "symbol";
   className?: string;
-  /** Pixel height; width auto-scales to preserve aspect ratio. */
+  /** Pixel height; width scales with the artwork's aspect ratio. */
   height?: number;
+  /** Force the on-dark artwork regardless of theme (e.g. on an ink panel). */
+  onDark?: boolean;
 }
 
 /**
- * OrbitTalent logo. `full` = symbol + wordmark (headers, auth, marketing);
- * `symbol` = mark only (sidebar, favicon, compact UI, loaders).
- * Assets are tightly cropped (full ~506x130, symbol 350x350 square), so a
- * given `height` renders the actual artwork at that height with no dead space.
+ * OrbitTalent logo, using the official artwork unchanged (OrbitTalent-logo/).
+ * Picks the colour or on-dark version from the active theme.
+ * Minimum sizes (BRAND_IDENTITY §3): full 96px wide, symbol 20px.
  */
-export function Logo({ variant = "full", className, height = 32 }: LogoProps) {
-  const src = variant === "full" ? logoFull : logoSymbol;
+export function Logo({ variant = "full", className, height = 28, onDark = false }: LogoProps) {
+  const light = variant === "full" ? fullColor : symbolColor;
+  const dark = variant === "full" ? fullOnDark : symbolOnDark;
+  const img = "w-auto select-none";
+
+  if (onDark) {
+    return (
+      <img
+        src={dark}
+        alt="OrbitTalent"
+        style={{ height }}
+        className={cn(img, className)}
+        draggable={false}
+      />
+    );
+  }
+
   return (
-    <img
-      src={src}
-      alt="OrbitTalent"
-      height={height}
-      style={{ height }}
-      className={cn("w-auto select-none", className)}
-      draggable={false}
-    />
+    <span className={cn("inline-flex shrink-0", className)}>
+      <img
+        src={light}
+        alt="OrbitTalent"
+        style={{ height }}
+        className={cn(img, "dark:hidden")}
+        draggable={false}
+      />
+      <img
+        src={dark}
+        alt="OrbitTalent"
+        style={{ height }}
+        className={cn(img, "hidden dark:block")}
+        draggable={false}
+      />
+    </span>
   );
 }

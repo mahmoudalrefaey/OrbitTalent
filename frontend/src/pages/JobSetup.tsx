@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { api, EMPTY_CRITERIA, type Criteria, type JobDetail } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,7 +61,7 @@ export default function JobSetup() {
       void _i;
       void _j;
       setCrit(rest);
-      setInfo("Criteria extracted by AI — review and edit, then confirm.");
+      setInfo("We found these in the description. Adjust anything that's off, then confirm.");
     } catch (e) {
       setError(String(e));
     } finally {
@@ -94,16 +94,11 @@ export default function JobSetup() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link
-          to="/app"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to jobs
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          {job.title} — Setup
-        </h1>
+      <div className="space-y-1">
+        <h2 className="text-title-md text-foreground">What this role needs</h2>
+        <p className="max-w-prose text-body text-muted-foreground">
+          The description and the skills we look for. Must-haves count most when we work out fit.
+        </p>
       </div>
 
       <motion.div
@@ -115,7 +110,7 @@ export default function JobSetup() {
           <CardHeader>
             <CardTitle>Job description</CardTitle>
             <CardDescription>
-              The AI reads the JD and proposes screening criteria.
+              We read the description and suggest what to look for. You can change everything.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

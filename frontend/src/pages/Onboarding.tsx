@@ -192,7 +192,7 @@ export default function Onboarding() {
                       <h2 className="text-xl font-semibold">Create a job</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Give your role a title and (optionally) paste the job
-                        description to power AI criteria extraction.
+                        description so we can pick out the skills that matter.
                       </p>
                     </div>
                     <div className="space-y-2">
@@ -247,15 +247,14 @@ export default function Onboarding() {
                     <div>
                       <h2 className="text-xl font-semibold">Extract criteria</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Let the AI read your job description and propose screening
+                        Let us read your job description and suggest screening
                         criteria. Everything is editable.
                       </p>
                     </div>
 
                     {llmEnabled === false && (
                       <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
-                        AI extraction is currently disabled. You can fill in the
-                        criteria manually below.
+                        Automatic suggestions are switched off for this workspace. You can add the criteria yourself below.
                       </div>
                     )}
 

@@ -1,151 +1,159 @@
 import type { CandidateStage, RejectionReason, ScoreStatus } from "@/api/client";
 import { CANDIDATE_STAGES } from "@/api/client";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/misc";
+import { Select } from "@/components/ui/select";
+import { FitBadge } from "@/components/fit";
+import { SkillGroup } from "@/components/skills";
+import { useScoringDetails } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
-/** Human labels for the 13 ATS stages. */
+/** Human, sentence-case labels for the ATS stages (BRAND_IDENTITY §6). */
 export const STAGE_LABELS: Record<CandidateStage, string> = {
   new: "New",
-  ai_screened: "AI Screened",
+  ai_screened: "Screened",
   qualified: "Qualified",
   shortlisted: "Shortlisted",
-  assessment_pending: "Assessment Pending",
-  assessment_passed: "Assessment Passed",
-  interview_scheduled: "Interview Scheduled",
-  interview_passed: "Interview Passed",
-  final_review: "Final Review",
-  offer_sent: "Offer Sent",
+  assessment_pending: "Assessment pending",
+  assessment_passed: "Assessment passed",
+  interview_scheduled: "Interview scheduled",
+  interview_passed: "Interview passed",
+  final_review: "Final review",
+  offer_sent: "Offer sent",
   hired: "Hired",
-  rejected: "Rejected",
+  rejected: "Not moving forward",
   withdrawn: "Withdrawn",
 };
 
+/** Team-only reasons. Candidates never see these. */
 export const REJECTION_LABELS: Record<RejectionReason, string> = {
-  low_ai_score: "Low AI score",
-  missing_required_skills: "Missing required skills",
-  wrong_experience_level: "Wrong experience level",
-  wrong_location: "Wrong location",
+  low_ai_score: "Lower overall fit",
+  missing_required_skills: "Missing must-have skills",
+  wrong_experience_level: "Different experience level",
+  wrong_location: "Location doesn't work",
   country_restriction: "Country restriction",
   duplicate_application: "Duplicate application",
-  recruiter_decision: "Recruiter decision",
+  recruiter_decision: "Team decision",
 };
 
-type BadgeVariant =
-  | "default" | "secondary" | "success" | "warning" | "danger" | "outline";
+type Variant = NonNullable<BadgeProps["variant"]>;
 
-const STAGE_VARIANT: Record<CandidateStage, BadgeVariant> = {
+const STAGE_VARIANT: Record<CandidateStage, Variant> = {
   new: "secondary",
   ai_screened: "secondary",
   qualified: "default",
   shortlisted: "default",
-  assessment_pending: "warning",
-  assessment_passed: "default",
-  interview_scheduled: "warning",
-  interview_passed: "default",
-  final_review: "warning",
+  assessment_pending: "info",
+  assessment_passed: "sage",
+  interview_scheduled: "lavender",
+  interview_passed: "sage",
+  final_review: "info",
   offer_sent: "success",
   hired: "success",
-  rejected: "danger",
+  rejected: "outline", // neutral, never red
   withdrawn: "outline",
 };
 
-export function StageBadge({ stage }: { stage: CandidateStage }) {
-  return <Badge variant={STAGE_VARIANT[stage]}>{STAGE_LABELS[stage]}</Badge>;
+export function StageBadge({ stage, className }: { stage: CandidateStage; className?: string }) {
+  return (
+    <Badge variant={STAGE_VARIANT[stage]} className={className}>
+      {STAGE_LABELS[stage]}
+    </Badge>
+  );
 }
 
+/** Kept for existing call sites: overall score (0–10) shown as a fit label. */
 export function ScoreBadge({ score }: { score: number | null }) {
-  if (score == null) return <span className="text-muted-foreground">—</span>;
-  const variant = score >= 7 ? "success" : score >= 4 ? "warning" : "danger";
-  return <Badge variant={variant}>{score.toFixed(1)}/10</Badge>;
+  return <FitBadge value={score == null ? null : Math.round(score * 10)} />;
 }
 
 export function Meter({ value, label }: { value: number | null; label: string }) {
   const v = value ?? 0;
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between text-sm">
+      <div className="mb-1 flex items-center justify-between text-caption">
         <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium">{value == null ? "—" : `${Math.round(v)}%`}</span>
+        <span className="tabular font-medium text-foreground">
+          {value == null ? "—" : `${Math.round(v)}%`}
+        </span>
       </div>
-      <Progress value={v} />
+      <Progress value={v} label={label} />
     </div>
   );
 }
 
+/** Matched = "What lines up"; missing = "Skills to build" (never red). */
 export function KeywordChips({ items, kind }: { items: string[]; kind: "good" | "bad" }) {
-  if (!items.length) return <span className="text-sm text-muted-foreground">none</span>;
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map((k) => (
-        <span
-          key={k}
-          className={cn(
-            "rounded-md px-2 py-0.5 text-xs font-medium",
-            kind === "good"
-              ? "bg-success/15 text-success"
-              : "bg-danger/15 text-danger"
-          )}
-        >
-          {k}
-        </span>
-      ))}
-    </div>
+    <SkillGroup
+      title={kind === "good" ? "What lines up" : "Skills to build"}
+      skills={items}
+      kind={kind === "good" ? "matched" : "missing"}
+      empty={kind === "good" ? "No matching skills found yet." : "Nothing missing. Every listed skill is covered."}
+    />
   );
 }
 
 export function StageSelect({
   value,
   onChange,
+  className,
+  label = "Stage",
 }: {
   value: CandidateStage;
   onChange: (s: CandidateStage) => void;
+  className?: string;
+  label?: string;
 }) {
   return (
-    <select
+    <Select
       value={value}
+      aria-label={label}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => onChange(e.target.value as CandidateStage)}
-      className="h-9 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn("h-9 text-label", className)}
     >
       {CANDIDATE_STAGES.map((s) => (
         <option key={s} value={s}>
           {STAGE_LABELS[s]}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
-const STATUS_META: Record<
-  ScoreStatus,
-  { text: string; variant: "default" | "secondary" | "success" | "warning" | "danger" }
-> = {
-  pending: { text: "Pending", variant: "secondary" },
-  processing: { text: "Processing…", variant: "default" },
-  scored: { text: "Scored", variant: "success" },
-  filtered_out: { text: "Filtered out", variant: "warning" },
-  failed: { text: "Failed", variant: "danger" },
+const STATUS_META: Record<ScoreStatus, { text: string; variant: Variant } | null> = {
+  pending: { text: "Waiting to be read", variant: "secondary" },
+  processing: { text: "Reading the CV…", variant: "info" },
+  scored: null, // ready: nothing to say
+  filtered_out: { text: "Outside the basics", variant: "warning" },
+  failed: { text: "Couldn't read CV", variant: "danger" },
 };
 
+/** Only speaks up when something is in progress or needs attention. */
 export function StatusTag({ status }: { status: ScoreStatus }) {
   const s = STATUS_META[status];
+  if (!s) return null;
   return <Badge variant={s.variant}>{s.text}</Badge>;
 }
 
 const TIER_META: Record<number, { label: string; hint: string }> = {
-  0: { label: "T0 · free", hint: "Resolved by deterministic rules (no LLM cost)" },
-  1: { label: "T1 · embed", hint: "Filtered by embedding similarity" },
-  2: { label: "T2 · cheap", hint: "Scored by the cheap model" },
-  3: { label: "T3 · deep", hint: "Deep model — precise scoring" },
+  0: { label: "Rules only", hint: "Resolved by deterministic rules (no model cost)" },
+  1: { label: "Similarity", hint: "Filtered by embedding similarity" },
+  2: { label: "Quick model", hint: "Scored by the quick model" },
+  3: { label: "Deep model", hint: "Deep model, precise scoring" },
 };
 
-/** Shows which cascade tier produced a candidate's score (cost transparency). */
+/**
+ * Which scoring stage produced a result. Internal detail: rendered only when
+ * "Show scoring details" is on in Settings.
+ */
 export function TierBadge({ tier }: { tier: number }) {
+  const show = useScoringDetails();
+  if (!show) return null;
   const meta = TIER_META[tier] ?? TIER_META[0];
-  const variant = tier >= 3 ? "default" : tier === 2 ? "secondary" : "outline";
   return (
-    <Badge variant={variant} title={meta.hint}>
+    <Badge variant="outline" title={meta.hint}>
       {meta.label}
     </Badge>
   );

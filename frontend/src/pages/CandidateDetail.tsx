@@ -1,58 +1,93 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, Sparkles } from "lucide-react";
-import { api, type CandidateDetail as CD } from "@/api/client";
-import {
-  KeywordChips,
-  Meter,
-  ScoreBadge,
-  StageSelect,
-  StatusTag,
-  TierBadge,
-} from "@/components/common";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useParams, Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronDown, FileText, Lightbulb, MapPin, Briefcase, GraduationCap } from "lucide-react";
+import { api, type CandidateDetail as CD, type CandidateStage } from "@/api/client";
+import { Meter, STAGE_LABELS, StageBadge, StageSelect, StatusTag, TierBadge } from "@/components/common";
+import { Avatar } from "@/components/avatar";
+import { FIT_LABEL, FitRingLarge, candidateFit, fitBand } from "@/components/fit";
+import { SkillGroup } from "@/components/skills";
+import { InlineAlert } from "@/components/feedback";
+import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { formatUsd } from "@/lib/utils";
+import { candidateLocation, candidateName, firstName } from "@/lib/people";
+import { useScoringDetails } from "@/lib/prefs";
+import { cn, formatUsd } from "@/lib/utils";
 
-const fade = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-};
+function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn("rounded-lg border border-border bg-card p-4 sm:p-5", className)}>
+      <h2 className="mb-3 text-title-md text-foreground">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Plain-language one-liner built from deterministic counts (never overstated). */
+function fitSentence(c: CD, name: string): string {
+  const have = c.matched_keywords.length;
+  const total = have + c.missing_keywords.length;
+  const fit = candidateFit(c);
+  if (fit == null || total === 0) return `We're still working out how ${name}'s experience lines up with this role.`;
+  const label = FIT_LABEL[fitBand(fit)];
+  const gap = c.missing_keywords[0];
+  return `${label}. ${name} covers ${have} of ${total} skills this role asks for${gap ? `; ${gap} is the main one not found in the CV.` : "."}`;
+}
 
 export default function CandidateDetail() {
   const { jobId, candidateId } = useParams();
-  const [c, setC] = useState<CD | null>(null);
-  const [error, setError] = useState("");
+  const cid = Number(candidateId);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const showDetails = useScoringDetails();
 
-  async function load() {
-    try {
-      setC(await api.getCandidate(Number(candidateId)));
-    } catch (e) {
-      setError(String(e));
-    }
-  }
+  const { data: c, isError, refetch } = useQuery({
+    queryKey: ["candidate", cid],
+    queryFn: () => api.getCandidate(cid),
+    enabled: !Number.isNaN(cid),
+  });
+  const { data: history = [] } = useQuery({
+    queryKey: ["candidate-history", cid],
+    queryFn: () => api.candidateHistory(cid),
+    enabled: !Number.isNaN(cid),
+  });
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidateId]);
+  const stage = useMutation({
+    mutationFn: ({ to }: { to: CandidateStage; from: CandidateStage; undo?: boolean }) => api.updateStage(cid, to),
+    onSuccess: (_r, { to, from, undo }) => {
+      qc.invalidateQueries({ queryKey: ["candidate", cid] });
+      qc.invalidateQueries({ queryKey: ["candidate-history", cid] });
+      qc.invalidateQueries({ queryKey: ["candidates", Number(jobId)] });
+      if (!undo && c)
+        toast({
+          tone: "success",
+          message: `Moved ${firstName(candidateName(c))} to ${STAGE_LABELS[to]}.`,
+          action: { label: "Undo", onClick: () => stage.mutate({ to: from, from: to, undo: true }) },
+        });
+    },
+    onError: (e) => toast({ tone: "error", message: `That didn't save: ${String(e).replace(/^Error:\s*/, "")}` }),
+  });
 
-  const backLink = `/app/jobs/${jobId}/candidates`;
+  const back = (
+    <Link
+      to={`/app/jobs/${jobId}/candidates`}
+      className="inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground"
+    >
+      <ChevronLeft className="h-4 w-4" aria-hidden /> Back to people
+    </Link>
+  );
 
-  if (error) {
+  if (isError) {
     return (
       <div className="space-y-4">
-        <BackLink to={backLink} />
-        <Card className="border-danger/40">
-          <CardContent className="py-4 text-sm text-danger">{error}</CardContent>
-        </Card>
+        {back}
+        <InlineAlert
+          tone="error"
+          title="This profile didn't load"
+          action={<Button size="sm" variant="secondary" onClick={() => refetch()}>Try again</Button>}
+        >
+          Check your connection and try again.
+        </InlineAlert>
       </div>
     );
   }
@@ -60,161 +95,192 @@ export default function CandidateDetail() {
   if (!c) {
     return (
       <div className="space-y-4">
-        <BackLink to={backLink} />
-        <Skeleton className="h-12 w-2/3 rounded-lg" />
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-48 w-full rounded-lg" />
-          <Skeleton className="h-48 w-full rounded-lg" />
+        {back}
+        <Skeleton className="h-32 w-full rounded-lg" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Skeleton className="h-72 w-full rounded-lg lg:col-span-2" />
+          <Skeleton className="h-72 w-full rounded-lg" />
         </div>
       </div>
     );
   }
 
-  async function onStage(stage: CD["stage"]) {
-    if (!c) return;
-    const updated = await api.updateStage(c.id, stage);
-    setC({ ...c, stage: updated.stage });
-  }
+  const name = candidateName(c);
+  const first = firstName(name);
+  const place = candidateLocation(c);
+  const fit = c.score_status === "scored" ? candidateFit(c) : null;
+  const closed = c.stage === "rejected" || c.stage === "withdrawn";
+  const summary = c.reasoning?.trim();
 
   return (
-    <div className="space-y-6">
-      <BackLink to={backLink} />
+    <div className="space-y-5">
+      {back}
 
-      {/* Header */}
-      <motion.div
-        {...fade}
-        transition={{ duration: 0.25 }}
-        className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-      >
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold tracking-tight">
-            {c.filename}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StatusTag status={c.score_status} />
-            <TierBadge tier={c.tier_reached} />
-            {c.cache_hit && <Badge variant="secondary">cached</Badge>}
-            {c.est_cost_usd > 0 && (
-              <span className="text-sm text-muted-foreground">
-                {formatUsd(c.est_cost_usd)}
-              </span>
-            )}
+      {/* Profile header */}
+      <header className="flex flex-col gap-5 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          <Avatar name={name} size={56} />
+          <div className="min-w-0 space-y-2">
+            <h1 className="text-title-lg text-foreground">{name}</h1>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
+              {place && (
+                <li className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden />{place}</li>
+              )}
+              {c.experience_years != null && (
+                <li className="flex items-center gap-1"><Briefcase className="h-3.5 w-3.5" aria-hidden />{c.experience_years} years experience</li>
+              )}
+              {c.education && (
+                <li className="flex items-center gap-1"><GraduationCap className="h-3.5 w-3.5" aria-hidden />{c.education}</li>
+              )}
+              <li className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" aria-hidden />{c.filename}</li>
+            </ul>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {closed ? (
+                <StageBadge stage={c.stage} />
+              ) : (
+                <StageSelect
+                  value={c.stage}
+                  label={`Stage for ${name}`}
+                  onChange={(to) => stage.mutate({ to, from: c.stage })}
+                  className="h-11 w-52"
+                />
+              )}
+              <StatusTag status={c.score_status} />
+            </div>
           </div>
         </div>
-        <StageSelect value={c.stage} onChange={onStage} />
-      </motion.div>
+        <div className="flex items-center gap-4 sm:flex-col sm:gap-1">
+          <FitRingLarge value={fit} size={112} />
+          {fit != null && <span className="tabular text-caption text-muted-foreground">{fit} / 100</span>}
+        </div>
+      </header>
 
-      {c.error && (
-        <Card className="border-danger/40">
-          <CardContent className="py-4 text-sm text-danger">
-            Error: {c.error}
-          </CardContent>
-        </Card>
+      {c.score_status === "failed" && (
+        <InlineAlert tone="error" title={`We couldn't read ${c.filename}`}>
+          It may be a scanned image or a protected file. Ask {first} for a text-based PDF or a Word file and upload it again.
+          {c.error && showDetails && (
+            <details className="mt-2 text-caption">
+              <summary className="cursor-pointer">Technical details</summary>
+              <code className="mt-1 block whitespace-pre-wrap break-words">{c.error}</code>
+            </details>
+          )}
+        </InlineAlert>
       )}
 
-      {/* Scores + reasoning */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Scores</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">Overall</span>
-              <ScoreBadge score={c.overall_score} />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <Section title="Why this fit">
+            <p className="max-w-prose text-body-lg text-foreground">{fitSentence(c, first)}</p>
+            {summary && (
+              <p className="mt-3 max-w-prose whitespace-pre-wrap text-body text-copy">{summary}</p>
+            )}
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <SkillGroup
+                title="What lines up"
+                skills={c.matched_keywords}
+                kind="matched"
+                empty="No matching skills found in the CV yet."
+              />
+              <SkillGroup
+                title="Skills to build"
+                description="Not found in this CV. Worth asking about."
+                skills={c.missing_keywords}
+                kind="missing"
+                empty="Nothing missing. Every listed skill is covered."
+              />
             </div>
-            <Meter
-              value={c.job_match_pct}
-              label="Job match (fit for this role)"
-            />
-            <Meter
-              value={c.ats_score}
-              label="ATS readiness (CV parse-ability)"
-            />
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-primary" />
-              AI reasoning
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-              {c.reasoning || (
-                <span className="text-muted-foreground">
-                  No reasoning available.
-                </span>
-              )}
-            </p>
-          </CardContent>
-        </Card>
+            <details className="group mt-5 rounded-md bg-accent px-4 py-3 text-accent-foreground">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-label font-semibold">
+                <Lightbulb className="h-4 w-4" aria-hidden />
+                How we worked this out
+                <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="mt-3 space-y-4 text-body text-foreground">
+                <p className="max-w-prose">
+                  We compared the skills and experience in {first}'s CV with what this role asks for, then weighed must-haves more heavily than nice-to-haves. The fit also reflects how clearly the CV could be read.
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Meter value={c.job_match_pct} label="Match with the role" />
+                  <Meter value={c.ats_score} label="How readable the CV is" />
+                </div>
+                {showDetails && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-caption text-muted-foreground">
+                    <span className="font-semibold text-foreground">Scoring details:</span>
+                    <TierBadge tier={c.tier_reached} />
+                    {c.cache_hit && <span>cached result</span>}
+                    <span>{formatUsd(c.est_cost_usd)}</span>
+                  </div>
+                )}
+              </div>
+            </details>
+          </Section>
+
+          {c.ats_issues.length > 0 && (
+            <Section title="About this CV's format">
+              <p className="mb-2 text-body text-muted-foreground">
+                These can make a CV harder to read. They don't count against {first}'s experience.
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-body text-copy">
+                {c.ats_issues.map((i) => (
+                  <li key={i}>{i}</li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          <Section title="Original CV">
+            <details>
+              <summary className="cursor-pointer text-label font-semibold text-link hover:underline">
+                Show the text we read from {c.filename}
+              </summary>
+              <pre className="mt-3 max-h-[420px] overflow-auto whitespace-pre-wrap rounded-md bg-secondary p-4 font-sans text-body text-copy">
+                {c.parsed_text || "No text could be read from this file."}
+              </pre>
+            </details>
+          </Section>
+        </div>
+
+        <aside className="space-y-5">
+          <Section title="Details">
+            <dl className="space-y-3 text-body">
+              <Fact term="Languages" value={c.languages.join(", ")} />
+              <Fact term="Certifications" value={c.certifications.join(", ")} />
+              <Fact term="Expected salary" value={c.expected_salary ? c.expected_salary.toLocaleString() : ""} />
+              <Fact term="Added" value={new Date(c.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} />
+            </dl>
+          </Section>
+
+          <Section title="History">
+            {history.length === 0 ? (
+              <p className="text-body text-muted-foreground">No stage changes yet.</p>
+            ) : (
+              <ol className="relative space-y-4 border-l border-border pl-5">
+                {[...history].reverse().map((h) => (
+                  <li key={h.id} className="relative">
+                    <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-strong ring-4 ring-card" aria-hidden />
+                    <p className="text-label text-foreground">{STAGE_LABELS[h.to_stage]}</p>
+                    <p className="text-caption text-muted-foreground">
+                      {new Date(h.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      {h.reason ? ` · ${h.reason}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+        </aside>
       </div>
-
-      {/* Keywords */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Matched keywords</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <KeywordChips items={c.matched_keywords} kind="good" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Missing keywords</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <KeywordChips items={c.missing_keywords} kind="bad" />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ATS issues */}
-      {c.ats_issues.length > 0 && (
-        <Card className="border-warning/40 bg-warning/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-warning">
-              <AlertTriangle className="h-4 w-4" />
-              ATS issues
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-              {c.ats_issues.map((i) => (
-                <li key={i}>{i}</li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Extracted text */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Extracted CV text</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-4 font-mono text-sm text-muted-foreground">
-            {c.parsed_text || "(no text extracted)"}
-          </pre>
-        </CardContent>
-      </Card>
     </div>
   );
 }
 
-function BackLink({ to }: { to: string }) {
+function Fact({ term, value }: { term: string; value: string }) {
+  if (!value) return null;
   return (
-    <Link
-      to={to}
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" />
-      Back to candidates
-    </Link>
+    <div>
+      <dt className="text-caption text-muted-foreground">{term}</dt>
+      <dd className="text-body text-foreground">{value}</dd>
+    </div>
   );
 }

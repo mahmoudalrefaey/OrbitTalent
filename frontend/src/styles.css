@@ -2,83 +2,178 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens — HSL channels consumed by tailwind.config.js.
-   Light theme is :root; dark theme overrides under .dark. */
+/* OrbitTalent design tokens — Direction B (Human-Centered).
+   Source of truth: docs/rebrand/DESIGN_SYSTEM.md §2.
+   HSL channels consumed by tailwind.config.js. Light is :root; dark under .dark.
+   Every text/background pair used here is contrast-checked (WCAG 2.2 AA). */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    /* Neutrals: warm paper canvas, white surfaces, navy ink */
+    --background: 34 47% 97%; /* #FBF8F4 canvas */
+    --foreground: 243 48% 16%; /* #17153B ink (logo navy) */
+    --body: 247 23% 22%; /* #2E2B45 */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card: 0 0% 100%; /* #FFFFFF surface */
+    --card-foreground: 243 48% 16%;
 
-    --primary: 243 67% 47%; /* OrbitTalent brand #3028C8 */
-    --primary-foreground: 0 0% 100%;
+    /* Primary "Ember" — the logo's coral core. Always ink text on it. */
+    --primary: 11 100% 65%; /* #FF6B4A */
+    --primary-hover: 11 87% 60%; /* #F25F3E */
+    --primary-pressed: 11 79% 57%; /* #E85A3A */
+    --primary-foreground: 243 48% 16%; /* ink on coral = 6.18:1 */
+    --primary-strong: 12 69% 52%; /* #D9502F graphics on white = 4.09:1 */
+    --primary-tint: 15 100% 96%; /* #FFF1EC */
+    --primary-tint-foreground: 10 69% 34%; /* #94301B */
+    --link: 11 69% 43%; /* #B93D22 coral text = 5.59:1 */
 
-    --secondary: 243 30% 96%;
-    --secondary-foreground: 243 47% 20%;
+    --secondary: 35 35% 93%; /* #F4EFE8 sunken */
+    --secondary-foreground: 247 23% 22%;
 
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
+    --muted: 35 35% 93%;
+    --muted-foreground: 250 11% 41%; /* #625E75 = 5.87:1 on canvas */
+    --subtle: 255 7% 56%; /* #8A8597 meta only */
 
-    --accent: 243 67% 47%;
-    --accent-foreground: 0 0% 100%;
+    /* Accent = lavender "insight" tint (no longer a copy of primary) */
+    --accent: 245 58% 96%; /* #F1F0FB */
+    --accent-foreground: 245 41% 45%; /* #4D45A3 */
+    --lavender: 245 50% 69%; /* #8E86D9 */
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 243 67% 47%;
+    --sage: 164 39% 40%; /* #3F8F7A */
+    --sage-tint: 153 33% 94%; /* #ECF5F1 */
+    --sage-foreground: 164 42% 30%; /* #2C6B5A */
 
-    --success: 142 71% 45%;
-    --warning: 38 92% 50%;
-    --danger: 0 72% 51%;
+    --sunflower: 39 87% 62%; /* #F2B84B */
+    --sunflower-tint: 41 100% 95%; /* #FFF7E6 */
+    --sunflower-foreground: 40 100% 24%; /* #7A5200 */
 
-    --radius: 0.75rem;
+    --border: 35 26% 87%; /* #E7E0D6 */
+    --input: 38 8% 52%; /* #8F887C field outline = 3.51:1 */
+    --ring: 245 48% 58%; /* #6A61C7 focus ring = 4.78:1 */
+
+    --success: 154 46% 31%; /* #2B7454 */
+    --success-tint: 147 41% 94%; /* #EAF5EF */
+    --warning: 35 100% 28%; /* #8F5300 */
+    --warning-tint: 38 100% 94%; /* #FFF4E0 */
+    --danger: 0 57% 46%; /* #B83333 */
+    --danger-tint: 0 82% 96%; /* #FDEDED */
+    --info: 221 47% 45%; /* #3D5FA8 */
+    --info-tint: 219 65% 96%; /* #EDF2FB */
+
+    --shadow-color: 243 48% 16%;
   }
 
   .dark {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 96%;
+    --background: 251 22% 10%; /* #16141F */
+    --foreground: 33 27% 94%; /* #F3EFEA */
+    --body: 33 27% 90%;
 
-    --card: 222 40% 10%;
-    --card-foreground: 210 40% 96%;
+    --card: 252 21% 14%; /* #1F1C2B */
+    --card-foreground: 33 27% 94%;
 
-    --primary: 243 70% 63%; /* lightened brand for contrast on dark */
-    --primary-foreground: 0 0% 100%;
+    --primary: 12 100% 71%; /* #FF8A6D */
+    --primary-hover: 13 100% 79%; /* #FFAA92 */
+    --primary-pressed: 12 100% 68%;
+    --primary-foreground: 251 22% 10%; /* = 7.89:1 */
+    --primary-strong: 12 100% 71%;
+    --primary-tint: 12 30% 20%;
+    --primary-tint-foreground: 13 100% 79%;
+    --link: 12 100% 71%; /* = 7.23:1 on surface */
 
-    --secondary: 243 25% 18%;
-    --secondary-foreground: 210 40% 96%;
+    --secondary: 253 20% 18%; /* #282436 */
+    --secondary-foreground: 33 27% 94%;
 
-    --muted: 217 33% 15%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 253 20% 18%;
+    --muted-foreground: 259 12% 68%; /* #ABA5B8 */
+    --subtle: 255 9% 52%;
 
-    --accent: 243 70% 63%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 249 24% 22%; /* #2E2A45 */
+    --accent-foreground: 246 60% 80%; /* #B4AEEB */
+    --lavender: 246 60% 80%;
 
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 243 70% 63%;
+    --sage: 163 40% 59%; /* #6CC0A8 */
+    --sage-tint: 163 20% 18%;
+    --sage-foreground: 163 40% 59%;
 
-    --success: 142 69% 50%;
-    --warning: 38 92% 55%;
-    --danger: 0 72% 60%;
+    --sunflower: 39 87% 62%;
+    --sunflower-tint: 39 25% 18%;
+    --sunflower-foreground: 39 87% 62%;
+
+    --border: 249 21% 24%; /* #34304A dividers only */
+    --input: 255 10% 45%; /* #6E6880 = 3.14:1 */
+    --ring: 246 60% 80%; /* #B4AEEB */
+
+    --success: 149 47% 62%; /* #6FCB9B */
+    --success-tint: 150 20% 17%;
+    --warning: 39 87% 62%; /* #F2B84B */
+    --warning-tint: 39 25% 17%;
+    --danger: 0 77% 74%; /* #F08A8A */
+    --danger-tint: 0 25% 18%;
+    --info: 220 77% 75%; /* #8EAEF0 */
+    --info-tint: 220 25% 19%;
+
+    --shadow-color: 0 0% 0%;
   }
 
   * {
     @apply border-border;
   }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem; /* keep focused elements clear of sticky headers (WCAG 2.4.11) */
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-size: 0.9375rem; /* 15px body */
+    line-height: 1.4667;
+    font-feature-settings: "calt" 1;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+
+  /* Numbers line up in tables, scores and counts. */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One consistent, always-visible focus treatment: 2px gap + 2px ring. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+  }
+
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-/* Reusable surface utilities. */
 @layer components {
-  .glass {
-    @apply bg-card/70 backdrop-blur-xl border border-border/60;
-  }
   .skeleton {
-    @apply relative overflow-hidden bg-muted rounded-md;
+    @apply relative overflow-hidden rounded-md bg-muted;
   }
   .skeleton::after {
     @apply absolute inset-0 -translate-x-full animate-shimmer;
@@ -86,8 +181,16 @@
     background-image: linear-gradient(
       90deg,
       transparent,
-      hsl(var(--foreground) / 0.06),
+      hsl(var(--foreground) / 0.05),
       transparent
     );
+  }
+
+  /* Skip link: first focusable element on every page. */
+  .skip-link {
+    @apply sr-only;
+  }
+  .skip-link:focus {
+    @apply not-sr-only fixed left-4 top-4 z-[100] rounded-md bg-card px-4 py-2 text-sm font-medium text-foreground shadow-overlay;
   }
 }

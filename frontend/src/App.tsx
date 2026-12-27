@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { MarketingLayout } from "@/components/marketing-layout";
 import { AppLayout } from "@/components/app-layout";
 import { JobLayout } from "@/components/job-layout";
@@ -11,13 +11,9 @@ import SignUp from "@/pages/SignUp";
 import Dashboard from "@/pages/Dashboard";
 import JobsList from "@/pages/JobsList";
 import JobSetup from "@/pages/JobSetup";
-import JobOverview from "@/pages/JobOverview";
 import CandidatesDashboard from "@/pages/CandidatesDashboard";
 import CandidateDetail from "@/pages/CandidateDetail";
-import Analytics from "@/pages/Analytics";
-import SkillGaps from "@/pages/SkillGaps";
-import Interviews from "@/pages/Interviews";
-import Rejected from "@/pages/Rejected";
+import Insights from "@/pages/Insights";
 import Automation from "@/pages/Automation";
 import SearchPage from "@/pages/Search";
 import Compare from "@/pages/Compare";
@@ -39,7 +35,7 @@ export default function App() {
 
       {/* Authenticated routes */}
       <Route element={<RequireAuth />}>
-        {/* Standalone onboarding wizard (own chrome) */}
+        {/* Standalone onboarding (own chrome) */}
         <Route path="/onboarding" element={<Onboarding />} />
 
         <Route path="/app" element={<AppLayout />}>
@@ -49,23 +45,23 @@ export default function App() {
           <Route path="search" element={<SearchPage />} />
           <Route path="compare" element={<Compare />} />
 
-          {/* Candidate detail stands alone (full width, no tab chrome). */}
-          <Route
-            path="jobs/:jobId/candidates/:candidateId"
-            element={<CandidateDetail />}
-          />
+          {/* Candidate profile stands alone (full width, no tab chrome). */}
+          <Route path="jobs/:jobId/candidates/:candidateId" element={<CandidateDetail />} />
 
-          {/* Tabbed job workspace. */}
+          {/* Role workspace: 4 tabs (People, Insights, Automation, Role details). */}
           <Route path="jobs/:jobId" element={<JobLayout />}>
-            <Route index element={<JobOverview />} />
-            <Route path="overview" element={<JobOverview />} />
+            <Route index element={<Navigate to="candidates" replace />} />
             <Route path="candidates" element={<CandidatesDashboard />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="skill-gaps" element={<SkillGaps />} />
-            <Route path="interviews" element={<Interviews />} />
-            <Route path="rejected" element={<Rejected />} />
+            <Route path="insights" element={<Insights />} />
             <Route path="automation" element={<Automation />} />
             <Route path="settings" element={<JobSetup />} />
+
+            {/* Old tabs, merged in the redesign: keep links working. */}
+            <Route path="overview" element={<Navigate to="../insights" replace />} />
+            <Route path="analytics" element={<Navigate to="../insights" replace />} />
+            <Route path="skill-gaps" element={<Navigate to="../insights" replace />} />
+            <Route path="interviews" element={<Navigate to="../candidates?view=interviewing" replace />} />
+            <Route path="rejected" element={<Navigate to="../candidates?view=closed" replace />} />
           </Route>
         </Route>
       </Route>

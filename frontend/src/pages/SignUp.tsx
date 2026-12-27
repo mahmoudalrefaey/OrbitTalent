@@ -13,9 +13,7 @@ import {
   Loader2,
   ArrowRight,
   ArrowLeft,
-  Check,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/context/auth";
@@ -24,14 +22,15 @@ import { Input } from "@/components/ui/input";
 import { Label, Progress } from "@/components/ui/misc";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AuthBrandPanel } from "@/components/auth-panel";
 import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const VALUE_PROPS = [
-  "Set up your first job and start screening in minutes",
-  "Transparent scores you can defend to any stakeholder",
-  "Your jobs and candidates stay private to your account",
+  "Set up your first role and meet candidates in minutes",
+  "Every fit comes with its reasons, so you can explain decisions",
+  "Your roles and candidates stay private to your team",
 ];
 
 const STRENGTH_LABELS = ["Weak", "Weak", "Fair", "Good", "Strong"] as const;
@@ -49,49 +48,11 @@ function scorePassword(pw: string): number {
 
 function BrandPanel() {
   return (
-    <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary to-primary/80 lg:flex lg:w-1/2">
-      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute -bottom-32 -left-20 h-[28rem] w-[28rem] rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute right-10 bottom-16 h-40 w-40 rounded-full bg-white/5 blur-2xl" />
-
-      <div className="relative z-10 flex w-full flex-col justify-between p-12 text-white">
-        <Link
-          to="/"
-          className="inline-flex w-fit items-center rounded-xl bg-white px-4 py-3 shadow-sm transition-transform hover:scale-[1.02]"
-        >
-          <Logo variant="full" height={30} />
-        </Link>
-
-        <div className="max-w-md">
-          <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" />
-            Start free today
-          </span>
-          <h2 className="text-3xl font-bold leading-tight tracking-tight">
-            Build your shortlist in minutes.
-          </h2>
-          <p className="mt-3 text-base text-white/80">
-            Join hiring teams who let OrbitTalent do the first pass — so they
-            interview the right people, faster.
-          </p>
-
-          <ul className="mt-8 space-y-4">
-            {VALUE_PROPS.map((v) => (
-              <li key={v} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20">
-                  <Check className="h-4 w-4" />
-                </span>
-                <span className="text-sm text-white/90">{v}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="text-sm text-white/70">
-          Explainable, cost-optimized CV screening.
-        </p>
-      </div>
-    </div>
+    <AuthBrandPanel
+      headline="Find the people who fit, faster."
+      subline="OrbitTalent reads every CV and explains who lines up with your role, so you spend your time talking to the right people."
+      points={VALUE_PROPS}
+    />
   );
 }
 
@@ -572,26 +533,6 @@ export default function SignUp() {
                 )}
               </AnimatePresence>
             </div>
-
-            <p className="mt-6 text-center text-xs text-muted-foreground">
-              By continuing you agree to our{" "}
-              <button
-                type="button"
-                title="Coming soon"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                Terms
-              </button>{" "}
-              and{" "}
-              <button
-                type="button"
-                title="Coming soon"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                Privacy Policy
-              </button>
-              .
-            </p>
 
             <p className="mt-6 text-center text-sm text-muted-foreground">
               Already have an account?{" "}

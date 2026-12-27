@@ -1,34 +1,30 @@
-import { NavLink, Outlet, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BarChart3,
-  Briefcase,
-  LayoutDashboard,
-  Search,
-  Settings,
-  Users,
-  XCircle,
-  Zap,
-} from "lucide-react";
-import { api } from "@/api/client";
+import { ChevronLeft } from "lucide-react";
+import { api, type JobStatus } from "@/api/client";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 
+/** Four tabs instead of eight (REDESIGN_BLUEPRINT §3.1). */
 const TABS = [
-  { to: "overview", label: "Overview", icon: LayoutDashboard },
-  { to: "candidates", label: "Candidates", icon: Users },
-  { to: "analytics", label: "Analytics", icon: BarChart3 },
-  { to: "skill-gaps", label: "Skill Gaps", icon: Search },
-  { to: "interviews", label: "Interviews", icon: Briefcase },
-  { to: "rejected", label: "Rejected", icon: XCircle },
-  { to: "automation", label: "Automation", icon: Zap },
-  { to: "settings", label: "Settings", icon: Settings },
+  { to: "candidates", label: "People" },
+  { to: "insights", label: "Insights" },
+  { to: "automation", label: "Automation" },
+  { to: "settings", label: "Role details" },
 ];
 
-/** Tabbed shell for a single job workspace (nested under /app/jobs/:id). */
+export const JOB_STATUS: Record<JobStatus, { label: string; variant: "success" | "secondary" | "outline" }> = {
+  ready: { label: "Open", variant: "success" },
+  draft: { label: "Draft", variant: "secondary" },
+  archived: { label: "Closed", variant: "outline" },
+};
+
+/** Role workspace shell (nested under /app/jobs/:id). */
 export function JobLayout() {
   const { jobId } = useParams();
   const id = Number(jobId);
-  const { data: job } = useQuery({
+  const { data: job, isLoading } = useQuery({
     queryKey: ["job", id],
     queryFn: () => api.getJob(id),
     enabled: !Number.isNaN(id),
@@ -36,37 +32,48 @@ export function JobLayout() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          Job workspace
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          {job?.title ?? "…"}
-        </h1>
+      <div className="space-y-2">
+        <Link
+          to="/app/jobs"
+          className="inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden /> All roles
+        </Link>
+        {isLoading || !job ? (
+          <Skeleton className="h-9 w-72" />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-title-lg text-foreground">{job.title}</h1>
+            <Badge variant={JOB_STATUS[job.status].variant}>{JOB_STATUS[job.status].label}</Badge>
+            <span className="text-caption text-muted-foreground">
+              {job.candidate_count} {job.candidate_count === 1 ? "person" : "people"}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Tab bar — horizontally scrollable on small screens. */}
-      <div className="-mx-1 overflow-x-auto">
-        <nav className="flex gap-1 border-b border-border px-1">
+      {/* Tabs: horizontally scrollable with snap on small screens. */}
+      <nav aria-label="Role sections" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <ul className="flex snap-x gap-1 border-b border-border">
           {TABS.map((t) => (
-            <NavLink
-              key={t.to}
-              to={`/app/jobs/${id}/${t.to}`}
-              className={({ isActive }) =>
-                cn(
-                  "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
-                  isActive
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )
-              }
-            >
-              <t.icon className="h-4 w-4" />
-              {t.label}
-            </NavLink>
+            <li key={t.to} className="snap-start">
+              <NavLink
+                to={`/app/jobs/${id}/${t.to}`}
+                className={({ isActive }) =>
+                  cn(
+                    "-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-label transition-colors duration-quick",
+                    isActive
+                      ? "border-primary font-semibold text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  )
+                }
+              >
+                {t.label}
+              </NavLink>
+            </li>
           ))}
-        </nav>
-      </div>
+        </ul>
+      </nav>
 
       <Outlet />
     </div>

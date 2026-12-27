@@ -37,7 +37,7 @@ const tiers: Tier[] = [
     description: "For trying it out and small one-off hiring rounds.",
     features: [
       "1 active job",
-      "Cascade scoring (cheap tiers)",
+      "Fit explanations for every candidate",
       "ATS + job-match scores",
     ],
     cta: "Coming soon",
@@ -50,7 +50,7 @@ const tiers: Tier[] = [
       "Unlimited jobs",
       "Full deep-model cascade",
       "Explainable reasoning & keywords",
-      "Per-job cost dashboard",
+      "Insights for every role",
     ],
     cta: "Coming soon",
   },
@@ -69,15 +69,15 @@ const tiers: Tier[] = [
 
 const faqs = [
   {
-    q: "How does the cascade keep costs down?",
-    a: "Most CVs are clearly a strong or weak fit and get resolved by cheap, fast models. Only borderline candidates are escalated to the deep model, so you pay premium rates only where they change the outcome.",
+    q: "How does OrbitTalent keep costs predictable?",
+    a: "Most CVs are clearly a strong or weak fit and can be assessed quickly. Only the close calls get a deeper read, so you pay for depth only where it changes the outcome.",
   },
   {
-    q: "What are ATS and job-match scores?",
-    a: "The ATS score reflects how well a résumé is structured and parseable, while the job-match percentage measures fit against the criteria extracted from your job description.",
+    q: "How is fit worked out?",
+    a: "We compare the skills and experience in each CV with what your role asks for, weighting must-haves most. Every result comes with its reasons: what lines up, what's missing, and how readable the CV was.",
   },
   {
-    q: "Can I edit the AI-extracted criteria?",
+    q: "Can I change what OrbitTalent looks for?",
     a: "Yes. After the AI proposes required skills, preferred skills and must-haves, you can edit everything before scoring begins.",
   },
   {

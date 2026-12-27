@@ -9,8 +9,6 @@ import {
   AlertCircle,
   Loader2,
   ArrowRight,
-  Check,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
@@ -18,66 +16,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AuthBrandPanel } from "@/components/auth-panel";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const VALUE_PROPS = [
-  "Screen every CV in seconds, not hours",
-  "Hybrid keyword + AI scoring you can trust",
-  "Shortlist top candidates with one click",
+  "See who fits a role, and exactly why",
+  "Plain-language explanations, never a bare score",
+  "Move people forward with one click, and undo just as easily",
 ];
 
-/** Marketing panel shown on the right at lg+ — shared visual language with SignUp. */
-function BrandPanel({
-  headline,
-  subline,
-}: {
-  headline: string;
-  subline: string;
-}) {
-  return (
-    <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary to-primary/80 lg:flex lg:w-1/2">
-      {/* decorative orbits */}
-      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute -bottom-32 -left-20 h-[28rem] w-[28rem] rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute right-10 bottom-16 h-40 w-40 rounded-full bg-white/5 blur-2xl" />
-
-      <div className="relative z-10 flex w-full flex-col justify-between p-12 text-white">
-        <Link
-          to="/"
-          className="inline-flex w-fit items-center rounded-xl bg-white px-4 py-3 shadow-sm transition-transform hover:scale-[1.02]"
-        >
-          <Logo variant="full" height={30} />
-        </Link>
-
-        <div className="max-w-md">
-          <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" />
-            AI-powered CV screening
-          </span>
-          <h2 className="text-3xl font-bold leading-tight tracking-tight">
-            {headline}
-          </h2>
-          <p className="mt-3 text-base text-white/80">{subline}</p>
-
-          <ul className="mt-8 space-y-4">
-            {VALUE_PROPS.map((v) => (
-              <li key={v} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20">
-                  <Check className="h-4 w-4" />
-                </span>
-                <span className="text-sm text-white/90">{v}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="text-sm text-white/70">
-          Explainable, cost-optimized CV screening.
-        </p>
-      </div>
-    </div>
-  );
+/** Brand panel shown at lg+, shared with SignUp. */
+function BrandPanel({ headline, subline }: { headline: string; subline: string }) {
+  return <AuthBrandPanel headline={headline} subline={subline} points={VALUE_PROPS} />;
 }
 
 export default function SignIn() {
@@ -221,16 +172,7 @@ export default function SignIn() {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <button
-                    type="button"
-                    title="Coming soon"
-                    className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+                <Label htmlFor="password">Password</Label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -310,8 +252,8 @@ export default function SignIn() {
       </div>
 
       <BrandPanel
-        headline="Hire smarter, not harder."
-        subline="OrbitTalent ranks every applicant so your team spends time on people, not paperwork."
+        headline="The right people, with the reasons why."
+        subline="Pick up where you left off. Your roles and the people you're considering are waiting."
       />
     </div>
   );

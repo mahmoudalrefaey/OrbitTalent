@@ -3,38 +3,38 @@ import { cn } from "@/lib/utils";
 
 export const Label = forwardRef<HTMLLabelElement, LabelHTMLAttributes<HTMLLabelElement>>(
   ({ className, ...props }, ref) => (
-    <label
-      ref={ref}
-      className={cn("text-sm font-medium text-foreground", className)}
-      {...props}
-    />
+    <label ref={ref} className={cn("text-label text-foreground", className)} {...props} />
   )
 );
 Label.displayName = "Label";
 
-/** Determinate progress bar. value is 0-100. tone shifts color by threshold. */
+/**
+ * Determinate progress bar (0–100). One calm colour: progress is never a
+ * red/amber/green verdict on a person. `tone` is kept for API compatibility.
+ */
 export function Progress({
   value,
   className,
-  tone = "auto",
+  label,
 }: {
   value: number;
   className?: string;
   tone?: "auto" | "primary";
+  /** Accessible name, e.g. "Upload progress". */
+  label?: string;
 }) {
   const v = Math.max(0, Math.min(100, value));
-  const color =
-    tone === "primary"
-      ? "bg-primary"
-      : v >= 70
-      ? "bg-success"
-      : v >= 40
-      ? "bg-warning"
-      : "bg-danger";
   return (
-    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-muted", className)}>
+    <div
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-secondary", className)}
+    >
       <div
-        className={cn("h-full rounded-full transition-all duration-500", color)}
+        className="h-full rounded-full bg-primary-strong transition-[width] duration-gentle ease-enter"
         style={{ width: `${v}%` }}
       />
     </div>
@@ -42,9 +42,9 @@ export function Progress({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("skeleton", className)} />;
+  return <div className={cn("skeleton", className)} aria-hidden />;
 }
 
 export function Separator({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("h-px w-full bg-border", className)} {...props} />;
+  return <div role="separator" className={cn("h-px w-full bg-border", className)} {...props} />;
 }

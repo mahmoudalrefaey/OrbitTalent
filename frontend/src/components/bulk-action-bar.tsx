@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Columns2, Download, Loader2, Trash2, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Columns2, Download, Star, X } from "lucide-react";
 import {
   CANDIDATE_STAGES,
   REJECTION_REASONS,
@@ -19,11 +19,11 @@ interface Props {
   onReject: (reason: RejectionReason) => void;
   onShortlist: () => void;
   onExport: () => void;
-  /** Compare is only valid for 2–4 candidates; omit to hide the action. */
+  /** Compare is only valid for 2–4 people; omit to hide the action. */
   onCompare?: () => void;
 }
 
-/** Floating toolbar shown when candidates are multi-selected. */
+/** Sticky toolbar shown while people are selected. Sits above the mobile tab bar. */
 export function BulkActionBar({
   count,
   busy,
@@ -34,83 +34,116 @@ export function BulkActionBar({
   onExport,
   onCompare,
 }: Props) {
+  const reduce = useReducedMotion();
   const canCompare = count >= 2 && count <= 4;
-  const [stage, setStage] = useState<CandidateStage>("shortlisted");
+  const [stage, setStage] = useState<CandidateStage>("interview_scheduled");
   const [reason, setReason] = useState<RejectionReason>("recruiter_decision");
+  const [closing, setClosing] = useState(false);
 
   return (
     <AnimatePresence>
       {count > 0 && (
         <motion.div
-          initial={{ y: 80, opacity: 0 }}
+          role="region"
+          aria-label={`${count} selected`}
+          initial={reduce ? { opacity: 0 } : { y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 80, opacity: 0 }}
-          className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[95vw] flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-lg"
+          exit={reduce ? { opacity: 0 } : { y: 24, opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+          className="fixed inset-x-3 bottom-[76px] z-40 mx-auto max-w-4xl rounded-lg border border-border bg-card p-3 shadow-modal lg:bottom-6 lg:left-[272px]"
         >
-          <span className="text-sm font-medium">
-            {count} selected
-            {busy && <Loader2 className="ml-2 inline h-4 w-4 animate-spin" />}
-          </span>
+          {!closing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-label font-semibold text-foreground" aria-live="polite">
+                {count} selected
+              </span>
 
-          <div className="flex items-center gap-1">
-            <Select
-              value={stage}
-              onChange={(e) => setStage(e.target.value as CandidateStage)}
-              className="h-9"
-            >
-              {CANDIDATE_STAGES.map((s) => (
-                <option key={s} value={s}>
-                  {STAGE_LABELS[s]}
-                </option>
-              ))}
-            </Select>
-            <Button size="sm" variant="secondary" disabled={busy}
-              onClick={() => onMoveStage(stage)}>
-              Move
-            </Button>
-          </div>
+              <div className="flex items-center gap-1">
+                <Select
+                  value={stage}
+                  onChange={(e) => setStage(e.target.value as CandidateStage)}
+                  className="h-9 text-label"
+                  aria-label="Move selected people to"
+                >
+                  {CANDIDATE_STAGES.filter((s) => s !== "rejected").map((s) => (
+                    <option key={s} value={s}>
+                      {STAGE_LABELS[s]}
+                    </option>
+                  ))}
+                </Select>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => onMoveStage(stage)}>
+                  Move
+                </Button>
+              </div>
 
-          <Button size="sm" variant="secondary" disabled={busy} onClick={onShortlist}>
-            Shortlist
-          </Button>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={onShortlist}>
+                <Star aria-hidden /> Shortlist
+              </Button>
 
-          <div className="flex items-center gap-1">
-            <Select
-              value={reason}
-              onChange={(e) => setReason(e.target.value as RejectionReason)}
-              className="h-9"
-            >
-              {REJECTION_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {REJECTION_LABELS[r]}
-                </option>
-              ))}
-            </Select>
-            <Button size="sm" variant="danger" disabled={busy}
-              onClick={() => onReject(reason)}>
-              <Trash2 className="h-4 w-4" /> Reject
-            </Button>
-          </div>
+              {onCompare && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy || !canCompare}
+                  onClick={onCompare}
+                  title={canCompare ? "Compare side by side" : "Select 2 to 4 people to compare"}
+                >
+                  <Columns2 aria-hidden /> Compare
+                </Button>
+              )}
 
-          <Button size="sm" variant="outline" disabled={busy} onClick={onExport}>
-            <Download className="h-4 w-4" /> Export
-          </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={onExport}>
+                <Download aria-hidden /> Export
+              </Button>
 
-          {onCompare && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy || !canCompare}
-              onClick={onCompare}
-              title={canCompare ? "Compare selected" : "Select 2–4 candidates to compare"}
-            >
-              <Columns2 className="h-4 w-4" /> Compare
-            </Button>
+              <Button size="sm" variant="quiet-danger" disabled={busy} onClick={() => setClosing(true)}>
+                Not moving forward…
+              </Button>
+
+              <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label="Clear selection" className="ml-auto">
+                <X aria-hidden />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-label font-semibold text-foreground">
+                  Mark {count} {count === 1 ? "person" : "people"} as not moving forward?
+                </p>
+                <p className="text-caption text-muted-foreground">
+                  The reason is for your team only. Candidates never see it.
+                </p>
+              </div>
+              <Select
+                value={reason}
+                onChange={(e) => setReason(e.target.value as RejectionReason)}
+                className="h-9 text-label"
+                aria-label="Reason"
+              >
+                {REJECTION_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {REJECTION_LABELS[r]}
+                  </option>
+                ))}
+              </Select>
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setClosing(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={busy}
+                  onClick={() => {
+                    onReject(reason);
+                    setClosing(false);
+                  }}
+                >
+                  Confirm
+                </Button>
+              </div>
+            </div>
           )}
-
-          <Button size="icon" variant="ghost" onClick={onClear} aria-label="Clear selection">
-            <X className="h-4 w-4" />
-          </Button>
         </motion.div>
       )}
     </AnimatePresence>
