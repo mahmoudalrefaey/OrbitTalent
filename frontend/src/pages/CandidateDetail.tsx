@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronDown, FileText, Lightbulb, MapPin, Briefcase, GraduationCap } from "lucide-react";
 import { api, type CandidateDetail as CD, type CandidateStage } from "@/api/client";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { candidateLocation, candidateName, firstName } from "@/lib/people";
 import { useScoringDetails } from "@/lib/prefs";
-import { cn, formatUsd } from "@/lib/utils";
+import { cn, formatUsd, errorText } from "@/lib/utils";
 
 function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
@@ -65,7 +65,7 @@ export default function CandidateDetail() {
           action: { label: "Undo", onClick: () => stage.mutate({ to: from, from: to, undo: true }) },
         });
     },
-    onError: (e) => toast({ tone: "error", message: `That didn't save: ${String(e).replace(/^Error:\s*/, "")}` }),
+    onError: (e) => toast({ tone: "error", message: `That didn't save: ${errorText(e)}` }),
   });
 
   const back = (

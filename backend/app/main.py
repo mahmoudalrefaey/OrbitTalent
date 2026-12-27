@@ -4,7 +4,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.headers import SecurityHeaders
 from app.core.limits import BodySizeLimit
+from app.core.logging import configure_logging
 from app.routers import (
     health,
     hr_automation,
@@ -21,6 +23,7 @@ from app.routers import (
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(json_lines=settings.is_production, level=settings.log_level)
     app = FastAPI(
         title="OrbitTalent API",
         version="0.1.0",
@@ -37,8 +40,9 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["X-Total-Count"],
     )
-    # Outermost: refuse oversized bodies before anything reads them.
     app.add_middleware(BodySizeLimit, max_bytes=settings.upload_max_request_bytes)
+    # Outermost, so even a 413 or a CORS preflight carries them.
+    app.add_middleware(SecurityHeaders, hsts=settings.is_production)
     for router in (
         health.router,
         me.router,

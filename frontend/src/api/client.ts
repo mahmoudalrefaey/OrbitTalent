@@ -433,7 +433,10 @@ export function setUnauthorizedHandler(fn: () => void) {
 
 async function errorFrom(res: Response): Promise<ApiError> {
   // The body may be JSON (FastAPI) or an HTML page from a proxy; never parse blindly.
-  let detail = `${res.status} ${res.statusText}`.trim();
+  let detail =
+    res.status >= 500
+      ? "OrbitTalent is having trouble right now. Please try again in a moment."
+      : `${res.status} ${res.statusText}`.trim();
   if (res.headers.get("content-type")?.includes("application/json")) {
     try {
       const body = await res.json();

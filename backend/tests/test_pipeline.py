@@ -205,6 +205,34 @@ def test_rules_run_after_scoring(client, hr, storage, llm):
     assert hist[-1]["reason"] == "Automation: Shortlist strong fits" and hist[-1]["rule_id"]
 
 
+def test_missing_count_only_counts_required_skills(client, hr, storage, llm):
+    """The AI lists "Terraform" as missing, but the role only requires Python (audit BUG-18)."""
+    job_id = ready_job(client, hr)
+    client.post(
+        "/api/hr/automation-rules",
+        headers=hr,
+        json={
+            "name": "Reject if a must-have is missing",
+            "job_id": job_id,
+            "trigger_json": [{"field": "missing_keywords", "op": "missing_count_gte", "value": 1}],
+            "action_json": {"type": "reject", "reason": "missing_required_skills"},
+        },
+    )
+    strong = _one(client, hr, job_id)
+    drain(storage, llm)
+    s = _get(client, hr, strong)
+    assert "Terraform" in s["missing_keywords"] and s["stage"] != "rejected"
+
+    from types import SimpleNamespace
+
+    from app.services.automation import condition_holds
+
+    cond = {"op": "missing_count_gte", "value": 2}
+    c = SimpleNamespace(matched_keywords=["python"], missing_keywords=["Kafka", "AWS", "Go"])
+    assert not condition_holds(c, cond, ["Python", "Go"])  # only Go is a missing must-have
+    assert condition_holds(c, cond, ["Python", "Go", "Rust"])
+
+
 def test_a_broken_rule_never_fails_scoring(client, hr, storage, llm):
     job_id = ready_job(client, hr)
 

@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models import AutomationRule, Candidate
+from app.models import AutomationRule, Candidate, JobCriteria
 from app.schemas.pipeline import NUMERIC_FIELDS
 from app.services.pipeline import TERMINAL, StageError, change_stage
 
@@ -26,10 +26,16 @@ _CMP = {
 }
 
 
-def condition_holds(c: Candidate, cond: dict[str, Any]) -> bool:
+def missing_required(c: Candidate, required: list[str]) -> int:
+    """Required skills the CV doesn't show. Nice-to-haves never count (audit BUG-18)."""
+    shown = {k.casefold() for k in c.matched_keywords or []}
+    return len({r.casefold() for r in required} - shown)
+
+
+def condition_holds(c: Candidate, cond: dict[str, Any], required: list[str] = ()) -> bool:
     op, field, value = cond.get("op"), cond.get("field"), cond.get("value")
     if op == "missing_count_gte":
-        return len(c.missing_keywords or []) >= float(value)
+        return missing_required(c, list(required)) >= float(value)
     actual = getattr(c, str(field), None) if field else None
     if actual is None:
         return False  # unknown values never satisfy a condition
@@ -44,9 +50,9 @@ def condition_holds(c: Candidate, cond: dict[str, Any]) -> bool:
     return _CMP[op](a, str(value).casefold())
 
 
-def matches(c: Candidate, rule: AutomationRule) -> bool:
+def matches(c: Candidate, rule: AutomationRule, required: list[str] = ()) -> bool:
     conds = rule.trigger_json or []
-    return bool(conds) and all(condition_holds(c, cond) for cond in conds)
+    return bool(conds) and all(condition_holds(c, cond, required) for cond in conds)
 
 
 def rules_for(
@@ -82,9 +88,13 @@ def run(db: Session, c: Candidate, rules: list[AutomationRule]) -> AutomationRul
     (hired, rejected, withdrawn) are never touched by automation."""
     if c.stage in TERMINAL:
         return None
+    required: list[str] = []
+    if any(cond.get("op") == "missing_count_gte" for r in rules for cond in r.trigger_json or []):
+        crit = db.scalar(select(JobCriteria).where(JobCriteria.job_id == c.job_id))
+        required = list(crit.required_skills) if crit else []
     for rule in rules:
         try:
-            if not matches(c, rule):
+            if not matches(c, rule, required):
                 continue
             with db.begin_nested():
                 changed = apply_action(db, c, rule)

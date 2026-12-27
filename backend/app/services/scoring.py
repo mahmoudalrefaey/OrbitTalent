@@ -106,6 +106,15 @@ def _finish(db: Session, c: Candidate, status: str) -> None:
     c.score_status = status
     c.scored_at = _now()
     c.pipeline_step = "scored"
+    log.info(
+        "candidate %s %s: tier=%s overall=%s cached=%s cost_usd=%.6f",
+        c.id,
+        status,
+        c.tier_reached,
+        c.overall_score,
+        c.cache_hit,
+        c.est_cost_usd or 0.0,
+    )
     if status == "scored" and c.stage == "new":
         pipeline.change_stage(db, c, "ai_screened", reason="AI screening finished")
     # Rules run on every finished CV (scored or filtered). A broken rule must never fail

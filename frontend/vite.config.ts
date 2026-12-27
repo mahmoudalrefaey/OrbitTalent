@@ -1,32 +1,85 @@
+import { createHash } from "node:crypto";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+/** Writes dist/_headers (Cloudflare Pages) with a CSP built from this build's own inline
+ *  scripts and the Supabase and API origins it talks to (audit SEC-11). */
+function securityHeaders(env: Record<string, string>): Plugin {
+  return {
+    name: "orbittalent-security-headers",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_, bundle) {
+      const page = bundle["index.html"];
+      const html = page?.type === "asset" ? String(page.source) : "";
+      if (!html) this.error("index.html was not in the bundle; can't hash its inline scripts.");
+      const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+        (m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`,
+      );
+      const origins = [env.VITE_SUPABASE_URL, env.VITE_API_URL]
+        .filter(Boolean)
+        .map((u) => new URL(u).origin);
+      const csp = [
+        "default-src 'self'",
+        `script-src 'self' ${hashes.join(" ")}`.trim(),
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        `connect-src 'self' ${origins.join(" ")}`.trim(),
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join("; ");
+      this.emitFile({
+        type: "asset",
+        fileName: "_headers",
+        source: [
+          "/*",
+          `  Content-Security-Policy: ${csp}`,
+          "  X-Content-Type-Options: nosniff",
+          "  X-Frame-Options: DENY",
+          "  Referrer-Policy: strict-origin-when-cross-origin",
+          "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+          "",
+          "/assets/*",
+          "  Cache-Control: public, max-age=31536000, immutable",
+          "",
+        ].join("\n"),
+      });
     },
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        // Big libraries change rarely: own chunks so a redeploy doesn't re-download them.
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return;
-          if (id.includes("@supabase")) return "supabase";
-          if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) return "motion";
-          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@tanstack)\//.test(id)) return "react";
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  return {
+    plugins: [react(), securityHeaders(env)],
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          // Big libraries change rarely: own chunks so a redeploy doesn't re-download them.
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return;
+            if (id.includes("@supabase")) return "supabase";
+            if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) return "motion";
+            if (/node_modules\/(react|react-dom|react-router|scheduler|@tanstack)\//.test(id)) return "react";
+          },
         },
       },
     },
-  },
-  server: {
-    port: 5173,
-    // Dev: proxy /api to the FastAPI backend (its routes already start with /api).
-    proxy: {
-      "/api": { target: "http://localhost:8000", changeOrigin: true },
+    server: {
+      port: 5173,
+      // Dev: proxy /api to the FastAPI backend (its routes already start with /api).
+      proxy: {
+        "/api": { target: "http://localhost:8000", changeOrigin: true },
+      },
     },
-  },
+  };
 });

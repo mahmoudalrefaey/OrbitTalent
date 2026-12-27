@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router";
 import { Briefcase, Search } from "lucide-react";
 import type { AccountType } from "@/api/client";
 import { homeFor, useAuth } from "@/context/auth";

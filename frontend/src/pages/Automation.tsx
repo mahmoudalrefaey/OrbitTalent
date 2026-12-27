@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, Plus, Trash2, Zap } from "lucide-react";
 import { api, REJECTION_REASONS, type AutomationRule } from "@/api/client";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
 import { REJECTION_LABELS } from "@/components/common";
+import { errorText } from "@/lib/utils";
 
 const FIELDS = [
   { value: "overall_score", label: "Overall fit (0–100)" },
@@ -24,7 +25,7 @@ const OPS = [
   { value: "gt", label: ">" },
   { value: "gte", label: "≥" },
   { value: "eq", label: "=" },
-  { value: "missing_count_gte", label: "missing skills ≥" },
+  { value: "missing_count_gte", label: "missing required skills ≥" },
 ];
 
 export default function Automation() {
@@ -91,7 +92,7 @@ export default function Automation() {
       // Stages/rejections may have changed — refresh the candidates list.
       qc.invalidateQueries({ queryKey: ["candidates", id] });
     },
-    onError: (e) => setApplyMsg(String(e)),
+    onError: (e) => setApplyMsg(errorText(e)),
   });
 
   return (

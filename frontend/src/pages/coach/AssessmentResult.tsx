@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, CircleDashed, CircleSlash, Sparkles, Trash2 } from "lucide-react";
 import { api, type AssessmentDetail, type CoverageRow } from "@/api/client";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label, Progress } from "@/components/ui/misc";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
-import { cn } from "@/lib/utils";
+import { cn, errorText } from "@/lib/utils";
 
 type Editable = Omit<Criteria, "id" | "job_id">;
 
@@ -71,7 +71,7 @@ export default function Onboarding() {
       setJobId(job.id);
       setStep(1);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export default function Onboarding() {
       const { model: _m, ...proposal } = await api.extractCriteria(jobId, jd);
       setCrit(proposal);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -99,7 +99,7 @@ export default function Onboarding() {
       await api.updateCriteria(jobId, crit);
       setStep(2);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -115,7 +115,7 @@ export default function Onboarding() {
       if (rejected.length > 0)
         setError(rejected.map((r) => `${r.filename}: ${r.reason}`).join(" "));
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

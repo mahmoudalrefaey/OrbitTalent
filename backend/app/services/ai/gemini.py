@@ -93,7 +93,7 @@ class GeminiLLM:
 
     def _require_client(self) -> genai.Client:
         if self._client is None:
-            raise AIUnavailable("AI is not configured (GEMINI_API_KEY is empty).")
+            raise AIUnavailable("AI features aren't set up on this server yet.")
         return self._client
 
     def generate_json(

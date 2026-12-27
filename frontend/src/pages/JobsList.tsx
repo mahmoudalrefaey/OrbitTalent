@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Plus, Search as SearchIcon, Trash2 } from "lucide-react";
 import { api, type Job, type JobStatus } from "@/api/client";
@@ -10,7 +10,7 @@ import { Label, Skeleton } from "@/components/ui/misc";
 import { EmptyState, InlineAlert, PageHeader } from "@/components/feedback";
 import { JOB_STATUS } from "@/components/job-layout";
 import { useToast } from "@/components/toast";
-import { cn } from "@/lib/utils";
+import { cn, errorText } from "@/lib/utils";
 
 type Filter = "all" | JobStatus;
 const FILTERS: { key: Filter; label: string }[] = [
@@ -20,7 +20,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "archived", label: "Closed" },
 ];
 
-const friendly = (e: unknown) => String(e).replace(/^Error:\s*/, "");
+const friendly = (e: unknown) => errorText(e);
 
 export default function JobsList() {
   const nav = useNavigate();

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router";
 import { PageOutlet } from "@/components/page-outlet";
 import { Briefcase, ClipboardCheck, FileText, Plus, Settings, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
