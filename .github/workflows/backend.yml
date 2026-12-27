@@ -37,9 +37,30 @@ jobs:
       # reachable: nothing here (app, pdfplumber, pdfminer) uses ImageMath.
       - run: uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt" --ignore-vuln CVE-2026-137940
 
+  # Builds the API image on every run. On a push to main it is also published to GitHub's
+  # container registry, tagged with the commit, for the Azure Container App to run.
   docker:
     runs-on: ubuntu-latest
     needs: check
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/orbittalent-api
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t orbittalent-api:ci backend
+      - name: Build
+        run: |
+          image="${IMAGE,,}"
+          docker build \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            -t "$image:${{ github.sha }}" -t "$image:main" backend
+      - name: Publish
+        if: env.PUBLISH == 'true'
+        run: |
+          image="${IMAGE,,}"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$image:${{ github.sha }}"
+          docker push "$image:main"
