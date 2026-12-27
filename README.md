@@ -68,7 +68,7 @@ reports/    the December 2026 audit and how v2 resolved it (V2_RESOLUTION.md)
 
 ## Running locally
 
-You need Docker Desktop, [uv](https://docs.astral.sh/uv/) and Node 20 or newer.
+You need Docker Desktop, [uv](https://docs.astral.sh/uv/) and Node 20.19+ or 22.12+ (Vite 8 needs one of these).
 
 1. Start Supabase and the API: see [backend/README.md](backend/README.md).
 2. Start the web app: see [frontend/README.md](frontend/README.md).

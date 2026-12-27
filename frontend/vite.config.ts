@@ -62,14 +62,19 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           // Big libraries change rarely: own chunks so a redeploy doesn't re-download them.
-          manualChunks(id) {
-            if (!id.includes("node_modules")) return;
-            if (id.includes("@supabase")) return "supabase";
-            if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) return "motion";
-            if (/node_modules\/(react|react-dom|react-router|scheduler|@tanstack)\//.test(id)) return "react";
+          codeSplitting: {
+            groups: [
+              { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/, priority: 30 },
+              { name: "motion", test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/, priority: 20 },
+              {
+                name: "react",
+                test: /node_modules[\\/](react|react-dom|react-router|scheduler|@tanstack)[\\/]/,
+                priority: 10,
+              },
+            ],
           },
         },
       },
