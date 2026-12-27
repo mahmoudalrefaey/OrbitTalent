@@ -40,6 +40,22 @@ My CVs, New assessment, Assessments, Assessment result and the Tailor editor. Th
 page images with each proposed change highlighted, lets the person accept, reject or reword each
 one, and exports a PDF (and a DOCX, for Word sources) without the highlights.
 
+## API types
+
+The API's response and request types are generated, not written by hand. The backend owns the
+contract in `backend/openapi.json`; `src/api/schema.d.ts` is generated from it, and
+`src/api/client.ts` names those types (`Candidate`, `Job` and so on).
+
+After changing a backend schema:
+
+```sh
+cd backend && uv run python -m app.cli export-openapi
+cd frontend && npm run gen:api && npx tsc --noEmit
+```
+
+A backend test fails if `openapi.json` is stale, and frontend CI runs `npm run check:api`, which
+fails if `schema.d.ts` doesn't match it. Don't edit `schema.d.ts` by hand.
+
 ## Checks
 
 ```sh

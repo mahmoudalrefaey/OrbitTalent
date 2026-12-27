@@ -14,7 +14,7 @@ interface LogoProps {
 }
 
 /**
- * OrbitTalent logo, using the official artwork unchanged (OrbitTalent-logo/).
+ * OrbitTalent logo, using the official artwork unchanged (copied into src/assets).
  * Picks the colour or on-dark version from the active theme.
  * Minimum sizes (BRAND_IDENTITY §3): full 96px wide, symbol 20px.
  */
