@@ -1,0 +1,137 @@
+"""End-to-end against the local Supabase CLI stack: real signup, real tokens, real JWKS.
+
+Runs only when OT_IT_SUPABASE_URL, OT_IT_SUPABASE_PUBLISHABLE_KEY and
+OT_IT_SUPABASE_SECRET_KEY are set (see backend/README.md); skipped otherwise.
+"""
+
+import os
+import uuid
+
+import httpx
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.security import TokenVerifier, get_token_verifier
+from app.services.supabase_admin import SupabaseAuthAdmin, get_auth_admin
+from tests.conftest import auth
+
+URL = os.environ.get("OT_IT_SUPABASE_URL", "")
+PUBLISHABLE = os.environ.get("OT_IT_SUPABASE_PUBLISHABLE_KEY", "")
+SECRET = os.environ.get("OT_IT_SUPABASE_SECRET_KEY", "")
+
+pytestmark = [
+    pytest.mark.supabase,
+    pytest.mark.skipif(not (URL and PUBLISHABLE and SECRET), reason="local Supabase not set up"),
+    pytest.mark.usefixtures("db_clean"),
+]
+
+PASSWORD = "it-Password-123!"
+
+
+class Users:
+    def __init__(self) -> None:
+        self.ids: list[str] = []
+        self.admin = {"apikey": SECRET, "Authorization": f"Bearer {SECRET}"}
+
+    def create(self, user_metadata: dict) -> str:
+        email = f"it-{uuid.uuid4().hex[:10]}@example.com"
+        res = httpx.post(
+            f"{URL}/auth/v1/admin/users",
+            headers=self.admin,
+            json={
+                "email": email,
+                "password": PASSWORD,
+                "email_confirm": True,
+                "user_metadata": user_metadata,
+            },
+        )
+        res.raise_for_status()
+        self.ids.append(res.json()["id"])
+        return email
+
+    def sign_in(self, email: str) -> dict:
+        res = httpx.post(
+            f"{URL}/auth/v1/token?grant_type=password",
+            headers={"apikey": PUBLISHABLE},
+            json={"email": email, "password": PASSWORD},
+        )
+        res.raise_for_status()
+        return res.json()
+
+    def refresh(self, refresh_token: str) -> dict:
+        res = httpx.post(
+            f"{URL}/auth/v1/token?grant_type=refresh_token",
+            headers={"apikey": PUBLISHABLE},
+            json={"refresh_token": refresh_token},
+        )
+        res.raise_for_status()
+        return res.json()
+
+    def cleanup(self) -> None:
+        for uid in self.ids:
+            httpx.delete(f"{URL}/auth/v1/admin/users/{uid}", headers=self.admin)
+
+
+@pytest.fixture
+def users():
+    u = Users()
+    yield u
+    u.cleanup()
+
+
+@pytest.fixture
+def real_client(app_factory) -> TestClient:
+    app = app_factory()
+    jwks = jwt.PyJWKClient(f"{URL}/auth/v1/.well-known/jwks.json")
+    verifier = TokenVerifier(
+        resolve_key=lambda t: jwks.get_signing_key_from_jwt(t).key,
+        issuer=f"{URL}/auth/v1",
+        audience="authenticated",
+    )
+    app.dependency_overrides[get_token_verifier] = lambda: verifier
+    app.dependency_overrides[get_auth_admin] = lambda: SupabaseAuthAdmin(URL, SECRET)
+    return TestClient(app)
+
+
+def test_signup_choice_reaches_the_signed_token(users, real_client):
+    session = users.sign_in(users.create({"account_type": "candidate"}))
+    claims = jwt.decode(session["access_token"], options={"verify_signature": False})
+    assert claims["app_metadata"]["account_type"] == "candidate"
+
+    me = real_client.get("/api/me", headers=auth(session["access_token"]))
+    assert me.status_code == 200
+    assert me.json()["account_type"] == "candidate"
+    assert me.json()["workspace"] is None
+
+
+def test_user_cannot_self_assign_via_user_metadata_after_signup(users):
+    # user_metadata is user-editable; only the signup trigger copies it, and only once.
+    session = users.sign_in(users.create({}))
+    res = httpx.put(
+        f"{URL}/auth/v1/user",
+        headers={"apikey": PUBLISHABLE, "Authorization": f"Bearer {session['access_token']}"},
+        json={"data": {"account_type": "hr"}},
+    )
+    assert res.status_code == 200
+    refreshed = users.refresh(session["refresh_token"])
+    claims = jwt.decode(refreshed["access_token"], options={"verify_signature": False})
+    assert "account_type" not in claims.get("app_metadata", {})
+
+
+def test_google_style_user_chooses_type_once(users, real_client):
+    session = users.sign_in(users.create({}))  # e.g. Google sign-in carries no choice
+    token = session["access_token"]
+    assert real_client.get("/api/me", headers=auth(token)).json()["needs_account_type"] is True
+
+    res = real_client.post("/api/me/account-type", json={"account_type": "hr"}, headers=auth(token))
+    assert res.status_code == 200 and res.json()["refresh_session"] is True
+
+    fresh = users.refresh(session["refresh_token"])["access_token"]
+    ws = real_client.get("/api/hr/workspace", headers=auth(fresh))
+    assert ws.status_code == 200 and ws.json()["role"] == "admin"
+
+    again = real_client.post(
+        "/api/me/account-type", json={"account_type": "candidate"}, headers=auth(fresh)
+    )
+    assert again.status_code == 409

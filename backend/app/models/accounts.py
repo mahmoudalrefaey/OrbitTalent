@@ -1,0 +1,45 @@
+from uuid import UUID
+
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, Timestamped
+
+
+class Workspace(Timestamped, Base):
+    """An HR company. Every HR table is scoped by workspace_id."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class Membership(Timestamped, Base):
+    __tablename__ = "memberships"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "user_id"),
+        CheckConstraint("role in ('admin', 'member')", name="role"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Supabase auth user id. No FK into the auth schema, so the schema stays portable.
+    user_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+
+
+class Profile(Timestamped, Base):
+    """One row per signed-in user. account_type mirrors the signed JWT claim."""
+
+    __tablename__ = "profiles"
+    __table_args__ = (CheckConstraint("account_type in ('hr', 'candidate')", name="account_type"),)
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    account_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320))
+    default_workspace_id: Mapped[int | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL")
+    )
