@@ -87,7 +87,7 @@ def test_pdf_too_long_is_refused():
 def test_pdf_missing_glyph_is_refused():
     data = cv_pdf(TTF)
     u = _unit(pdf_units(data), "Backend engineer")
-    fit = check_pdf_fit(data, u, "Backend engineer \u2603 APIs")  # snowman: not in the font
+    fit = check_pdf_fit(data, u, "Backend engineer \u6f22 APIs")  # CJK: not in Arial or DejaVu
     assert not fit.ok and "no character" in fit.reason
 
 
