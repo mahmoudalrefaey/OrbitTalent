@@ -14,8 +14,12 @@ def get_engine() -> Engine:
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,
-        # Supabase's transaction pooler does not support prepared statements.
-        connect_args={"prepare_threshold": None},
+        connect_args={
+            # Supabase's transaction pooler does not support prepared statements.
+            "prepare_threshold": None,
+            # pgvector lives in the `extensions` schema on Supabase.
+            "options": "-c search_path=public,extensions",
+        },
     )
 
 

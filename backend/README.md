@@ -41,6 +41,22 @@ export OT_IT_SUPABASE_SECRET_KEY=...        # SECRET_KEY from `npx supabase stat
 uv run pytest -m supabase
 ```
 
+Real Gemini calls are opt-in (they use your free-tier quota):
+
+```sh
+OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.env
+```
+
+## AI (Gemini)
+
+- Each task has an ordered model list in settings (`MODELS_EXTRACT`, `MODELS_QUICK`,
+  `MODELS_DEEP`). A busy, timed-out, rate-limited or retired model hands over to the next one;
+  the model that answered is recorded in `usage_records`.
+- If every model fails the API answers 503 and saves nothing. An AI failure is never turned
+  into a score or a decision.
+- Usage limits (per workspace, per user, global per day; extraction per minute) live in
+  Postgres (`quota_counters`) and are refunded when a call fails.
+
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.

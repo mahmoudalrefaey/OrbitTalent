@@ -24,6 +24,28 @@ class Settings(BaseSettings):
     supabase_secret_key: SecretStr = SecretStr("")
     jwt_audience: str = "authenticated"
 
+    # --- Gemini (Google AI Studio key; free tier) ---
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_timeout_s: int = 45
+    # Ordered fallbacks: a busy/timed-out/rate-limited model hands over to the next one.
+    models_extract: list[str] = Field(
+        default_factory=lambda: ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    )
+    models_quick: list[str] = Field(
+        default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    )
+    models_deep: list[str] = Field(
+        default_factory=lambda: ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+    )
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dims: int = 768
+
+    # --- Usage limits (protect the free Gemini quota) ---
+    quota_workspace_ai_calls_per_day: int = 300
+    quota_user_ai_calls_per_day: int = 50
+    quota_global_ai_calls_per_day: int = 1200
+    rate_extract_per_minute: int = 6
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

@@ -1,0 +1,133 @@
+"""Usage limits stored in Postgres (never keyed on client-supplied headers; audit SEC-01).
+
+Counters are updated in their own short transaction so a slow AI call never holds a lock on
+a shared counter. If the AI call then fails, the units are refunded.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fastapi import HTTPException, status
+from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert
+
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.models import QuotaCounter
+
+
+@dataclass(frozen=True)
+class Limit:
+    scope: str  # workspace | user | global
+    key: str
+    metric: str
+    period: str
+    limit: int
+    message: str
+
+
+def day() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%d")
+
+
+def minute() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M")
+
+
+def _consume_one(session, lim: Limit, amount: int) -> bool:
+    if amount > lim.limit:
+        return False
+    stmt = (
+        insert(QuotaCounter)
+        .values(scope=lim.scope, key=lim.key, metric=lim.metric, period=lim.period, used=amount)
+        .on_conflict_do_update(
+            index_elements=["scope", "key", "metric", "period"],
+            set_={"used": QuotaCounter.used + amount},
+            where=QuotaCounter.used + amount <= lim.limit,
+        )
+        .returning(QuotaCounter.used)
+    )
+    return session.execute(stmt).scalar_one_or_none() is not None
+
+
+def consume(limits: list[Limit], amount: int = 1) -> None:
+    """Take `amount` units from every limit, or none of them. Raises 429 when any is full."""
+    with get_sessionmaker()() as session, session.begin():
+        for lim in limits:
+            if not _consume_one(session, lim, amount):
+                session.rollback()
+                raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=lim.message)
+
+
+def refund(limits: list[Limit], amount: int = 1) -> None:
+    with get_sessionmaker()() as session, session.begin():
+        for lim in limits:
+            session.execute(
+                update(QuotaCounter)
+                .where(
+                    QuotaCounter.scope == lim.scope,
+                    QuotaCounter.key == lim.key,
+                    QuotaCounter.metric == lim.metric,
+                    QuotaCounter.period == lim.period,
+                )
+                .values(used=QuotaCounter.used - amount)
+            )
+
+
+@contextmanager
+def reserved(limits: list[Limit], amount: int = 1) -> Iterator[None]:
+    """Reserve units for the duration of an AI call; refund them if the call raises."""
+    consume(limits, amount)
+    try:
+        yield
+    except BaseException:
+        refund(limits, amount)
+        raise
+
+
+def hr_ai_limits(
+    workspace_id: int, user_id: str, *, per_minute_metric: str | None = None
+) -> list[Limit]:
+    s = get_settings()
+    today = day()
+    limits = [
+        Limit(
+            "workspace",
+            str(workspace_id),
+            "ai_calls",
+            today,
+            s.quota_workspace_ai_calls_per_day,
+            "Your workspace has used today's AI allowance. It resets at midnight UTC.",
+        ),
+        Limit(
+            "user",
+            user_id,
+            "ai_calls",
+            today,
+            s.quota_user_ai_calls_per_day,
+            "You've used today's AI allowance. It resets at midnight UTC.",
+        ),
+        Limit(
+            "global",
+            "all",
+            "ai_calls",
+            today,
+            s.quota_global_ai_calls_per_day,
+            "OrbitTalent's AI is at capacity for today. Please try again tomorrow.",
+        ),
+    ]
+    if per_minute_metric:
+        limits.insert(
+            0,
+            Limit(
+                "user",
+                user_id,
+                per_minute_metric,
+                minute(),
+                s.rate_extract_per_minute,
+                "Too many requests. Wait a minute and try again.",
+            ),
+        )
+    return limits

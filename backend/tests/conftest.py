@@ -19,6 +19,8 @@ os.environ["CORS_ORIGINS"] = '["http://localhost:5173"]'
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["SUPABASE_URL"] = "http://supabase.test"
 os.environ["SUPABASE_SECRET_KEY"] = "test-secret"
+# Never reach the real Gemini API from tests (a developer .env may hold a real key).
+os.environ["GEMINI_API_KEY"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402
@@ -31,6 +33,7 @@ from sqlalchemy import create_engine, make_url, text  # noqa: E402
 from app.core import db as db_module  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.security import TokenVerifier, get_token_verifier  # noqa: E402
+from app.services.ai.gemini import AIResult, AIUnavailable, Embeddings, get_llm  # noqa: E402
 from app.services.supabase_admin import get_auth_admin  # noqa: E402
 
 TEST_ISSUER = "http://supabase.test/auth/v1"
@@ -67,6 +70,41 @@ def make_token(
 
 def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+class FakeLLM:
+    """Deterministic stand-in for Gemini. Set `.json_value` / `.fail` per test."""
+
+    def __init__(self) -> None:
+        self.json_value: Any = None
+        self.fail = False
+        self.embed_fail = False
+        self.json_calls: list[dict[str, Any]] = []
+        self.embedded: list[str] = []
+
+    def generate_json(self, *, models, system, prompt, schema):
+        self.json_calls.append({"models": list(models), "prompt": prompt, "schema": schema})
+        if self.fail:
+            raise AIUnavailable("Every AI model is busy right now. Try again in a minute.")
+        value = (
+            self.json_value
+            if isinstance(self.json_value, schema)
+            else schema.model_validate(self.json_value or {})
+        )
+        return AIResult(
+            value=value, model="fake-flash", input_tokens=100, output_tokens=20, thinking_tokens=5
+        )
+
+    def embed(self, texts, task):
+        if self.embed_fail:
+            raise AIUnavailable("The embedding service is unavailable.")
+        self.embedded.extend(texts)
+        vecs = []
+        for t in texts:
+            v = [0.0] * 768
+            v[hash(t.casefold()) % 768] = 1.0
+            vecs.append(v)
+        return Embeddings(vectors=vecs, model="fake-embedding")
 
 
 class FakeAuthAdmin:
@@ -113,7 +151,18 @@ def migrated_db() -> Iterator[None]:
 def db_clean(migrated_db: None) -> Iterator[None]:
     yield
     with db_module.get_engine().begin() as conn:
-        conn.execute(text("TRUNCATE workspaces, memberships, profiles RESTART IDENTITY CASCADE"))
+        tables = conn.scalars(
+            text(
+                "SELECT quote_ident(tablename) FROM pg_tables "
+                "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+            )
+        ).all()
+        conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture
+def llm() -> FakeLLM:
+    return FakeLLM()
 
 
 @pytest.fixture
@@ -122,7 +171,7 @@ def auth_admin() -> FakeAuthAdmin:
 
 
 @pytest.fixture
-def app_factory(auth_admin: FakeAuthAdmin) -> Callable[..., Any]:
+def app_factory(auth_admin: FakeAuthAdmin, llm: FakeLLM) -> Callable[..., Any]:
     def build(extra_routers: tuple[Any, ...] = ()) -> Any:
         get_settings.cache_clear()
         from app.main import create_app
@@ -136,6 +185,7 @@ def app_factory(auth_admin: FakeAuthAdmin) -> Callable[..., Any]:
             audience="authenticated",
         )
         app.dependency_overrides[get_auth_admin] = lambda: auth_admin
+        app.dependency_overrides[get_llm] = lambda: llm
         return app
 
     return build

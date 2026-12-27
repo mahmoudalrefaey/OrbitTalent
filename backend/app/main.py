@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import health, hr_workspace, me
+from app.routers import health, hr_jobs, hr_workspace, me
 
 
 def create_app() -> FastAPI:
@@ -24,7 +24,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    for router in (health.router, me.router, hr_workspace.router):
+    for router in (health.router, me.router, hr_workspace.router, hr_jobs.router):
         app.include_router(router, prefix="/api")
     return app
 

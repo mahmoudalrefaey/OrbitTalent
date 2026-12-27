@@ -12,6 +12,8 @@ dependencies = [
     "alembic>=1.14",
     "pyjwt[crypto]>=2.10",
     "httpx>=0.28",
+    "google-genai>=1.0",
+    "pgvector>=0.3",
 ]
 
 [dependency-groups]
@@ -35,4 +37,7 @@ ignore = ["S101"]  # assert is fine in tests
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-markers = ["supabase: needs the local Supabase CLI stack (skipped when unavailable)"]
+markers = [
+    "supabase: needs the local Supabase CLI stack (skipped when unavailable)",
+    "gemini: calls the real Gemini API (opt-in with OT_IT_GEMINI=1)",
+]

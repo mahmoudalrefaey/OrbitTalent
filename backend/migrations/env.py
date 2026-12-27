@@ -20,7 +20,13 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    engine = create_engine(_url(), connect_args={"prepare_threshold": None})
+    engine = create_engine(
+        _url(),
+        connect_args={
+            "prepare_threshold": None,
+            "options": "-c search_path=public,extensions",
+        },
+    )
     try:
         with engine.connect() as connection:
             context.configure(
