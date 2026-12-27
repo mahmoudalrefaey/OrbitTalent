@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Candidate, CVChunk, CVDocument, Job, JobCriteria, JobRequirement, ScoreRun
-from app.services import automation, pipeline, quotas, usage
+from app.services import automation, pipeline, profile, quotas, usage
 from app.services.ai.calls import Answer, cached_json, worker_quota
 from app.services.ai.gemini import LLM
 from app.services.cascade import hybrid, keywords
@@ -49,6 +49,16 @@ _LEXICAL = text(
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _fill_basics(c: Candidate, cv_text: str) -> None:
+    """Location and experience read without AI, for CVs filtered before the AI step reads
+    the profile. Only empty fields are filled: HR's corrections and earlier AI answers stay."""
+    b = profile.basics(cv_text)
+    if c.city is None and c.country is None:
+        c.city, c.country = b.city, b.country
+    if c.experience_years is None:
+        c.experience_years = b.experience_years
 
 
 def _reset(c: Candidate) -> None:
@@ -211,6 +221,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
             "Filtered at the keyword check: the CV doesn't mention enough of the required "
             f"skills. Missing: {', '.join(gate.missing)}."
         )
+        _fill_basics(cand, cv_text)
         _finish(db, cand, "filtered_out")
         return
     _run(
@@ -264,6 +275,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
             f"Filtered at requirement matching: {t1.match_pct:.0f}% of the job's requirements "
             f"are covered. Weak or missing: {', '.join(weak[:8])}."
         )
+        _fill_basics(cand, cv_text)
         _finish(db, cand, "filtered_out")
         return
     _run(db, cand, 1, "passed", t1.match_pct)

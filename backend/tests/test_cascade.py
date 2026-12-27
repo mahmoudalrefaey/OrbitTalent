@@ -128,6 +128,7 @@ CRITERIA = {
 }
 CHEF = [
     "Marco Rossi",
+    "Milan, Italy | marco@example.com",
     "Summary",
     "Head chef with 10 years in Italian fine dining.",
     "Experience",
@@ -215,6 +216,8 @@ def test_golden_chef_cv_fails_the_gate_without_ai(client, hr, storage, llm):
     assert "keyword check" in c["reasoning"]
     assert llm.json_calls == [] and llm.embed_calls == 1  # only the criteria save embedded
     assert _runs(c["id"]) == [(0, "filtered")]
+    # Read without AI, so the card isn't blank (the AI step that reads profiles never ran).
+    assert (c["city"], c["country"], c["experience_years"]) == ("Milan", "Italy", 10)
 
 
 @pytest.mark.usefixtures("db_clean")
@@ -224,6 +227,7 @@ def test_golden_partial_cv_stops_at_t1(client, hr, storage, llm):
     assert c["job_match_pct"] < 30
     assert "requirement matching" in c["reasoning"]
     assert not any(call["schema"] is QuickScore for call in llm.json_calls)
+    assert c["experience_years"] == 7 and c["country"] is None  # 2018-2020 + 2020-2025
 
 
 @pytest.mark.usefixtures("db_clean")
