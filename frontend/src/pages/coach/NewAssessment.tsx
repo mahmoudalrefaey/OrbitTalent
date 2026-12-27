@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -21,16 +21,15 @@ export default function NewAssessment() {
   const { data: usage } = useQuery({ queryKey: ["coach-usage"], queryFn: api.coachUsage });
   const usable = cvs.filter((c) => c.parse_status !== "failed");
 
-  const [cvId, setCvId] = useState<number | null>(null);
+  // The person's pick wins; until then, the CV named in ?cv= (if usable) or the first one.
+  const [picked, setCvId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [jd, setJd] = useState("");
   const [touched, setTouched] = useState(false);
 
-  useEffect(() => {
-    if (cvId != null || usable.length === 0) return;
-    const wanted = Number(params.get("cv"));
-    setCvId(usable.some((c) => c.id === wanted) ? wanted : usable[0].id);
-  }, [usable, cvId, params]);
+  const wanted = Number(params.get("cv"));
+  const cvId: number | null =
+    picked ?? (usable.some((c) => c.id === wanted) ? wanted : (usable[0]?.id ?? null));
 
   const create = useMutation({
     mutationFn: () => api.createAssessment({ cv_id: cvId!, job_title: title.trim(), jd_text: jd.trim() }),

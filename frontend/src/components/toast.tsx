@@ -33,17 +33,15 @@ export function useToast() {
 const ICONS = { success: CheckCircle2, info: Info, error: AlertCircle };
 const ICON_CLS = { success: "text-success", info: "text-info", error: "text-danger" };
 
-function Toast({ t, onClose }: { t: ToastItem; onClose: () => void }) {
+function Toast({ t, onClose }: { t: ToastItem; onClose: (id: number) => void }) {
   const [paused, setPaused] = useState(false);
-  // Keep the latest onClose in a ref so parent re-renders don't restart the timer.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  // onClose is the provider's stable callback, so re-renders don't restart the timer.
   const hasAction = Boolean(t.action);
   useEffect(() => {
     if (t.tone === "error" || paused) return;
-    const id = window.setTimeout(() => closeRef.current(), hasAction ? 10000 : 6000);
-    return () => window.clearTimeout(id);
-  }, [t.tone, paused, hasAction]);
+    const timer = window.setTimeout(() => onClose(t.id), hasAction ? 10000 : 6000);
+    return () => window.clearTimeout(timer);
+  }, [t.id, t.tone, paused, hasAction, onClose]);
 
   const Icon = ICONS[t.tone];
   return (
@@ -62,7 +60,7 @@ function Toast({ t, onClose }: { t: ToastItem; onClose: () => void }) {
           className="shrink-0 rounded-sm px-1 text-label font-semibold text-link hover:underline"
           onClick={() => {
             t.action!.onClick();
-            onClose();
+            onClose(t.id);
           }}
         >
           {t.action.label}
@@ -70,7 +68,7 @@ function Toast({ t, onClose }: { t: ToastItem; onClose: () => void }) {
       )}
       <button
         type="button"
-        onClick={onClose}
+        onClick={() => onClose(t.id)}
         aria-label="Dismiss"
         className="-mr-1 shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
       >
@@ -102,7 +100,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         {items.map((t) => (
           <div key={t.id} role={t.tone === "error" ? "alert" : "status"} className="w-full sm:w-auto">
-            <Toast t={t} onClose={() => close(t.id)} />
+            <Toast t={t} onClose={close} />
           </div>
         ))}
       </div>

@@ -195,6 +195,8 @@ function CVRow({
             >
               <Input
                 aria-label="CV name"
+                // Focus moves into the rename field the person just opened.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
                 maxLength={120}
                 value={name}

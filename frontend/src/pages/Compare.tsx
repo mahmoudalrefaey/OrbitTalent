@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { StageBadge } from "@/components/common";
 import { Avatar } from "@/components/avatar";
-import { FitBadge, candidateFit } from "@/components/fit";
+import { FitBadge, candidateFit, notAssessedText } from "@/components/fit";
 import { SkillChip } from "@/components/skills";
 import { EmptyState, InlineAlert, PageHeader } from "@/components/feedback";
 import { candidateLocation, candidateName } from "@/lib/people";
@@ -26,7 +26,13 @@ const GROUPS: { title: string; rows: { label: string; render: (c: Candidate) => 
   {
     title: "Fit",
     rows: [
-      { label: "Overall", render: (c) => <FitBadge value={c.score_status === "scored" ? candidateFit(c) : null} /> },
+      { label: "Overall", render: (c) => (
+          <FitBadge
+            value={c.score_status === "scored" ? candidateFit(c) : null}
+            emptyText={notAssessedText(c.score_status)}
+          />
+        ),
+      },
       { label: "Stage", render: (c) => <StageBadge stage={c.stage} /> },
     ],
   },

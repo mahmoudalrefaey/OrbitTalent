@@ -51,7 +51,7 @@ export default function SearchPage() {
       </div>
 
       <Card>
-        <CardContent className="space-y-4 p-5">
+        <CardContent className="space-y-4 p-5 sm:p-5">
           <div className="flex gap-2">
             <Input
               placeholder='e.g. "senior backend engineer with Django and AWS"'

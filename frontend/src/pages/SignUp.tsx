@@ -440,7 +440,7 @@ export default function SignUp() {
                             aria-label={
                               showPassword ? "Hide password" : "Show password"
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
                           >
                             {showPassword ? (
                               <EyeOff className="h-4 w-4" />
@@ -459,7 +459,7 @@ export default function SignUp() {
                               exit={{ opacity: 0, height: 0 }}
                               className="space-y-1 overflow-hidden pt-1"
                             >
-                              <Progress value={(strength / 4) * 100} />
+                              <Progress value={(strength / 4) * 100} label="Password strength" />
                               <div className="flex items-center justify-between">
                                 <span className="text-xs text-muted-foreground">
                                   Password strength

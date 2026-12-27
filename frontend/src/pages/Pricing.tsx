@@ -38,7 +38,7 @@ const tiers: Tier[] = [
     features: [
       "1 active job",
       "Fit explanations for every candidate",
-      "ATS + job-match scores",
+      "How readable each CV is, and how well it matches",
     ],
     cta: "Coming soon",
   },
@@ -48,8 +48,8 @@ const tiers: Tier[] = [
     description: "For recruiters screening at volume every week.",
     features: [
       "Unlimited jobs",
-      "Full deep-model cascade",
-      "Explainable reasoning & keywords",
+      "A closer read for every close call",
+      "The reasons behind every fit",
       "Insights for every role",
     ],
     cta: "Coming soon",
@@ -78,11 +78,11 @@ const faqs = [
   },
   {
     q: "Can I change what OrbitTalent looks for?",
-    a: "Yes. After the AI proposes required skills, preferred skills and must-haves, you can edit everything before scoring begins.",
+    a: "Yes. We suggest must-have skills, nice-to-haves and qualifications from your job description, and you can change any of them before we read a single CV.",
   },
   {
     q: "Is pricing available yet?",
-    a: "Not yet. OrbitTalent is an early demo, so the tiers below are a preview of the planned structure rather than something you can buy today.",
+    a: "Not yet. OrbitTalent is an early demo, so the plans above are a preview of the planned structure rather than something you can buy today.",
   },
 ];
 
@@ -97,8 +97,8 @@ export default function Pricing() {
           Pricing is on the way
         </h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          OrbitTalent is an early demo. Here is a preview of the planned plans —
-          nothing is for sale yet, and the whole app is free to try.
+          OrbitTalent is an early demo. Here's a preview of the plans we have in
+          mind. Nothing is for sale yet, and the whole app is free to try.
         </p>
       </motion.div>
 

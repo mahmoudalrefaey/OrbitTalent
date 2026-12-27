@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronDown, FileText, Lightbulb, MapPin, Briefcase, Gradu
 import { api, type CandidateDetail as CD, type CandidateStage } from "@/api/client";
 import { Meter, STAGE_LABELS, StageBadge, StageSelect, StatusTag, TierBadge } from "@/components/common";
 import { Avatar } from "@/components/avatar";
-import { FIT_LABEL, FitRingLarge, candidateFit, fitBand } from "@/components/fit";
+import { FIT_LABEL, FitRingLarge, candidateFit, fitBand, notAssessedText } from "@/components/fit";
 import { SkillGroup } from "@/components/skills";
 import { InlineAlert } from "@/components/feedback";
 import { useToast } from "@/components/toast";
@@ -27,6 +27,8 @@ function Section({ title, children, className }: { title: string; children: Reac
 function fitSentence(c: CD, name: string): string {
   const have = c.matched_keywords.length;
   const total = have + c.missing_keywords.length;
+  if (c.score_status === "filtered_out")
+    return `${name}'s CV doesn't mention enough of the skills this role requires, so we stopped before a full assessment. If you think we've missed something, the CV text is at the bottom of this page.`;
   const fit = candidateFit(c);
   if (fit == null || total === 0) return `We're still working out how ${name}'s experience lines up with this role.`;
   const label = FIT_LABEL[fitBand(fit)];
@@ -110,7 +112,8 @@ export default function CandidateDetail() {
   const place = candidateLocation(c);
   const fit = c.score_status === "scored" ? candidateFit(c) : null;
   const closed = c.stage === "rejected" || c.stage === "withdrawn";
-  const summary = c.reasoning?.trim();
+  // The basics check writes a technical note; the sentence above already says it plainly.
+  const summary = c.score_status === "filtered_out" && !showDetails ? "" : c.reasoning?.trim();
 
   return (
     <div className="space-y-5">
@@ -150,7 +153,7 @@ export default function CandidateDetail() {
           </div>
         </div>
         <div className="flex items-center gap-4 sm:flex-col sm:gap-1">
-          <FitRingLarge value={fit} size={112} />
+          <FitRingLarge value={fit} size={112} emptyText={notAssessedText(c.score_status)} />
           {fit != null && <span className="tabular text-caption text-muted-foreground">{fit} / 100</span>}
         </div>
       </header>
@@ -179,7 +182,11 @@ export default function CandidateDetail() {
                 title="What lines up"
                 skills={c.matched_keywords}
                 kind="matched"
-                empty="No matching skills found in the CV yet."
+                empty={
+                  c.score_status === "pending" || c.score_status === "processing"
+                    ? "No matching skills found in the CV yet."
+                    : "None of this role's listed skills were found in the CV."
+                }
               />
               <SkillGroup
                 title="Skills to build"

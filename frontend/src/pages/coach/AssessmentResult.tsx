@@ -1,13 +1,13 @@
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, CircleDashed, CircleSlash, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleDashed, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, type AssessmentDetail, type CoverageRow } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, Skeleton } from "@/components/ui/misc";
 import { InlineAlert, PageHeader } from "@/components/feedback";
-import { FitRingLarge } from "@/components/fit";
+import { FIT_LABEL, FitRingLarge, fitBand } from "@/components/fit";
 import { useToast } from "@/components/toast";
 import { pollEvery } from "@/lib/poll";
 import { errorText } from "@/lib/utils";
@@ -17,10 +17,11 @@ const KIND_LABEL: Record<CoverageRow["kind"], string> = {
   must_have: "Must-have",
   preferred_skill: "Nice to have",
 };
-const PRIORITY: Record<string, "danger" | "warning" | "secondary"> = {
-  high: "danger",
-  medium: "warning",
-  low: "secondary",
+// Priority, not alarm: the candidate side never uses red for advice.
+const PRIORITY: Record<string, "default" | "secondary" | "outline"> = {
+  high: "default",
+  medium: "secondary",
+  low: "outline",
 };
 
 export default function AssessmentResult() {
@@ -142,7 +143,14 @@ function Result({ a }: { a: AssessmentDetail }) {
         <FitRingLarge value={fit} />
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-title-sm text-foreground">
-            {fit != null ? `${fit} / 100 fit for this job` : "Fit"}
+            {fit != null ? (
+              <>
+                {FIT_LABEL[fitBand(fit)]} for this job{" "}
+                <span className="tabular font-normal text-muted-foreground">· {fit} / 100</span>
+              </>
+            ) : (
+              "Fit"
+            )}
             {before != null && fit != null && (
               <span className={fit > before ? "ml-2 text-success" : "ml-2 text-muted-foreground"}>
                 (before tailoring: {before})
@@ -151,8 +159,9 @@ function Result({ a }: { a: AssessmentDetail }) {
           </p>
           {review?.summary && <p className="max-w-prose text-body text-muted-foreground">{review.summary}</p>}
           <p className="text-caption text-muted-foreground">
-            Half of the fit is measured requirement coverage ({Math.round(a.match_pct ?? 0)}%), half is the AI review
-            {before != null ? ", which can vary by a few points between checks" : ""}.
+            We weigh how much of the job's requirements your CV covers ({Math.round(a.match_pct ?? 0)}%) equally
+            with a closer read of the whole CV
+            {before != null ? ". That closer read can move a few points between checks" : ""}.
           </p>
         </div>
       </Card>
@@ -167,7 +176,7 @@ function Result({ a }: { a: AssessmentDetail }) {
               {review.recommendations.map((r, i) => (
                 <li key={i} className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={PRIORITY[r.priority] ?? "secondary"}>{r.priority} impact</Badge>
+                    <Badge variant={PRIORITY[r.priority] ?? "secondary"}>{r.priority.charAt(0).toUpperCase() + r.priority.slice(1)} impact</Badge>
                     <span className="text-label font-semibold text-foreground">{r.title}</span>
                   </div>
                   <p className="text-body text-muted-foreground">{r.detail}</p>
@@ -199,21 +208,22 @@ function Result({ a }: { a: AssessmentDetail }) {
         {review && review.gaps.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Gaps</CardTitle>
+              <CardTitle>Worth adding</CardTitle>
             </CardHeader>
             <CardContent>
               <ul className="space-y-3">
                 {review.gaps.map((g, i) => (
                   <li key={i} className="space-y-0.5">
                     <div className="flex items-center gap-2">
+                      {/* Neutral marks: a gap is something to add, not a verdict. */}
                       {g.severity === "missing" ? (
-                        <CircleSlash className="h-4 w-4 text-danger" aria-hidden />
+                        <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                       ) : (
-                        <CircleDashed className="h-4 w-4 text-warning" aria-hidden />
+                        <CircleDashed className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                       )}
                       <span className="text-label font-semibold text-foreground">{g.requirement}</span>
                       <span className="text-caption text-muted-foreground">
-                        {g.severity === "missing" ? "not shown" : "shown weakly"}
+                        {g.severity === "missing" ? "not in your CV yet" : "could be clearer"}
                       </span>
                     </div>
                     <p className="pl-6 text-body text-muted-foreground">{g.advice}</p>

@@ -3,7 +3,9 @@ import { cn } from "@/lib/utils";
 
 export const Label = forwardRef<HTMLLabelElement, LabelHTMLAttributes<HTMLLabelElement>>(
   ({ className, ...props }, ref) => (
-    <label ref={ref} className={cn("text-label text-foreground", className)} {...props} />
+    // Generic wrapper: callers pass htmlFor (or nest the control) through props.
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control
+    <label ref={ref} className={cn("block text-label text-foreground", className)} {...props} />
   )
 );
 Label.displayName = "Label";

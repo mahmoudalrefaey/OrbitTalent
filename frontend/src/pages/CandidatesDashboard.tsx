@@ -10,7 +10,7 @@ import {
 } from "@/api/client";
 import { STAGE_LABELS, StageSelect, StatusTag, TierBadge } from "@/components/common";
 import { Avatar } from "@/components/avatar";
-import { FitBadge, candidateFit, fitBand } from "@/components/fit";
+import { FitBadge, candidateFit, fitBand, notAssessedText } from "@/components/fit";
 import { SkillChip } from "@/components/skills";
 import { EmptyState, InlineAlert } from "@/components/feedback";
 import { useToast } from "@/components/toast";
@@ -175,7 +175,8 @@ export default function CandidatesDashboard() {
   function toggle(cid: number) {
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(cid) ? next.delete(cid) : next.add(cid);
+      if (next.has(cid)) next.delete(cid);
+      else next.add(cid);
       return next;
     });
   }
@@ -501,7 +502,7 @@ function PersonCard({
       </div>
 
       <div className="relative z-10 flex items-center justify-between gap-4 border-t border-border pt-3 md:border-0 md:pt-0">
-        <FitBadge value={ready ? fit : null} className="md:w-36" />
+        <FitBadge value={ready ? fit : null} emptyText={notAssessedText(c.score_status)} className="md:w-36" />
         <StageSelect
           value={c.stage}
           onChange={onStage}

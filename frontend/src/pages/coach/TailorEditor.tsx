@@ -251,26 +251,28 @@ function PageView({
   active: string | null;
   onSelect: (id: string) => void;
 }) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // Results are tagged with the request they belong to, so a new page/version shows the
+  // skeleton straight away without resetting state inside the effect.
+  const key = `${tailoredId}:${page.n}:${version}:${cacheKey}`;
+  const [result, setResult] = useState<{ key: string; src: string | null; failed: boolean } | null>(null);
+  const src = result?.key === key ? result.src : null;
+  const failed = result?.key === key && result.failed;
   useEffect(() => {
     let url: string | null = null;
     let live = true;
-    setSrc(null);
-    setFailed(false);
     api
       .previewPage(tailoredId, page.n, version)
       .then((u) => {
         url = u;
-        if (live) setSrc(u);
+        if (live) setResult({ key, src: u, failed: false });
         else URL.revokeObjectURL(u);
       })
-      .catch(() => live && setFailed(true));
+      .catch(() => live && setResult({ key, src: null, failed: true }));
     return () => {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [tailoredId, page.n, version, cacheKey]);
+  }, [tailoredId, page.n, version, key]);
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
@@ -331,13 +333,15 @@ function EditCard({
   onDecide: (action: "accept" | "reject" | "edit" | "reset", text?: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(e.text);
+  const [text, setText] = useState(e.text); // only used while editing; seeded when editing starts
   const ref = useRef<HTMLLIElement>(null);
-  useEffect(() => setText(e.text), [e.text]);
   const [label, variant] = EDIT_LABEL[e.status];
   const changed = e.text !== e.original;
 
   return (
+    // Clicking anywhere on the card selects it (mouse shortcut). Keyboard users get the
+    // same thing through onFocusCapture when they tab to any button inside.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <li id={`edit-${e.id}`} ref={ref} onFocusCapture={onFocus} onClick={onFocus}>
       <Card className={cn("space-y-3 p-4", active && "ring-2 ring-primary")}>
         <div className="flex items-center justify-between gap-2">
@@ -360,6 +364,8 @@ function EditCard({
                 rows={3}
                 value={text}
                 onChange={(ev) => setText(ev.target.value)}
+                // Focus moves into the editor the person just opened.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
               />
               <div className="flex gap-2">
@@ -399,7 +405,10 @@ function EditCard({
                 <X aria-hidden /> Reject
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} disabled={busy}>
+            <Button size="sm" variant="ghost" onClick={() => {
+                setText(e.text);
+                setEditing(true);
+              }} disabled={busy}>
               <Pencil aria-hidden /> Edit
             </Button>
             {e.custom && (

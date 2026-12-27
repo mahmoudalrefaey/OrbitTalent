@@ -224,7 +224,7 @@ function SkillGapsPanel({ a, jobId }: { a: Analytics; jobId: number }) {
   const max = top[0]?.count ?? 1;
   const lead = top[0];
   const takeaway = lead
-    ? `${lead.pct ? `${lead.pct}% of people` : `${lead.count} people`} don't list ${lead.keyword}.${
+    ? `${lead.pct ? `${Math.round(lead.pct)}% of people` : `${lead.count} people`} don't list ${lead.keyword}.${
         lead.required
           ? " If it can be learned on the job, consider making it a nice-to-have."
           : " It's already a nice-to-have, so it lowers fit a little but doesn't rule anyone out."
@@ -251,7 +251,7 @@ function SkillGapsPanel({ a, jobId }: { a: Analytics; jobId: number }) {
           </Button>
         )
       }
-      table={<Table head={["Skill", "People without it", "Share"]} rows={gaps.map((g) => [g.keyword, g.count, g.pct ? `${g.pct}%` : "—"])} />}
+      table={<Table head={["Skill", "People without it", "Share"]} rows={gaps.map((g) => [g.keyword, g.count, g.pct ? `${Math.round(g.pct)}%` : "—"])} />}
     >
       {top.length === 0 ? (
         <p className="text-body text-muted-foreground">Nothing to show yet.</p>

@@ -25,6 +25,8 @@ CardHeader.displayName = "CardHeader";
 
 export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
+    // Generic wrapper: the heading text arrives as children through props.
+    // eslint-disable-next-line jsx-a11y/heading-has-content
     <h2
       ref={ref}
       className={cn("font-sans text-title-sm text-foreground", className)}

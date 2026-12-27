@@ -60,7 +60,9 @@ export function SkillGroup({
             <span className="font-normal text-muted-foreground">· {skills.length}</span>
           )}
         </h3>
-        {description && <p className="text-caption text-muted-foreground">{description}</p>}
+        {description && skills.length > 0 && (
+          <p className="text-caption text-muted-foreground">{description}</p>
+        )}
       </div>
       {skills.length === 0 ? (
         <p className="text-caption text-muted-foreground">{empty ?? "None found."}</p>

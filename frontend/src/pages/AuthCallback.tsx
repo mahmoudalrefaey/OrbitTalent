@@ -9,16 +9,17 @@ import { LoadingScreen } from "@/components/loading-screen";
 export default function AuthCallback() {
   const { refresh } = useAuth();
   const nav = useNavigate();
-  const [error, setError] = useState("");
-
-  useEffect(() => {
+  // Supabase reports a bad or expired link in the URL itself.
+  const [urlProblem] = useState(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     const query = new URLSearchParams(window.location.search);
-    const problem = hash.get("error_description") || query.get("error_description");
-    if (problem) {
-      setError(problem);
-      return;
-    }
+    return hash.get("error_description") || query.get("error_description") || "";
+  });
+  const [failure, setError] = useState("");
+  const error = urlProblem || failure;
+
+  useEffect(() => {
+    if (urlProblem) return;
     let done = false;
     const finish = async () => {
       if (done) return;
@@ -38,7 +39,7 @@ export default function AuthCallback() {
       sub.subscription.unsubscribe();
       window.clearTimeout(timer);
     };
-  }, [nav, refresh]);
+  }, [nav, refresh, urlProblem]);
 
   if (!error) return <LoadingScreen label="Confirming your email…" />;
   return (

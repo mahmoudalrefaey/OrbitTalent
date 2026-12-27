@@ -11,11 +11,11 @@ import {
   Loader2,
   FileText,
 } from "lucide-react";
+import { InlineAlert } from "@/components/feedback";
 import { api, EMPTY_CRITERIA, type Criteria } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Label, Progress } from "@/components/ui/misc";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
@@ -32,7 +32,7 @@ const fromText = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-const STEPS = ["Create job", "Extract criteria", "Upload CVs", "Done"];
+const STEPS = ["The role", "What to look for", "Add CVs", "Done"];
 
 export default function Onboarding() {
   const nav = useNavigate();
@@ -169,12 +169,9 @@ export default function Onboarding() {
           </div>
 
           {error && (
-            <Card className="mb-6 border-danger/40 bg-danger/5">
-              <CardContent className="flex items-center gap-2 py-4">
-                <Badge variant="danger">Error</Badge>
-                <span className="text-sm text-danger">{error}</span>
-              </CardContent>
-            </Card>
+            <InlineAlert tone="error" title="That didn't work" className="mb-6">
+              {error}
+            </InlineAlert>
           )}
 
           <AnimatePresence mode="wait">
@@ -188,12 +185,12 @@ export default function Onboarding() {
                 transition={{ duration: 0.3 }}
               >
                 <Card>
-                  <CardContent className="space-y-5 p-6">
+                  <CardContent className="space-y-5 p-6 sm:p-6">
                     <div>
-                      <h2 className="text-xl font-semibold">Create a job</h2>
+                      <h2 className="text-title-md text-foreground">Tell us about the role</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Give your role a title and (optionally) paste the job
-                        description so we can pick out the skills that matter.
+                        Give the role a title. If you paste the job description
+                        too, we'll suggest the skills to look for.
                       </p>
                     </div>
                     <div className="space-y-2">
@@ -203,14 +200,18 @@ export default function Onboarding() {
                         placeholder="Senior Frontend Engineer"
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
+                        // First field of a single-purpose setup step.
+                        // eslint-disable-next-line jsx-a11y/no-autofocus
                         autoFocus
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="jd">Job description (optional)</Label>
+                      <Label htmlFor="jd">
+                        Job description <span className="font-normal text-muted-foreground">(optional)</span>
+                      </Label>
                       <Textarea
                         id="jd"
-                        placeholder="Paste the full job description here…"
+                        placeholder="Paste the whole description, including requirements and responsibilities."
                         value={jd}
                         onChange={(e) => setJd(e.target.value)}
                         className="min-h-[160px]"
@@ -220,13 +221,10 @@ export default function Onboarding() {
                       <Button
                         onClick={handleCreateJob}
                         disabled={busy || !title.trim()}
+                        loading={busy}
                       >
-                        {busy ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <ArrowRight className="h-4 w-4" />
-                        )}
                         Next
+                        <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
                   </CardContent>
@@ -244,12 +242,12 @@ export default function Onboarding() {
                 transition={{ duration: 0.3 }}
               >
                 <Card>
-                  <CardContent className="space-y-5 p-6">
+                  <CardContent className="space-y-5 p-6 sm:p-6">
                     <div>
-                      <h2 className="text-xl font-semibold">Extract criteria</h2>
+                      <h2 className="text-title-md text-foreground">What to look for</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Let us read your job description and suggest screening
-                        criteria. Everything is editable.
+                        We can read your job description and suggest the skills
+                        to look for. You can change everything.
                       </p>
                     </div>
 
@@ -270,19 +268,25 @@ export default function Onboarding() {
                         ) : (
                           <Sparkles className="h-4 w-4" />
                         )}
-                        Extract with AI
+                        {busy ? "Reading the description…" : "Suggest skills from the description"}
                       </Button>
                     )}
+                    {busy && (
+                      <p className="text-caption text-muted-foreground" role="status">
+                        This can take up to half a minute.
+                      </p>
+                    )}
                     {llmEnabled !== false && !jd.trim() && (
-                      <p className="text-xs text-muted-foreground">
-                        No job description provided — fill the criteria manually.
+                      <p className="text-caption text-muted-foreground">
+                        There's no job description, so add the skills yourself below.
                       </p>
                     )}
 
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label>Required skills (comma-separated)</Label>
+                        <Label htmlFor="crit-required">Must-have skills</Label>
                         <Input
+                          id="crit-required"
                           value={toText(crit.required_skills)}
                           onChange={(e) =>
                             setCrit({
@@ -293,8 +297,9 @@ export default function Onboarding() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Preferred skills</Label>
+                        <Label htmlFor="crit-preferred">Nice-to-have skills</Label>
                         <Input
+                          id="crit-preferred"
                           value={toText(crit.preferred_skills)}
                           onChange={(e) =>
                             setCrit({
@@ -305,8 +310,9 @@ export default function Onboarding() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Must-have qualifications</Label>
+                        <Label htmlFor="crit-musthaves">Must-have qualifications</Label>
                         <Input
+                          id="crit-musthaves"
                           value={toText(crit.must_haves)}
                           onChange={(e) =>
                             setCrit({
@@ -317,8 +323,9 @@ export default function Onboarding() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Minimum years of experience</Label>
+                        <Label htmlFor="crit-years">Minimum years of experience</Label>
                         <Input
+                          id="crit-years"
                           type="number"
                           min={0}
                           value={crit.min_years}
@@ -339,12 +346,8 @@ export default function Onboarding() {
                         Back
                       </Button>
                       <Button onClick={handleConfirmCriteria} disabled={busy}>
-                        {busy ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <ArrowRight className="h-4 w-4" />
-                        )}
-                        Confirm &amp; continue
+                        Save and continue
+                        <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
                   </CardContent>
@@ -362,12 +365,12 @@ export default function Onboarding() {
                 transition={{ duration: 0.3 }}
               >
                 <Card>
-                  <CardContent className="space-y-5 p-6">
+                  <CardContent className="space-y-5 p-6 sm:p-6">
                     <div>
-                      <h2 className="text-xl font-semibold">Upload CVs</h2>
+                      <h2 className="text-title-md text-foreground">Add CVs</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Drop in résumés as PDF or DOCX. We'll score and rank
-                        them with the cascade.
+                        Add the CVs you've received. We'll read each one and
+                        show you how it lines up with the role.
                       </p>
                     </div>
 
@@ -388,7 +391,7 @@ export default function Onboarding() {
                           Click to upload, or drag &amp; drop
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          PDF or DOCX · up to 5 MB each · 10 at a time
+                          PDF or Word (.docx) · up to 5 MB each · 10 at a time
                         </p>
                       </div>
                       <Input
@@ -404,8 +407,7 @@ export default function Onboarding() {
                     {uploaded.length > 0 && (
                       <div className="space-y-2">
                         <p className="text-sm font-medium text-success">
-                          {uploaded.length} file
-                          {uploaded.length === 1 ? "" : "s"} uploaded
+                          {uploaded.length === 1 ? "1 CV added" : `${uploaded.length} CVs added`}
                         </p>
                         <ul className="space-y-1">
                           {uploaded.map((name) => (
@@ -430,8 +432,8 @@ export default function Onboarding() {
                         onClick={() => setStep(3)}
                         disabled={uploaded.length === 0}
                       >
-                        <ArrowRight className="h-4 w-4" />
                         Finish
+                        <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
                   </CardContent>
@@ -449,7 +451,7 @@ export default function Onboarding() {
                 transition={{ duration: 0.3 }}
               >
                 <Card>
-                  <CardContent className="flex flex-col items-center gap-5 p-10 text-center">
+                  <CardContent className="flex flex-col items-center gap-5 p-10 text-center sm:p-10">
                     <motion.div
                       initial={{ scale: 0, rotate: -30 }}
                       animate={{ scale: 1, rotate: 0 }}
@@ -463,15 +465,15 @@ export default function Onboarding() {
                       <PartyPopper className="h-8 w-8" />
                     </motion.div>
                     <div>
-                      <h2 className="text-2xl font-bold">You're all set!</h2>
+                      <h2 className="text-title-lg text-foreground">You're all set</h2>
                       <p className="mt-2 text-muted-foreground">
-                        Your CVs are being scored. Head to the candidates
-                        dashboard to watch the ranked shortlist come together.
+                        We're reading the CVs now. The people who fit best will
+                        appear at the top of the list as each one is done.
                       </p>
                     </div>
                     {jobId != null && (
                       <Button onClick={() => nav(`/app/jobs/${jobId}/candidates`)}>
-                        View ranked candidates
+                        See the people
                         <ArrowRight className="h-4 w-4" />
                       </Button>
                     )}
@@ -479,7 +481,7 @@ export default function Onboarding() {
                       to="/app"
                       className="text-sm text-muted-foreground underline-offset-4 hover:underline"
                     >
-                      Go to dashboard
+                      Go to Today
                     </Link>
                   </CardContent>
                 </Card>

@@ -74,6 +74,8 @@ export default function JobSetup() {
     setInfo("");
     setBusy(true);
     try {
+      // The description is its own field on the job; criteria saving doesn't carry it.
+      if (job && jd.trim() && jd !== job.jd_text) await api.updateJob(id, { jd_text: jd });
       await api.updateCriteria(id, crit);
       nav(`/app/jobs/${id}/candidates`);
     } catch (e) {
@@ -115,6 +117,7 @@ export default function JobSetup() {
           </CardHeader>
           <CardContent className="space-y-4">
             <Textarea
+              aria-label="Job description"
               value={jd}
               onChange={(e) => setJd(e.target.value)}
               className="min-h-[180px]"
@@ -123,10 +126,12 @@ export default function JobSetup() {
             <div className="flex flex-wrap items-center gap-3">
               <Button onClick={extract} disabled={busy || !jd.trim()}>
                 <Sparkles className="h-4 w-4" />
-                {busy ? "Extracting…" : "Extract criteria with AI"}
+                {busy ? "Reading the description…" : "Suggest skills from the description"}
               </Button>
-              <span className="text-sm text-muted-foreground">
-                Proposes required/preferred skills and must-haves.
+              <span className="text-sm text-muted-foreground" role="status">
+                {busy
+                  ? "This can take up to half a minute."
+                  : "Fills in the skills below. Nothing is saved until you save."}
               </span>
             </div>
           </CardContent>
@@ -148,17 +153,14 @@ export default function JobSetup() {
       >
         <Card>
           <CardHeader>
-            <CardTitle>
-              Scoring criteria{" "}
-              <span className="text-sm font-normal text-muted-foreground">(editable)</span>
-            </CardTitle>
+            <CardTitle>Skills and requirements</CardTitle>
             <CardDescription>
-              Comma-separate skill lists. Tune before you start screening.
+              Separate skills with commas. Changes apply to CVs you add from now on.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="required">Required skills</Label>
+              <Label htmlFor="required">Must-have skills</Label>
               <Input
                 id="required"
                 value={toText(crit.required_skills)}
@@ -169,7 +171,7 @@ export default function JobSetup() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="preferred">Preferred skills</Label>
+              <Label htmlFor="preferred">Nice-to-have skills</Label>
               <Input
                 id="preferred"
                 value={toText(crit.preferred_skills)}
@@ -205,12 +207,14 @@ export default function JobSetup() {
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button onClick={confirm} disabled={busy}>
-                {busy ? "Saving…" : "Confirm criteria & start screening"}
+                {busy ? "Saving…" : job.status === "draft" ? "Save and start adding CVs" : "Save changes"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
-              <span className="text-sm text-muted-foreground">
-                Saving marks the job ready to accept CVs.
-              </span>
+              {job.status === "draft" && (
+                <span className="text-sm text-muted-foreground">
+                  Saving opens the role so you can add CVs.
+                </span>
+              )}
             </div>
           </CardContent>
         </Card>

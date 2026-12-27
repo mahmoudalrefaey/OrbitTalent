@@ -1,4 +1,4 @@
-import type { Candidate } from "@/api/client";
+import type { Candidate, ScoreStatus } from "@/api/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,6 +34,16 @@ export function candidateFit(
   if (c.overall_score != null) return Math.round(c.overall_score);
   if (c.job_match_pct != null) return Math.round(c.job_match_pct);
   return null;
+}
+
+/**
+ * What to say when there's no fit to show. A CV that stopped at the basics
+ * check was looked at, so "not assessed yet" would suggest it's still queued.
+ */
+export function notAssessedText(status: ScoreStatus): string {
+  if (status === "filtered_out") return "Not fully assessed";
+  if (status === "failed") return "Couldn't assess";
+  return "Not assessed yet";
 }
 
 const SEGMENTS = 4;
@@ -122,17 +132,20 @@ export function FitBadge({
   showNumber = true,
   size = 32,
   className,
+  emptyText = "Not assessed yet",
 }: {
   value: number | null;
   showNumber?: boolean;
   size?: number;
   className?: string;
+  /** Shown instead of a label when there's no fit; see notAssessedText. */
+  emptyText?: string;
 }) {
   if (value == null) {
     return (
       <span className={cn("inline-flex items-center gap-2 text-caption text-muted-foreground", className)}>
         <OrbitRing value={null} size={size} />
-        Not assessed yet
+        {emptyText}
       </span>
     );
   }
@@ -153,20 +166,28 @@ export function FitBadge({
 }
 
 /** Large ring for profile headers: label inside the ring. */
-export function FitRingLarge({ value, size = 120 }: { value: number | null; size?: number }) {
+export function FitRingLarge({
+  value,
+  size = 120,
+  emptyText = "Not assessed yet",
+}: {
+  value: number | null;
+  size?: number;
+  emptyText?: string;
+}) {
   const band = value == null ? null : fitBand(value);
   return (
     <OrbitRing
       value={value}
       size={size}
-      label={band ? `${FIT_LABEL[band]}, ${value} out of 100` : "Not assessed yet"}
+      label={band ? `${FIT_LABEL[band]}, ${value} out of 100` : emptyText}
     >
       <span className="flex flex-col items-center px-3 text-center leading-tight">
         <span className="font-display text-[15px] font-semibold text-foreground">
           {band ? FIT_LABEL[band].replace(" fit", "") : "—"}
         </span>
         <span className="text-caption text-muted-foreground">
-          {band ? "fit" : "not assessed"}
+          {band ? "fit" : emptyText.replace(/ yet$/, "").toLowerCase()}
         </span>
       </span>
     </OrbitRing>

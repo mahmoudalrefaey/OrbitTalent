@@ -50,57 +50,60 @@ export function BulkActionBar({
           animate={{ y: 0, opacity: 1 }}
           exit={reduce ? { opacity: 0 } : { y: 24, opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          className="fixed inset-x-3 bottom-[76px] z-40 mx-auto max-w-4xl rounded-lg border border-border bg-card p-3 shadow-modal lg:bottom-6 lg:left-[272px]"
+          className="fixed inset-x-3 bottom-[76px] z-40 mx-auto max-w-5xl rounded-lg border border-border bg-card p-3 shadow-modal lg:bottom-6 lg:left-[272px]"
         >
           {!closing ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-label font-semibold text-foreground" aria-live="polite">
-                {count} selected
-              </span>
+            // The close button sits outside the wrapping row so it stays top-right
+            // instead of dropping onto a line of its own when space runs out.
+            <div className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <span className="mr-1 text-label font-semibold text-foreground" aria-live="polite">
+                  {count} selected
+                </span>
 
-              <div className="flex items-center gap-1">
-                <Select
-                  value={stage}
-                  onChange={(e) => setStage(e.target.value as CandidateStage)}
-                  className="h-9 text-label"
-                  aria-label="Move selected people to"
-                >
-                  {CANDIDATE_STAGES.filter((s) => s !== "rejected").map((s) => (
-                    <option key={s} value={s}>
-                      {STAGE_LABELS[s]}
-                    </option>
-                  ))}
-                </Select>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => onMoveStage(stage)}>
-                  Move
+                <div className="flex items-center gap-1">
+                  <Select
+                    value={stage}
+                    onChange={(e) => setStage(e.target.value as CandidateStage)}
+                    className="h-9 text-label"
+                    aria-label="Move selected people to"
+                  >
+                    {CANDIDATE_STAGES.filter((s) => s !== "rejected").map((s) => (
+                      <option key={s} value={s}>
+                        {STAGE_LABELS[s]}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => onMoveStage(stage)}>
+                    Move
+                  </Button>
+                </div>
+
+                <Button size="sm" variant="secondary" disabled={busy} onClick={onShortlist}>
+                  <Star aria-hidden /> Shortlist
+                </Button>
+
+                {onCompare && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || !canCompare}
+                    onClick={onCompare}
+                    title={canCompare ? "Compare side by side" : "Select 2 to 4 people to compare"}
+                  >
+                    <Columns2 aria-hidden /> Compare
+                  </Button>
+                )}
+
+                <Button size="sm" variant="ghost" disabled={busy} onClick={onExport}>
+                  <Download aria-hidden /> Export
+                </Button>
+
+                <Button size="sm" variant="quiet-danger" disabled={busy} onClick={() => setClosing(true)}>
+                  Not moving forward…
                 </Button>
               </div>
-
-              <Button size="sm" variant="secondary" disabled={busy} onClick={onShortlist}>
-                <Star aria-hidden /> Shortlist
-              </Button>
-
-              {onCompare && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !canCompare}
-                  onClick={onCompare}
-                  title={canCompare ? "Compare side by side" : "Select 2 to 4 people to compare"}
-                >
-                  <Columns2 aria-hidden /> Compare
-                </Button>
-              )}
-
-              <Button size="sm" variant="ghost" disabled={busy} onClick={onExport}>
-                <Download aria-hidden /> Export
-              </Button>
-
-              <Button size="sm" variant="quiet-danger" disabled={busy} onClick={() => setClosing(true)}>
-                Not moving forward…
-              </Button>
-
-              <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label="Clear selection" className="ml-auto">
+              <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label="Clear selection" className="shrink-0">
                 <X aria-hidden />
               </Button>
             </div>

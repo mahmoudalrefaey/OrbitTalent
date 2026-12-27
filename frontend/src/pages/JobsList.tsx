@@ -196,6 +196,8 @@ export default function JobsList() {
                       </p>
                       <p className="text-caption text-muted-foreground">This can't be undone.</p>
                       <div className="flex gap-2">
+                        {/* Focus moves to the safe choice in the confirmation the person just opened. */}
+                        {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
                         <Button size="sm" variant="ghost" autoFocus onClick={() => setConfirmId(null)} disabled={remove.isPending}>
                           Keep it
                         </Button>
