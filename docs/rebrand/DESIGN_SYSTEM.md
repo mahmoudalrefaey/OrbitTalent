@@ -1,8 +1,8 @@
 # OrbitTalent Design System
 
-**Direction B: Human-Centered** · Planning draft · December 2026
+**Direction B: Human-Centered** · Implemented in `frontend/` · December 2026
 
-This is the system that turns [BRAND_IDENTITY.md](BRAND_IDENTITY.md) into something engineers can build. It is a specification only; nothing here has been implemented yet.
+The design tokens and components the frontend is built on. Code comments cite its sections (for example `DESIGN_SYSTEM §9`). The planning docs it came from (brand identity, blueprint, roadmap) are in git history.
 
 **How it fits the current code.** The frontend already uses HSL CSS variables in `frontend/src/styles.css`, read by `frontend/tailwind.config.js`, with `darkMode: "class"` and the shadcn-style names (`--primary`, `--muted`, `--ring`, …). This system keeps that layout. Phase 0 of the roadmap swaps the **values**, adds a few new variables (`--info`, `--link`, `--sage`, `--lavender`, `--sunflower`, elevation, motion) and leaves the component APIs alone.
 
