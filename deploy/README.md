@@ -1,4 +1,4 @@
-# Deploying OrbitTalent
+# Deploying Orbit Talent
 
 Everything runs on free plans with no payment card.
 

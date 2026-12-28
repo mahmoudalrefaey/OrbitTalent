@@ -14,7 +14,7 @@ interface LogoProps {
 }
 
 /**
- * OrbitTalent logo, using the official artwork unchanged (copied into src/assets).
+ * Orbit Talent logo, using the official artwork unchanged (copied into src/assets).
  * Picks the colour or on-dark version from the active theme.
  * Minimum sizes (BRAND_IDENTITY §3): full 96px wide, symbol 20px.
  */
@@ -27,7 +27,7 @@ export function Logo({ variant = "full", className, height = 28, onDark = false 
     return (
       <img
         src={dark}
-        alt="OrbitTalent"
+        alt="Orbit Talent"
         style={{ height }}
         className={cn(img, className)}
         draggable={false}
@@ -39,14 +39,14 @@ export function Logo({ variant = "full", className, height = 28, onDark = false 
     <span className={cn("inline-flex shrink-0", className)}>
       <img
         src={light}
-        alt="OrbitTalent"
+        alt="Orbit Talent"
         style={{ height }}
         className={cn(img, "dark:hidden")}
         draggable={false}
       />
       <img
         src={dark}
-        alt="OrbitTalent"
+        alt="Orbit Talent"
         style={{ height }}
         className={cn(img, "hidden dark:block")}
         draggable={false}

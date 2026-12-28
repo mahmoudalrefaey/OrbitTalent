@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "OrbitTalent API",
+    "title": "Orbit Talent API",
     "version": "0.1.0"
   },
   "paths": {

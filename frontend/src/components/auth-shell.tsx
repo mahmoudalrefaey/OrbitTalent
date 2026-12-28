@@ -20,7 +20,7 @@ export function AuthShell({
       </div>
       <main className="flex flex-1 items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
-          <Link to="/" className="mb-8 flex w-fit items-center" aria-label="OrbitTalent home">
+          <Link to="/" className="mb-8 flex w-fit items-center" aria-label="Orbit Talent home">
             <Logo variant="full" height={32} />
           </Link>
           <div className="mb-6">

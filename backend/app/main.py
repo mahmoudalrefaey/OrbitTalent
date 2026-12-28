@@ -1,4 +1,4 @@
-"""OrbitTalent API entrypoint."""
+"""Orbit Talent API entrypoint."""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,7 +25,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(json_lines=settings.is_production, level=settings.log_level)
     app = FastAPI(
-        title="OrbitTalent API",
+        title="Orbit Talent API",
         version="0.1.0",
         # Interactive docs only outside production.
         docs_url=None if settings.is_production else "/docs",

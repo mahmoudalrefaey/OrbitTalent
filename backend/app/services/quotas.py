@@ -110,7 +110,7 @@ def workspace_ai_limits(workspace_id: int) -> list[Limit]:
             "ai_calls",
             today,
             s.quota_global_ai_calls_per_day,
-            "OrbitTalent's AI is at capacity for today. Please try again tomorrow.",
+            "Orbit Talent's AI is at capacity for today. Please try again tomorrow.",
         ),
     ]
 
@@ -185,7 +185,7 @@ def user_ai_limits(user_id: str) -> list[Limit]:
             "ai_calls",
             today,
             s.quota_global_ai_calls_per_day,
-            "OrbitTalent's AI is at capacity for today. Please try again tomorrow.",
+            "Orbit Talent's AI is at capacity for today. Please try again tomorrow.",
         ),
     ]
 

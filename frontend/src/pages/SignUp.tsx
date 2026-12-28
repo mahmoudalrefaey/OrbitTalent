@@ -60,13 +60,13 @@ function BrandPanel({ type }: { type: AccountType }) {
   return type === "hr" ? (
     <AuthBrandPanel
       headline="Find the people who fit, faster."
-      subline="OrbitTalent reads every CV and explains who lines up with your role, so you spend your time talking to the right people."
+      subline="Orbit Talent reads every CV and explains who lines up with your role, so you spend your time talking to the right people."
       points={VALUE_PROPS.hr}
     />
   ) : (
     <AuthBrandPanel
       headline="Make your CV fit the job you want."
-      subline="Paste a job description and OrbitTalent shows what your CV already covers, what's missing, and how to say it better, in your own words and your own layout."
+      subline="Paste a job description and Orbit Talent shows what your CV already covers, what's missing, and how to say it better, in your own words and your own layout."
       points={VALUE_PROPS.candidate}
     />
   );
@@ -217,7 +217,7 @@ export default function SignUp() {
             <Link
               to="/"
               className="mb-8 flex w-fit items-center lg:hidden"
-              aria-label="OrbitTalent home"
+              aria-label="Orbit Talent home"
             >
               <Logo variant="full" height={32} />
             </Link>
@@ -270,7 +270,7 @@ export default function SignUp() {
               <p className="mt-2 text-sm text-muted-foreground">
                 {step === 1
                   ? "It only takes a minute to get started."
-                  : "Optional — this helps tailor OrbitTalent. You can skip it."}
+                  : "Optional — this helps tailor Orbit Talent. You can skip it."}
               </p>
             </div>
 

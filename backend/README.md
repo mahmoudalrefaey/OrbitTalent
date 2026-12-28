@@ -1,6 +1,6 @@
-# OrbitTalent API
+# Orbit Talent API
 
-FastAPI backend for OrbitTalent: HR CV screening plus the candidate CV coach.
+FastAPI backend for Orbit Talent: HR CV screening plus the candidate CV coach.
 Supabase provides Postgres, Auth and Storage; this API is the only thing that touches the data.
 
 ## Local development

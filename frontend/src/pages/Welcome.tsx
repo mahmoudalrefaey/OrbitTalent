@@ -38,9 +38,9 @@ export default function Welcome() {
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 bg-background px-6 py-12">
       <Logo variant="full" height={32} />
       <div className="w-full max-w-xl space-y-6 text-center">
-        <h1 className="text-title-lg text-foreground">What brings you to OrbitTalent?</h1>
+        <h1 className="text-title-lg text-foreground">What brings you to Orbit Talent?</h1>
         <p className="text-body text-muted-foreground">
-          Choose once; it decides which part of OrbitTalent you use. You can't switch later.
+          Choose once; it decides which part of Orbit Talent you use. You can't switch later.
         </p>
         {error && (
           <InlineAlert tone="error" title="That didn't save">

@@ -1,7 +1,7 @@
 [project]
 name = "orbittalent-api"
 version = "0.1.0"
-description = "OrbitTalent API: HR CV screening and candidate CV coach"
+description = "Orbit Talent API: HR CV screening and candidate CV coach"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

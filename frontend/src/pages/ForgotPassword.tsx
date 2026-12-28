@@ -48,7 +48,7 @@ export default function ForgotPassword() {
       <AuthShell title="Check your email">
         <div className="space-y-6">
           <InlineAlert tone="success" title="Reset link sent">
-            If there's an OrbitTalent account for <strong>{sentTo}</strong>, we've sent it a link to
+            If there's an Orbit Talent account for <strong>{sentTo}</strong>, we've sent it a link to
             choose a new password. The link works for one hour. Check your spam folder if it
             doesn't arrive in a few minutes.
           </InlineAlert>

@@ -36,7 +36,7 @@ export function formatUsd(n: number): string {
 
 /** A plain-language message for an error from the API or the network. */
 export function errorText(e: unknown): string {
-  if (e instanceof TypeError) return "We couldn't reach OrbitTalent. Check your connection and try again.";
+  if (e instanceof TypeError) return "We couldn't reach Orbit Talent. Check your connection and try again.";
   if (e instanceof Error && e.message) return e.message;
   return "Something went wrong. Please try again.";
 }

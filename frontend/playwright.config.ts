@@ -3,7 +3,7 @@ import { E2E_PORT as PORT, SUPABASE_URL } from "./e2e/support/env";
 
 /**
  * End-to-end tests run the production build in a real browser. Supabase auth and the
- * OrbitTalent API are mocked at the network layer (e2e/support/backend.ts), so no
+ * Orbit Talent API are mocked at the network layer (e2e/support/backend.ts), so no
  * backend, database or Gemini key is needed and the suite runs the same in CI.
  */
 // CI installs Playwright's own Chromium. Locally the installed Google Chrome is used, so

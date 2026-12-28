@@ -30,7 +30,7 @@ export function AuthBrandPanel({
       </svg>
 
       <div className="relative z-10 flex w-full flex-col justify-between p-12">
-        <Link to="/" className="w-fit" aria-label="OrbitTalent home">
+        <Link to="/" className="w-fit" aria-label="Orbit Talent home">
           <Logo variant="full" height={28} onDark />
         </Link>
 

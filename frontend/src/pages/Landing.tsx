@@ -20,7 +20,7 @@ const benefits = [
   {
     icon: ShieldCheck,
     title: "You stay in charge",
-    desc: "OrbitTalent suggests; your team decides. Move people forward in one click and undo just as easily.",
+    desc: "Orbit Talent suggests; your team decides. Move people forward in one click and undo just as easily.",
   },
 ];
 
@@ -35,7 +35,7 @@ function ProductPreview() {
   return (
     <figure
       className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-overlay"
-      aria-label="Example of a candidate in OrbitTalent"
+      aria-label="Example of a candidate in Orbit Talent"
     >
       <div className="flex items-start gap-3">
         <Avatar name="Amira Haddad" size={44} />
@@ -84,7 +84,7 @@ export default function Landing() {
             Find the people who fit, and see why.
           </h1>
           <p className="mt-6 text-body-lg text-muted-foreground">
-            OrbitTalent reads every CV you receive, turns it into a clear profile, and explains in plain words how each person lines up with your role. You spend your time talking to the right people.
+            Orbit Talent reads every CV you receive, turns it into a clear profile, and explains in plain words how each person lines up with your role. You spend your time talking to the right people.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link to="/signup" className={buttonVariants({ size: "lg" })}>

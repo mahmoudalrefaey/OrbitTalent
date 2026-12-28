@@ -1,4 +1,4 @@
-# OrbitTalent Design System
+# Orbit Talent Design System
 
 **Direction B: Human-Centered** · Implemented in `frontend/` · December 2026
 
@@ -298,7 +298,7 @@ Level 2, `radius-lg`, 8 px padding, items 40 px tall (44 on touch). Menu-button 
 
 ## 9. Match visualisation (the signature component)
 
-Fit is the most sensitive thing OrbitTalent shows. People must never feel reduced to a number. This component exists to show **why**, with the number as supporting detail.
+Fit is the most sensitive thing Orbit Talent shows. People must never feel reduced to a number. This component exists to show **why**, with the number as supporting detail.
 
 ### 9.1 Orbit ring
 

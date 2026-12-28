@@ -4,7 +4,7 @@ import { seriousA11yProblems } from "./support/a11y";
 test.describe("public pages", () => {
   test("landing page leads to sign-up and sign-in", async ({ page, backend: _ }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle(/OrbitTalent/);
+    await expect(page).toHaveTitle(/Orbit Talent/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the people who fit, and see why.");
 
     await page.getByRole("link", { name: "Get started" }).first().click();

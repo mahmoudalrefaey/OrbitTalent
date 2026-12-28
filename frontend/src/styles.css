@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* OrbitTalent design tokens — Direction B (Human-Centered).
+/* Orbit Talent design tokens — Direction B (Human-Centered).
    Source of truth: docs/rebrand/DESIGN_SYSTEM.md §2.
    HSL channels consumed by tailwind.config.js. Light is :root; dark under .dark.
    Every text/background pair used here is contrast-checked (WCAG 2.2 AA). */

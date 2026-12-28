@@ -4,7 +4,7 @@ import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures"
 import { SUPABASE_URL } from "./env";
 
 /**
- * An in-memory stand-in for Supabase auth and the OrbitTalent API.
+ * An in-memory stand-in for Supabase auth and the Orbit Talent API.
  * Every request the app makes is answered here; anything unexpected is recorded in
  * `unhandled` and fails the test, so the mocks can't silently drift from the app.
  */

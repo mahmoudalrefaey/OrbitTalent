@@ -1,4 +1,4 @@
-// Typed client for the OrbitTalent API. Sends the Supabase access token as a Bearer token.
+// Typed client for the Orbit Talent API. Sends the Supabase access token as a Bearer token.
 
 import { supabase } from "@/lib/supabase";
 import type { components } from "./schema";
@@ -120,7 +120,7 @@ async function errorFrom(res: Response): Promise<ApiError> {
   // The body may be JSON (FastAPI) or an HTML page from a proxy; never parse blindly.
   let detail =
     res.status >= 500
-      ? "OrbitTalent is having trouble right now. Please try again in a moment."
+      ? "Orbit Talent is having trouble right now. Please try again in a moment."
       : `${res.status} ${res.statusText}`.trim();
   if (res.headers.get("content-type")?.includes("application/json")) {
     try {

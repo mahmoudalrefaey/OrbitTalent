@@ -14,7 +14,7 @@ export function MarketingLayout() {
       <a href="#main" className="skip-link">Skip to content</a>
       <header className="sticky top-0 z-30 border-b border-border bg-background/95">
         <div className="container flex h-16 items-center justify-between gap-3">
-          <Link to="/" aria-label="OrbitTalent home">
+          <Link to="/" aria-label="Orbit Talent home">
             <Logo variant="full" height={26} className="hidden xs:inline-flex" />
             <Logo variant="symbol" height={28} className="xs:hidden" />
           </Link>
@@ -42,7 +42,7 @@ export function MarketingLayout() {
         <div className="container flex flex-col items-start justify-between gap-4 text-caption text-muted-foreground sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <Logo variant="symbol" height={20} />
-            <span>© {new Date().getFullYear()} OrbitTalent</span>
+            <span>© {new Date().getFullYear()} Orbit Talent</span>
           </div>
           <nav aria-label="Footer" className="flex gap-6">
             <Link to="/pricing" className="hover:text-foreground">Pricing</Link>

@@ -34,7 +34,7 @@ export default function Settings() {
 
   return (
     <div className="max-w-[720px] space-y-6">
-      <PageHeader title="Settings" description="Make OrbitTalent work the way you like." />
+      <PageHeader title="Settings" description="Make Orbit Talent work the way you like." />
 
       <SignInDetailsCard />
 

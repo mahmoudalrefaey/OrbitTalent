@@ -293,15 +293,15 @@
       // The cloud project's templates are pasted into the dashboard from the same files.
       "template": {
         "confirmation": {
-          "subject": "Confirm your OrbitTalent email",
+          "subject": "Confirm your Orbit Talent email",
           "content_path": "./supabase/templates/confirmation.html"
         },
         "recovery": {
-          "subject": "Reset your OrbitTalent password",
+          "subject": "Reset your Orbit Talent password",
           "content_path": "./supabase/templates/recovery.html"
         },
         "email_change": {
-          "subject": "Confirm your new OrbitTalent email",
+          "subject": "Confirm your new Orbit Talent email",
           "content_path": "./supabase/templates/email_change.html"
         }
       },
@@ -310,12 +310,12 @@
       "notification": {
         "password_changed": {
           "enabled": true,
-          "subject": "Your OrbitTalent password was changed",
+          "subject": "Your Orbit Talent password was changed",
           "content_path": "./supabase/templates/password_changed_notification.html"
         },
         "email_changed": {
           "enabled": true,
-          "subject": "Your OrbitTalent email was changed",
+          "subject": "Your Orbit Talent email was changed",
           "content_path": "./supabase/templates/email_changed_notification.html"
         }
       },

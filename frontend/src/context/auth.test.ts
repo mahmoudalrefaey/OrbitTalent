@@ -31,7 +31,7 @@ describe("authMessage", () => {
     [{ code: "user_already_exists" }, "This email is already in use."],
     [{ code: "over_email_send_rate_limit" }, "Too many attempts. Wait a minute and try again."],
     [{ code: "weak_password" }, "Choose a stronger password (at least 8 characters)."],
-  ])("rewrites %o in OrbitTalent's voice", (err, msg) => {
+  ])("rewrites %o in Orbit Talent's voice", (err, msg) => {
     expect(authMessage(err)).toBe(msg);
   });
 

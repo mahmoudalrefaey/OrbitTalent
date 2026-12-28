@@ -40,7 +40,7 @@ test.describe("account recovery", () => {
     await expect(page.getByLabel("Email")).toHaveValue(RECRUITER.email);
     await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-    await expect(page.getByText(/If there's an OrbitTalent account for/)).toBeVisible();
+    await expect(page.getByText(/If there's an Orbit Talent account for/)).toBeVisible();
     expect(backend.resetRequests).toEqual([RECRUITER.email]);
   });
 

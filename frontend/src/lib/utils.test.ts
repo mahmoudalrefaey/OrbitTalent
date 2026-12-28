@@ -28,7 +28,7 @@ describe("formatUsd", () => {
 
 describe("errorText", () => {
   it("explains network failures in plain words", () => {
-    expect(errorText(new TypeError("Failed to fetch"))).toMatch(/couldn't reach OrbitTalent/);
+    expect(errorText(new TypeError("Failed to fetch"))).toMatch(/couldn't reach Orbit Talent/);
   });
   it("passes API messages through and has a fallback", () => {
     expect(errorText(new Error("Role not found"))).toBe("Role not found");

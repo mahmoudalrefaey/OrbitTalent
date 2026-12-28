@@ -55,7 +55,7 @@ export function homeFor(user: User | null): string {
   return user.account_type === "candidate" ? "/me" : "/app";
 }
 
-/** Supabase's English error messages, in OrbitTalent's voice. */
+/** Supabase's English error messages, in Orbit Talent's voice. */
 export function authMessage(err: unknown): string {
   const code = (err as { code?: string } | null)?.code;
   const msg = err instanceof Error ? err.message : String(err ?? "");
@@ -77,7 +77,7 @@ export function authMessage(err: unknown): string {
   return msg || "Something went wrong. Please try again.";
 }
 
-/** An Error in OrbitTalent's voice that keeps Supabase's error code for the page to branch on. */
+/** An Error in Orbit Talent's voice that keeps Supabase's error code for the page to branch on. */
 function authError(err: { code?: string } & Error): Error & { code?: string } {
   return Object.assign(new Error(authMessage(err)), { code: err.code });
 }

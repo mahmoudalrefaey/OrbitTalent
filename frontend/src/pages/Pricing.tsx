@@ -69,7 +69,7 @@ const tiers: Tier[] = [
 
 const faqs = [
   {
-    q: "How does OrbitTalent keep costs predictable?",
+    q: "How does Orbit Talent keep costs predictable?",
     a: "Most CVs are clearly a strong or weak fit and can be assessed quickly. Only the close calls get a deeper read, so you pay for depth only where it changes the outcome.",
   },
   {
@@ -77,12 +77,12 @@ const faqs = [
     a: "We compare the skills and experience in each CV with what your role asks for, weighting must-haves most. Every result comes with its reasons: what lines up, what's missing, and how readable the CV was.",
   },
   {
-    q: "Can I change what OrbitTalent looks for?",
+    q: "Can I change what Orbit Talent looks for?",
     a: "Yes. We suggest must-have skills, nice-to-haves and qualifications from your job description, and you can change any of them before we read a single CV.",
   },
   {
     q: "Is pricing available yet?",
-    a: "Not yet. OrbitTalent is an early demo, so the plans above are a preview of the planned structure rather than something you can buy today.",
+    a: "Not yet. Orbit Talent is an early demo, so the plans above are a preview of the planned structure rather than something you can buy today.",
   },
 ];
 
@@ -97,7 +97,7 @@ export default function Pricing() {
           Pricing is on the way
         </h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          OrbitTalent is an early demo. Here's a preview of the plans we have in
+          Orbit Talent is an early demo. Here's a preview of the plans we have in
           mind. Nothing is for sale yet, and the whole app is free to try.
         </p>
       </motion.div>

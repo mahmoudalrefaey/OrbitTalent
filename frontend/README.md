@@ -1,4 +1,4 @@
-# OrbitTalent web app
+# Orbit Talent web app
 
 React 18 + Vite + TanStack Query + Tailwind. It talks to the FastAPI backend in `../backend` and
 uses Supabase only for sign-in (supabase-js). All data goes through the API.

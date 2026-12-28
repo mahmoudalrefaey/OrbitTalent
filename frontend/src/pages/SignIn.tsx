@@ -108,7 +108,7 @@ export default function SignIn() {
             <Link
               to="/"
               className="mb-8 flex w-fit items-center lg:hidden"
-              aria-label="OrbitTalent home"
+              aria-label="Orbit Talent home"
             >
               <Logo variant="full" height={32} />
             </Link>
@@ -118,7 +118,7 @@ export default function SignIn() {
                 Welcome back
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sign in to continue screening candidates with OrbitTalent.
+                Sign in to continue screening candidates with Orbit Talent.
               </p>
             </div>
 

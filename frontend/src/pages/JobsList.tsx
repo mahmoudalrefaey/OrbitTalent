@@ -128,7 +128,7 @@ export default function JobsList() {
 
       {health && !health.llm_enabled && (
         <InlineAlert tone="info" title="Automatic matching is switched off">
-          CVs are still read and compared by keyword, but detailed fit explanations and skill extraction need matching turned on by whoever runs your OrbitTalent workspace.
+          CVs are still read and compared by keyword, but detailed fit explanations and skill extraction need matching turned on by whoever runs your Orbit Talent workspace.
         </InlineAlert>
       )}
 

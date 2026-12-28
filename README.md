@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/src/assets/logo-full.png" alt="OrbitTalent" width="420" />
+  <img src="frontend/src/assets/logo-full.png" alt="Orbit Talent" width="420" />
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 ## What it is
 
-OrbitTalent is a SaaS with two sides that never share data.
+Orbit Talent is a SaaS with two sides that never share data.
 
 **For hiring teams** (`/app`):
 - Create a role and paste the job description. The AI proposes criteria (required and preferred

@@ -51,7 +51,7 @@ def require_hr(
     db: Annotated[Session, Depends(get_db)],
 ) -> HRContext:
     if principal.account_type != "hr":
-        raise forbidden("This part of OrbitTalent is for hiring teams.")
+        raise forbidden("This part of Orbit Talent is for hiring teams.")
     profile = ensure_profile(db, principal)
     assert profile.default_workspace_id is not None
     membership = get_membership(db, principal, profile.default_workspace_id)
@@ -67,7 +67,7 @@ def require_candidate(
     db: Annotated[Session, Depends(get_db)],
 ) -> CandidateContext:
     if principal.account_type != "candidate":
-        raise forbidden("This part of OrbitTalent is for job seekers.")
+        raise forbidden("This part of Orbit Talent is for job seekers.")
     ensure_profile(db, principal)
     return CandidateContext(principal=principal)
 

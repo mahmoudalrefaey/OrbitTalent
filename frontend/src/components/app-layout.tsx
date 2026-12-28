@@ -49,7 +49,7 @@ export function AppLayout() {
     <Shell
       nav={HR_NAV}
       home="/app"
-      homeLabel="OrbitTalent, go to Today"
+      homeLabel="Orbit Talent, go to Today"
       footer={
         <Link
           to="/onboarding"
@@ -67,7 +67,7 @@ export function CoachLayout() {
     <Shell
       nav={COACH_NAV}
       home="/me"
-      homeLabel="OrbitTalent, go to My CVs"
+      homeLabel="Orbit Talent, go to My CVs"
       footer={
         <Link
           to="/me/assess"
