@@ -230,6 +230,18 @@ Motion exists to give feedback, show where something came from, or reveal more c
 
 **Reduced motion:** with `prefers-reduced-motion: reduce`, every transition becomes an opacity fade of 120 ms or less, the shimmer stops (static skeleton), and the ring appears already filled. framer-motion (already installed) handles this through `useReducedMotion()` in one shared wrapper, replacing the ad-hoc `fade` objects in pages.
 
+### 7.1 Exception: public marketing pages
+
+The home page (`/`), `/job-seekers` and `/hiring-teams` have to win someone's attention, so they may use larger motion than the rules above. The signed-in app may not, and code outside those pages and `components/marketing-layout.tsx` must not import from `components/marketing/`.
+
+**Also allowed there:** the logo's orbit as turning artwork (the logo itself stays still and unaltered), headings that rise into place once, demos that play once when they scroll into view, and a colour flood when moving between the two homes.
+
+**Still required:**
+- Everything is readable, and every link works, with no animation at all. With `prefers-reduced-motion: reduce`, pages open in their finished state and the flood is skipped.
+- The orbits turn for as long as the page is open, and there is no pause button. This is a product decision (2026-12-29) and a known gap against WCAG 2.2.2, which asks for a way to stop endless movement. The device's reduced-motion setting is the only way to stop it.
+- Movement shows something true about the product: a CV being checked, people being sorted, a job and a person as two sides of one match. No parallax, no invented numbers counting up.
+- Features that aren't built yet are marked "Coming next", and example people, jobs and scores are labelled as examples.
+
 ## 8. Core components
 
 Each spec gives anatomy, variants, states and accessibility. Existing files in `frontend/src/components/ui/` are restyled rather than replaced.

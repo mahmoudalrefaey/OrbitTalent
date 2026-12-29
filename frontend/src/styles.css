@@ -186,6 +186,48 @@
     );
   }
 
+  /* Marketing pages: a highlighter that sweeps across a CV line, also when the line wraps. */
+  .cv-mark {
+    background: linear-gradient(rgb(255 107 74 / 0.34), rgb(255 107 74 / 0.34)) no-repeat 0 60% / 0% 88%;
+    transition: background-size 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    -webkit-box-decoration-break: slice;
+    box-decoration-break: slice;
+    padding: 1px 2px;
+    margin: 0 -2px;
+  }
+  .cv-mark[data-on="true"] {
+    background-size: 100% 88%;
+  }
+
+  /* Marketing pages: the logo's orbit as artwork. The element sets its own duration. */
+  .orbit-turn {
+    animation: orbit-turn 60s linear infinite;
+    transform-origin: 50px 50px;
+  }
+  @keyframes orbit-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* White paper stays white in dark mode, so what sits on it keeps the light colours from :root. */
+  .on-paper {
+    --foreground: 243 48% 16%;
+    --card: 0 0% 100%;
+    --primary: 11 100% 65%;
+    --primary-strong: 12 69% 52%;
+    --primary-tint: 15 100% 96%;
+    --primary-tint-foreground: 10 69% 34%;
+    --muted-foreground: 250 11% 41%;
+    --accent: 245 58% 96%;
+    --accent-foreground: 245 41% 45%;
+    --sage-tint: 153 33% 94%;
+    --sage-foreground: 164 42% 30%;
+    --sunflower-tint: 41 100% 95%;
+    --sunflower-foreground: 40 100% 24%;
+    --border: 35 26% 87%;
+  }
+
   /* Skip link: first focusable element on every page. */
   .skip-link {
     @apply sr-only;

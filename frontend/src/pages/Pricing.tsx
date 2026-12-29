@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { usePageMeta } from "@/lib/page-meta";
 import { cn } from "@/lib/utils";
 
 const fadeUp = {
@@ -87,6 +88,7 @@ const faqs = [
 ];
 
 export default function Pricing() {
+  usePageMeta("Pricing · Orbit Talent", "A preview of the plans we have in mind. Nothing is for sale yet, and the whole app is free to try.");
   return (
     <div className="container py-20 sm:py-28">
       <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
