@@ -74,14 +74,16 @@ export function TravelProvider({ children }: { children: ReactNode }) {
       {children}
       <AnimatePresence>
         {flood && (
-          <motion.div key="flood" aria-hidden className="fixed inset-0 z-50" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          <motion.div key="flood" aria-hidden className="fixed inset-0 z-50 overflow-hidden" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+            {/* Circles that scale up, because the graphics card can do that alone. An animated clip-path
+                redraws the whole screen for every frame, which dropped half of them. */}
             {colours.map((c, i) => (
               <motion.div
                 key={c}
-                className="absolute inset-0"
-                style={{ background: c }}
-                initial={{ clipPath: `circle(0px at ${flood.x}px ${flood.y}px)` }}
-                animate={{ clipPath: `circle(${flood.reach}px at ${flood.x}px ${flood.y}px)` }}
+                className="absolute rounded-full will-change-transform"
+                style={{ background: c, width: flood.reach * 2, height: flood.reach * 2, left: flood.x - flood.reach, top: flood.y - flood.reach }}
+                initial={{ transform: "scale(0)" }}
+                animate={{ transform: "scale(1)" }}
                 transition={{ duration: 0.8, delay: i * 0.13, ease: [0.65, 0, 0.2, 1] }}
                 onAnimationComplete={i === colours.length - 1 ? () => void arrive(flood.to) : undefined}
               />

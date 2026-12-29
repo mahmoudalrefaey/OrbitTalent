@@ -54,7 +54,9 @@ function Pill({ pair, order, side, stage, angle }: { pair: (typeof PAIRS)[number
   const person = side === "hiring";
   const icon = compact ? 32 : 40;
   return (
-    <motion.div className="absolute left-0 top-0" style={{ x, y }}>
+    // Its own layer, so the text slides smoothly instead of jumping between whole pixels. Don't do this
+    // to the parts that rotate: a rotated layer gets rough edges.
+    <motion.div className="absolute left-0 top-0 will-change-transform" style={{ x, y }}>
       <div className="w-max -translate-x-1/2 -translate-y-1/2">
         <motion.div
           initial={calm ? false : { scale: 0 }}
