@@ -1,6 +1,11 @@
 """HTTP errors with one consistent JSON shape: {"detail": "<message>"}."""
 
+from datetime import datetime
+
 from fastapi import HTTPException, status
+
+# When someone who deleted their account can join again (ISO 8601).
+REJOIN_HEADER = "X-Rejoin-From"
 
 
 def unauthorized(message: str = "Not signed in") -> HTTPException:
@@ -19,3 +24,11 @@ def not_found(message: str = "Not found") -> HTTPException:
 
 def conflict(message: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, detail=message)
+
+
+def account_deleted(rejoin_from: datetime) -> HTTPException:
+    return HTTPException(
+        status.HTTP_410_GONE,
+        detail="This account was deleted. You can join again with the same email after 7 days.",
+        headers={REJOIN_HEADER: rejoin_from.isoformat()},
+    )

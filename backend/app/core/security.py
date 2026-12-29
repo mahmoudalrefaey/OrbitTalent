@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -36,6 +36,8 @@ class Principal:
     email: str | None
     account_type: AccountType | None
     cv_consent: CVConsent | None = None
+    # When this session began with a code or link from the person's email, if it did.
+    email_proved_at: datetime | None = None
 
 
 class KeyResolver(Protocol):
@@ -72,6 +74,7 @@ class TokenVerifier:
             email=claims.get("email"),
             account_type=account_type if account_type in ACCOUNT_TYPES else None,
             cv_consent=_consent(app_meta.get("cv_consent")),
+            email_proved_at=_email_proved_at(claims.get("amr")),
         )
 
 
@@ -87,6 +90,17 @@ def _consent(claim: Any) -> CVConsent | None:
     except ValueError:
         return None
     return CVConsent(version, at) if at.tzinfo else None
+
+
+def _email_proved_at(amr: Any) -> datetime | None:
+    """Supabase lists how a session began in `amr`; "otp" is a code or link it emailed. The
+    time stays the same when the token is refreshed."""
+    times = [
+        m["timestamp"]
+        for m in (amr if isinstance(amr, list) else [])
+        if isinstance(m, dict) and m.get("method") == "otp" and type(m.get("timestamp")) is int
+    ]
+    return datetime.fromtimestamp(max(times), UTC) if times else None
 
 
 @lru_cache

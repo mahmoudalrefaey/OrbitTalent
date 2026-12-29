@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Your code to delete your account</title>
+</head>
+<body style="margin:0; padding:0; background-color:#FBF8F4;">
+  <!-- Inbox preview text -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0; color:#FBF8F4;">
+    Enter this code to delete your Orbit Talent account.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FBF8F4;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <!-- Logo -->
+          <tr>
+            <td style="padding:0 8px 24px 8px;">
+              <img src="https://orbittalent.pages.dev/email/orbittalent-logo.png" width="180" height="26" alt="Orbit Talent" style="display:block; border:0; width:180px; height:26px; font-family:'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:20px; font-weight:700; color:#17153B;">
+            </td>
+          </tr>
+
+          <!-- Card -->
+          <tr>
+            <td style="background-color:#FFFFFF; border:1px solid #E7E0D6; border-radius:16px; padding:40px 36px;">
+              <h1 style="margin:0 0 16px 0; font-family:'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:26px; line-height:32px; font-weight:700; color:#17153B;">
+                Delete your account
+              </h1>
+              <p style="margin:0 0 28px 0; font-family:Figtree, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:24px; color:#2E2B45;">
+                We got a request to delete the Orbit Talent account for <strong style="color:#17153B;">{{ .Email }}</strong>. If it was you, enter this code on the page where you asked. It works once, for one hour.
+              </p>
+
+              <!-- Code -->
+              <p style="margin:0 0 28px 0; padding:16px 20px; background-color:#FBF8F4; border:1px solid #E7E0D6; border-radius:10px; font-family:Consolas, Menlo, monospace; font-size:30px; line-height:36px; font-weight:700; letter-spacing:6px; text-align:center; color:#17153B;">{{ .Token }}</p>
+
+              <p style="margin:0; font-family:Figtree, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:14px; line-height:20px; color:#625E75;">
+                Don't share this code. Nobody from Orbit Talent will ever ask you for it.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:24px 8px 0 8px; font-family:Figtree, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:13px; line-height:20px; color:#625E75;">
+              Didn't ask to delete your account? Ignore this email and nothing will be deleted.
+              <br><br>
+              Questions? Write to <a href="mailto:hello@orbit-talent.com" style="color:#B93D22; text-decoration:underline;">hello@orbit-talent.com</a>.
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

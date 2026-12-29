@@ -117,6 +117,13 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
+/** Called when the API says this person deleted their account and can't join again yet (410). */
+let onDeleted: (rejoinFrom: string | null) => void = () => {};
+export function setDeletedHandler(fn: (rejoinFrom: string | null) => void) {
+  onDeleted = fn;
+}
+const REJOIN_HEADER = "X-Rejoin-From";
+
 async function errorFrom(res: Response): Promise<ApiError> {
   // The body may be JSON (FastAPI) or an HTML page from a proxy; never parse blindly.
   let detail =
@@ -138,12 +145,14 @@ async function errorFrom(res: Response): Promise<ApiError> {
 
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  for (const [k, v] of Object.entries(await authHeader())) headers.set(k, v);
+  if (!headers.has("Authorization"))
+    for (const [k, v] of Object.entries(await authHeader())) headers.set(k, v);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   const res = await fetch(`${BASE}${path}`, { ...init, headers });
   if (!res.ok) {
     if (res.status === 401) onUnauthorized();
+    if (res.status === 410) onDeleted(res.headers.get(REJOIN_HEADER));
     throw await errorFrom(res);
   }
   return res;
@@ -324,5 +333,10 @@ export const api = {
     saveBlob(b, filename ?? `cv-tailored.${format}`);
   },
   reassess: (id: number) => req<Assessment>(`/me/tailored/${id}/reassess`, { method: "POST" }),
-  deleteAccount: () => req<void>("/me/account", { method: "DELETE" }),
+  /** Needs the access token that a code from the person's email gave (see lib/email-code).
+   * Returns when they can join again. */
+  deleteAccount: async (token: string) => {
+    const res = await send("/me/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    return res.headers.get(REJOIN_HEADER);
+  },
 };

@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
-from app.services import candidates, coach, queue
+from app.services import accounts, candidates, coach, queue
 from app.services.ai.gemini import AIUnavailable
 from app.services.storage import StorageUnavailable
 from app.services.worker_deps import WorkerDeps
@@ -25,6 +25,7 @@ FailureHook = Callable[[Session, dict[str, Any], str], None]
 HANDLERS: dict[str, Handler] = {
     candidates.PROCESS: candidates.process_candidate,
     candidates.DELETE_OBJECTS: candidates.delete_objects,
+    accounts.FORGET_DELETED: accounts.forget_deleted,
     coach.PARSE: coach.parse_cv,
     coach.ASSESS: coach.assess,
     coach.TAILOR: coach.tailor,

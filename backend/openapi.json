@@ -121,6 +121,26 @@
         ]
       }
     },
+    "/api/me/account": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Delete Account",
+        "description": "Delete the account for good, sign-in included. Being signed in isn't enough: the\nsession must have just started with a code from the person's email.",
+        "operationId": "delete_account_api_me_account_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/me/coach/usage": {
       "get": {
         "tags": [
@@ -1131,26 +1151,6 @@
             }
           }
         }
-      }
-    },
-    "/api/me/account": {
-      "delete": {
-        "tags": [
-          "coach"
-        ],
-        "summary": "Delete Account",
-        "description": "Hard-delete the job seeker: CVs, vectors, assessments, tailored versions, cached AI\nanswers, usage, counters, profile and the sign-in itself. Files are removed by the\nworker, so a Storage hiccup can't leave the account half-deleted.",
-        "operationId": "delete_account_api_me_account_delete",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/hr/workspace": {

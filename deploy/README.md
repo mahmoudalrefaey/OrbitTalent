@@ -64,6 +64,13 @@ off until `GOOGLE_CLIENT_ID` has a value.
 
 To switch the button off, empty `GOOGLE_CLIENT_ID` and run `frontend` again.
 
+## Account emails
+
+The cloud project's emails (dashboard, Authentication > Emails > Templates) are pasted from
+`supabase/templates/`; the subjects are in `supabase/config.jsonc`. "Magic link" holds the code
+that confirms deleting an account. It must show `{{ .Token }}`: without it people get a sign-in
+link instead of a code and can't delete their account.
+
 ## The privacy page
 
 `/privacy` (English) and `/privacy?lang=ar` (Arabic) say what the code does: who receives data,

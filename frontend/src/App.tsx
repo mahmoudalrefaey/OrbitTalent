@@ -37,6 +37,7 @@ const Account = lazy(() => import("@/pages/coach/Account"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const EmailChanged = lazy(() => import("@/pages/EmailChanged"));
+const AccountDeleted = lazy(() => import("@/pages/AccountDeleted"));
 
 export default function App() {
   return (
@@ -75,6 +76,14 @@ export default function App() {
         element={
           <Suspense fallback={<LoadingScreen />}>
             <ResetPassword />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/account-deleted"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <AccountDeleted />
           </Suspense>
         }
       />

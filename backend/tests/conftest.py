@@ -71,6 +71,11 @@ def make_token(
     return jwt.encode(payload, key, algorithm=algorithm)
 
 
+def emailed_code(age_s: int = 0) -> list[dict[str, Any]]:
+    """The `amr` claim Supabase puts in a token when someone enters a code from their email."""
+    return [{"method": "otp", "timestamp": int(time.time()) - age_s}]
+
+
 def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 

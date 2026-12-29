@@ -1,29 +1,15 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAuth } from "@/context/auth";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label, Progress } from "@/components/ui/misc";
-import { InlineAlert, PageHeader } from "@/components/feedback";
-import { errorText } from "@/lib/utils";
+import { Progress } from "@/components/ui/misc";
+import { PageHeader } from "@/components/feedback";
+import { DeleteAccountCard } from "@/components/delete-account";
 import { SignInDetailsCard } from "@/components/sign-in-details";
 
 export default function Account() {
-  const { user, logout } = useAuth();
-  const nav = useNavigate();
+  const { user } = useAuth();
   const { data: usage } = useQuery({ queryKey: ["coach-usage"], queryFn: api.coachUsage });
-  const [confirm, setConfirm] = useState("");
-
-  const remove = useMutation({
-    mutationFn: api.deleteAccount,
-    onSuccess: async () => {
-      await logout();
-      nav("/", { replace: true });
-    },
-  });
 
   return (
     <div className="space-y-8">
@@ -44,42 +30,9 @@ export default function Account() {
 
       <SignInDetailsCard />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Delete my account</CardTitle>
-          <CardDescription>
-            Permanently deletes your CVs, every assessment and tailored version, and your sign-in. This can't be undone.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (confirm === "DELETE") remove.mutate();
-            }}
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="confirm-delete" className="block">Type DELETE to confirm</Label>
-              <Input
-                id="confirm-delete"
-                autoComplete="off"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className="max-w-xs"
-              />
-            </div>
-            {remove.isError && (
-              <InlineAlert tone="error" title="Your account wasn't deleted">
-                {errorText(remove.error)}
-              </InlineAlert>
-            )}
-            <Button type="submit" variant="danger" disabled={confirm !== "DELETE"} loading={remove.isPending}>
-              Delete everything
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <DeleteAccountCard>
+        This deletes your CVs, every assessment and tailored version, and your sign-in.
+      </DeleteAccountCard>
     </div>
   );
 }

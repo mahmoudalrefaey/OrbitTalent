@@ -166,3 +166,26 @@ def test_agreement_cannot_be_added_or_changed_from_the_browser(users):
     fresh = users.refresh(session["refresh_token"])["access_token"]
     claims = jwt.decode(fresh, options={"verify_signature": False})
     assert "cv_consent" not in claims["app_metadata"]
+
+
+def test_a_code_from_the_email_lets_someone_delete_their_account(users, real_client):
+    email = users.create({"account_type": "hr"})
+    password = auth(users.sign_in(email)["access_token"])
+    assert real_client.get("/api/me", headers=password).status_code == 200
+    assert real_client.delete("/api/me/account", headers=password).status_code == 403
+
+    # The same code Supabase would email; asking for it here avoids reading the inbox.
+    link = httpx.post(
+        f"{URL}/auth/v1/admin/generate_link",
+        headers=users.admin,
+        json={"type": "magiclink", "email": email},
+    ).json()
+    session = httpx.post(
+        f"{URL}/auth/v1/verify",
+        headers={"apikey": PUBLISHABLE},
+        json={"type": "email", "email": email, "token": link["email_otp"]},
+    ).json()
+    deleted = real_client.delete("/api/me/account", headers=auth(session["access_token"]))
+    assert deleted.status_code == 204
+    gone = httpx.get(f"{URL}/auth/v1/admin/users/{users.ids[-1]}", headers=users.admin)
+    assert gone.status_code == 404

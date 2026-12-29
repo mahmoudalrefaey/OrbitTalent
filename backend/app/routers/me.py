@@ -1,18 +1,31 @@
+import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
+from app.core.errors import REJOIN_HEADER, forbidden
 from app.core.security import CONSENT_VERSION, AccountType, Principal
 from app.models import Membership, Workspace
 from app.schemas.base import Out
-from app.services.accounts import claim_account_type, ensure_profile
+from app.services.accounts import (
+    claim_account_type,
+    delete_account_data,
+    ensure_profile,
+    refuse_if_deleted,
+)
 from app.services.supabase_admin import AuthAdmin, get_auth_admin
 from app.tenancy import DB, get_principal
 
+log = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/me", tags=["me"])
+
+# How long after entering the code from their email a person can delete their account.
+DELETE_WINDOW = timedelta(minutes=10)
 
 
 class WorkspaceOut(Out):
@@ -51,6 +64,7 @@ class AccountTypeOut(Out):
 @router.get("", response_model=MeOut)
 def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> MeOut:
     if principal.account_type is None:
+        refuse_if_deleted(db, principal)
         return MeOut(
             user_id=principal.user_id,
             email=principal.email,
@@ -96,3 +110,30 @@ def choose_account_type(
     claim_account_type(db, principal, body.account_type, body.cv_consent)
     admin.merge_app_metadata(principal.user_id, {"account_type": body.account_type})
     return AccountTypeOut(account_type=body.account_type)
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    principal: Annotated[Principal, Depends(get_principal)],
+    db: DB,
+    admin: Annotated[AuthAdmin, Depends(get_auth_admin)],
+) -> Response:
+    """Delete the account for good, sign-in included. Being signed in isn't enough: the
+    session must have just started with a code from the person's email."""
+    proved = principal.email_proved_at
+    if proved is None or datetime.now(UTC) - proved > DELETE_WINDOW:
+        raise forbidden("Enter the code we email you to delete your account.")
+    rejoin_from = delete_account_data(db, principal)
+    try:
+        admin.delete_user(principal.user_id)  # before commit: if it fails, nothing is deleted
+    except Exception as exc:
+        log.warning("could not delete auth user: %s", exc)
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="We couldn't delete your account right now. Nothing was removed; try again.",
+        ) from exc
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT,
+        headers={REJOIN_HEADER: rejoin_from.isoformat()},
+    )

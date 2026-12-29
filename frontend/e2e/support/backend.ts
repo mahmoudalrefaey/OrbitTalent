@@ -11,6 +11,10 @@ import { googleScript } from "./google";
  * `unhandled` and fails the test, so the mocks can't silently drift from the app.
  */
 export const PASSWORD = "correct-horse-battery";
+/** When someone who deleted their account can join again. */
+export const REJOIN_FROM = "2027-01-05T12:00:00+00:00";
+/** The code in the email that confirms deleting an account. */
+export const EMAILED_CODE = "482913";
 
 export interface Account {
   email: string;
@@ -53,7 +57,7 @@ export const newcomer = (): Account => ({
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
 /** A well-formed (unsigned) JWT: supabase-js reads its claims but never verifies it. */
-function accessToken(a: Account): string {
+function accessToken(a: Account, method = "password"): string {
   const now = Math.floor(Date.now() / 1000);
   return [
     b64url({ alg: "HS256", typ: "JWT" }),
@@ -66,6 +70,7 @@ function accessToken(a: Account): string {
       exp: now + 3600,
       app_metadata: { account_type: a.me.account_type },
       user_metadata: { name: a.name },
+      amr: [{ method, timestamp: now }],
     }),
     "e2e-signature",
   ].join(".");
@@ -101,6 +106,14 @@ export class MockBackend {
   resetRequests: string[] = [];
   /** New addresses the signed-in person asked to change to (pending confirmation). */
   emailChanges: string[] = [];
+  /** Addresses a code was emailed to. */
+  codesSent: string[] = [];
+  /** Accounts deleted for good. */
+  deleted: string[] = [];
+  /** Emails that can't join again yet. */
+  waiting = new Set<string>();
+  /** The next deletion fails, as when Supabase is down. */
+  deletionFails = false;
   /** What email sign-up sent to Supabase. */
   signUps: { email: string; data: Record<string, unknown> }[] = [];
   /** What people chose when Orbit Talent asked which side they're on. */
@@ -163,6 +176,23 @@ export class MockBackend {
       this.resetRequests.push((req.postDataJSON() as { email: string }).email);
       return route.fulfill({ json: {} });
     }
+    if (req.method() === "POST" && url.pathname === "/auth/v1/otp") {
+      const { email, create_user } = req.postDataJSON() as { email: string; create_user: boolean };
+      expect(create_user).toBe(false);
+      this.codesSent.push(email);
+      return route.fulfill({ json: {} });
+    }
+    if (req.method() === "POST" && url.pathname === "/auth/v1/verify") {
+      const { email, token, type } = req.postDataJSON() as { email: string; token: string; type: string };
+      const account = this.accounts.find((a) => a.email === email);
+      if (!account || type !== "email" || token !== EMAILED_CODE || !this.codesSent.includes(email)) {
+        return route.fulfill({
+          status: 403,
+          json: { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" },
+        });
+      }
+      return route.fulfill({ json: this.session(account, "otp") });
+    }
     if (req.method() === "PUT" && url.pathname === "/auth/v1/user" && this.signedIn) {
       const { email } = req.postDataJSON() as { email?: string };
       if (email) this.emailChanges.push(email);
@@ -179,16 +209,18 @@ export class MockBackend {
 
   private startSession(route: Route, account: Account) {
     this.signedIn = account;
-    return route.fulfill({
-      json: {
-        access_token: accessToken(account),
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        refresh_token: "e2e-refresh-token",
-        user: authUser(account),
-      },
-    });
+    return route.fulfill({ json: this.session(account) });
+  }
+
+  private session(account: Account, method?: string) {
+    return {
+      access_token: accessToken(account, method),
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: "e2e-refresh-token",
+      user: authUser(account),
+    };
   }
 
   private async api(route: Route) {
@@ -202,6 +234,32 @@ export class MockBackend {
     const bearer = req.headers()["authorization"];
     if (!this.signedIn || !bearer?.startsWith("Bearer ")) {
       return route.fulfill({ status: 401, json: { detail: "Not signed in" } });
+    }
+
+    if (method === "DELETE" && path === "/me/account") {
+      const claims = JSON.parse(Buffer.from(bearer.split(".")[1], "base64url").toString()) as {
+        amr: { method: string }[];
+      };
+      if (claims.amr[0].method !== "otp") {
+        return route.fulfill({ status: 403, json: { detail: "Enter the code we email you to delete your account." } });
+      }
+      if (this.deletionFails) {
+        this.deletionFails = false;
+        return route.fulfill({
+          status: 503,
+          json: { detail: "We couldn't delete your account right now. Nothing was removed; try again." },
+        });
+      }
+      this.deleted.push(this.signedIn.email);
+      this.waiting.add(this.signedIn.email);
+      return route.fulfill({ status: 204, body: "", headers: { "X-Rejoin-From": REJOIN_FROM } });
+    }
+    if (this.waiting.has(this.signedIn.email)) {
+      return route.fulfill({
+        status: 410,
+        json: { detail: "This account was deleted. You can join again with the same email after 7 days." },
+        headers: { "X-Rejoin-From": REJOIN_FROM },
+      });
     }
 
     if (method === "GET" && path === "/me") return route.fulfill({ json: this.signedIn.me });

@@ -8,8 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useNavigate } from "react-router";
 import type { Session } from "@supabase/supabase-js";
-import { api, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
+import { api, setDeletedHandler, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
 import type { AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 
@@ -25,8 +26,15 @@ export interface User {
   google_only: boolean;
 }
 
+/** rejoinFrom: when they can join again with the same email, if the API said. */
+export interface Deleted {
+  rejoinFrom: string | null;
+}
+
 interface AuthCtx {
   user: User | null;
+  /** Set once this person's account is deleted, until someone signs in again. */
+  deleted: Deleted | null;
   loading: boolean; // true while the session is being restored
   login: (email: string, password: string) => Promise<User>;
   /** Returns needsConfirmation=true when the person must click the link in their email first. */
@@ -55,6 +63,8 @@ interface AuthCtx {
   changeEmail: (newEmail: string) => Promise<void>;
   chooseAccountType: (choice: AccountChoice) => Promise<User>;
   logout: () => Promise<void>;
+  /** The account is gone: ends the session on this device and shows when they can join again. */
+  leaveDeleted: (rejoinFrom: string | null) => void;
   refresh: () => Promise<User | null>;
 }
 
@@ -120,6 +130,8 @@ function toUser(me: Me, session: Session): User {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleted, setDeleted] = useState<Deleted | null>(null);
+  const nav = useNavigate();
   // While signInWithGoogle saves a new person's side, the "signed in" event must not show them
   // as someone who still has to choose.
   const settling = useRef(false);
@@ -131,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const u = toUser(await api.me(), session);
+      setDeleted(null);
       setUser(u);
       return u;
     } catch (e) {
@@ -225,6 +238,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw authError(error);
   }, []);
 
+  const leaveDeleted = useCallback(
+    (rejoinFrom: string | null) => {
+      // Pages that need an account send people there themselves (RequireAuth), because this
+      // page change can finish after the sign-out.
+      setDeleted({ rejoinFrom });
+      nav("/account-deleted", { replace: true, state: { rejoinFrom } });
+      supabase.auth.signOut({ scope: "local" }).finally(() => setUser(null));
+    },
+    [nav]
+  );
+  // They deleted this account (maybe on another device), or are joining again too soon.
+  useEffect(() => setDeletedHandler(leaveDeleted), [leaveDeleted]);
+
   const chooseAccountType = useCallback(
     async (choice: AccountChoice) => {
       const res = await api.chooseAccountType(choice);
@@ -280,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       user,
+      deleted,
       loading,
       login,
       register,
@@ -290,10 +317,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeEmail,
       chooseAccountType,
       logout,
+      leaveDeleted,
       refresh,
     }),
     [
       user,
+      deleted,
       loading,
       login,
       register,
@@ -304,6 +333,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeEmail,
       chooseAccountType,
       logout,
+      leaveDeleted,
       refresh,
     ]
   );

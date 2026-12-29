@@ -78,6 +78,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Account
+         * @description Delete the account for good, sign-in included. Being signed in isn't enough: the
+         *     session must have just started with a code from the person's email.
+         */
+        delete: operations["delete_account_api_me_account_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/coach/usage": {
         parameters: {
             query?: never;
@@ -357,28 +378,6 @@ export interface paths {
          */
         post: operations["reassess_api_me_tailored__tailored_id__reassess_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/account": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Account
-         * @description Hard-delete the job seeker: CVs, vectors, assessments, tailored versions, cached AI
-         *     answers, usage, counters, profile and the sign-in itself. Files are removed by the
-         *     worker, so a Storage hiccup can't leave the account half-deleted.
-         */
-        delete: operations["delete_account_api_me_account_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2454,6 +2453,24 @@ export interface operations {
             };
         };
     };
+    delete_account_api_me_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     coach_usage_api_me_coach_usage_get: {
         parameters: {
             query?: never;
@@ -3096,24 +3113,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    delete_account_api_me_account_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

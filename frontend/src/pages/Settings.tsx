@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { DeleteAccountCard } from "@/components/delete-account";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/feedback";
 import { useTheme } from "@/components/theme-provider";
@@ -31,6 +34,7 @@ export default function Settings() {
   const { theme, setTheme } = useTheme();
   const details = useScoringDetails();
   const toast = useToast();
+  const { data: totals } = useQuery({ queryKey: ["overview"], queryFn: api.overview });
 
   return (
     <div className="max-w-[720px] space-y-6">
@@ -70,6 +74,22 @@ export default function Settings() {
           </Row>
         </div>
       </section>
+
+      <DeleteAccountCard>
+        This deletes your workspace with all its roles, every CV you uploaded and its results, and your sign-in.
+        {totals && totals.total_jobs > 0 && (
+          <>
+            {" "}
+            Right now that&apos;s{" "}
+            <strong className="text-foreground">
+              {count(totals.total_jobs, "role", "roles")} and {count(totals.total_candidates, "person", "people")}
+            </strong>
+            .
+          </>
+        )}
+      </DeleteAccountCard>
     </div>
   );
 }
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

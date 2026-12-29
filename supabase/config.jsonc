@@ -300,6 +300,12 @@
           "subject": "Reset your Orbit Talent password",
           "content_path": "./supabase/templates/recovery.html"
         },
+        // Supabase's "magic link" email. Orbit Talent only uses it for the code that confirms
+        // deleting an account, so it has no link.
+        "magic_link": {
+          "subject": "Your code to delete your Orbit Talent account",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
         "email_change": {
           "subject": "Confirm your new Orbit Talent email",
           "content_path": "./supabase/templates/email_change.html"

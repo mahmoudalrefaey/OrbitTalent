@@ -56,3 +56,14 @@ class Profile(Timestamped, Base):
     # date). Empty for hiring teams and for accounts made before the tick box existed.
     cv_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cv_consent_version: Mapped[str | None] = mapped_column(String(10))
+
+
+class DeletedAccount(Base):
+    """Someone who deleted their account and can't join again until `until`, so deleting never
+    resets the free limits. Holds a keyed hash of their email or user id, never the values
+    themselves, and the worker removes it once the wait is over."""
+
+    __tablename__ = "deleted_accounts"
+
+    fingerprint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -26,7 +26,7 @@ from app.services.criteria import _Extracted
 from app.services.tailoring import spans
 from app.services.tailoring.llm import TailorPlan
 from app.services.worker_deps import WorkerDeps
-from tests.conftest import auth, make_token
+from tests.conftest import auth, emailed_code, make_token
 from tests.cvfiles import make_docx, make_pdf
 
 pytestmark = pytest.mark.usefixtures("db_clean")
@@ -440,7 +440,8 @@ def _counts(user_id):
     return owned
 
 
-def test_delete_account_removes_everything(client, me, storage, coach_llm, auth_admin):
+def test_delete_account_removes_everything(client, storage, coach_llm, auth_admin):
+    me = auth(make_token(account_type="candidate", amr=emailed_code()))
     tailored(client, me, storage, coach_llm)
     uid = client.get("/api/me", headers=me).json()["user_id"]
     assert all(_counts(uid))

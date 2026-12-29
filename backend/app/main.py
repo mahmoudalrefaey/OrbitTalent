@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.errors import REJOIN_HEADER
 from app.core.headers import SecurityHeaders
 from app.core.limits import BodySizeLimit
 from app.core.logging import configure_logging
@@ -38,7 +39,7 @@ def create_app() -> FastAPI:
         allow_credentials=False,  # Bearer tokens, no cookies
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
-        expose_headers=["X-Total-Count"],
+        expose_headers=["X-Total-Count", REJOIN_HEADER],
     )
     app.add_middleware(BodySizeLimit, max_bytes=settings.upload_max_request_bytes)
     # Outermost, so even a 413 or a CORS preflight carries them.

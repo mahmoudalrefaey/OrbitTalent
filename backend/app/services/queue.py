@@ -103,10 +103,16 @@ def enqueue(
     *,
     dedupe_key: str | None = None,
     max_attempts: int = 5,
+    delay: timedelta = timedelta(0),
 ) -> None:
-    """Queue work. With a dedupe_key, does nothing if that key is already queued or running."""
+    """Queue work, to run after `delay`. With a dedupe_key, does nothing if that key is already
+    queued or running."""
     stmt = insert(QueueJob).values(
-        kind=kind, payload=payload, dedupe_key=dedupe_key, max_attempts=max_attempts
+        kind=kind,
+        payload=payload,
+        dedupe_key=dedupe_key,
+        max_attempts=max_attempts,
+        run_after=func.now() + delay,
     )
     if dedupe_key is not None:
         stmt = stmt.on_conflict_do_nothing(

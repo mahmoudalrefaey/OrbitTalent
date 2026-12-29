@@ -199,13 +199,29 @@ a workspace, so no HR route can reach it (tested in `tests/test_coach.py`).
 - **Freemium limits**: `QUOTA_COACH_ASSESSMENTS_PER_MONTH` (5, re-assessments count) and
   `QUOTA_COACH_TAILORINGS_PER_MONTH` (3; retrying a failed run is free), plus the daily AI
   allowance. `GET /api/me/coach/usage` shows them.
-- **Delete my account**: `DELETE /api/me/account` hard-deletes CVs, chunks and vectors,
-  assessments, tailored versions, cached AI answers, usage, counters, the profile and the
-  Supabase sign-in. If the sign-in can't be deleted, nothing is (503). Files are removed by
-  the worker.
 
 PyMuPDF is AGPL-3.0: fine while this repository is public. A closed-source launch needs
 Artifex's commercial licence or a replacement.
+
+## Deleting an account
+
+`DELETE /api/me/account` works for job seekers and hiring teams, and hard-deletes everything
+they own: CVs, chunks and vectors, results, cached AI answers, usage, counters, the profile and
+the Supabase sign-in; for a hiring team also the workspace and its jobs (unless other people
+still use that workspace). If the sign-in can't be deleted, nothing is (503). Files are removed
+by the worker.
+
+Being signed in isn't enough. The access token must come from a session that began in the last
+10 minutes with a code or link from the person's email (`"otp"` in the token's `amr` claim);
+otherwise the answer is 403. The website asks Supabase to email the code, exchanges it for such
+a session, and uses that session for this one call only.
+
+The same person can't join again for 7 days, so deleting never resets the free limits.
+`deleted_accounts` keeps an HMAC of the email and of the user id (keyed with the Supabase secret
+key, so changing that key ends the waits early); the worker removes them when the 7 days are
+over. Until then the API answers 410 with `X-Rejoin-From` instead of creating a profile. That
+also stops a second device, whose token stays valid for up to an hour, from bringing the account
+back.
 
 ## How access works
 

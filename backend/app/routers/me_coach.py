@@ -1,5 +1,5 @@
 """Job seeker CV coach: my CVs, assessments against pasted job descriptions, text-only
-tailoring with a highlighted preview, export, and account deletion.
+tailoring with a highlighted preview, and export.
 
 Every query is scoped to the signed-in user's id (CandidateContext), so another user's ids
 return 404. None of these rows has a workspace, so no HR route can reach them.
@@ -32,13 +32,10 @@ from sqlalchemy import delete, func, select
 from app.core.config import get_settings
 from app.core.errors import conflict, not_found
 from app.models import (
-    AICache,
     Assessment,
     CVDocument,
-    Profile,
     QuotaCounter,
     TailoredCV,
-    UsageRecord,
 )
 from app.routers.hr_candidates import clean_filename
 from app.schemas.base import WaitingOut
@@ -62,7 +59,6 @@ from app.services.candidates import enqueue_object_deletion
 from app.services.convert import ConverterMissing, docx_to_pdf
 from app.services.queue import enqueue
 from app.services.storage import MIME_BY_KIND, Storage, StorageUnavailable, get_storage
-from app.services.supabase_admin import AuthAdmin, get_auth_admin
 from app.services.tailoring import spans
 from app.tenancy import DB, Candidate, CandidateContext
 
@@ -754,39 +750,3 @@ def reassess(
         raise
     db.refresh(a)
     return _a_out(a)
-
-
-# ============================================================================ account
-
-
-@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
-def delete_account(
-    ctx: Candidate,
-    db: DB,
-    admin: Annotated[AuthAdmin, Depends(get_auth_admin)],
-) -> Response:
-    """Hard-delete the job seeker: CVs, vectors, assessments, tailored versions, cached AI
-    answers, usage, counters, profile and the sign-in itself. Files are removed by the
-    worker, so a Storage hiccup can't leave the account half-deleted."""
-    uid = ctx.user_id
-    paths = db.scalars(
-        delete(CVDocument).where(CVDocument.user_id == uid).returning(CVDocument.storage_path)
-    ).all()
-    db.execute(delete(AICache).where(AICache.owner == coach.owner_key(uid)))
-    db.execute(delete(UsageRecord).where(UsageRecord.user_id == uid))
-    db.execute(
-        delete(QuotaCounter).where(QuotaCounter.scope == "user", QuotaCounter.key == str(uid))
-    )
-    db.execute(delete(Profile).where(Profile.user_id == uid))
-    enqueue_object_deletion(db, list(paths))
-    db.flush()
-    try:
-        admin.delete_user(uid)  # before commit: if it fails, nothing is deleted
-    except Exception as exc:
-        log.warning("could not delete auth user: %s", exc)
-        db.rollback()
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="We couldn't delete your account right now. Nothing was removed; try again.",
-        ) from exc
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

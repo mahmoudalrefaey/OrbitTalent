@@ -1,4 +1,4 @@
-from app.models.accounts import Membership, Profile, Workspace
+from app.models.accounts import DeletedAccount, Membership, Profile, Workspace
 from app.models.base import Base
 from app.models.candidates import AICache, Candidate, CVChunk, CVDocument, ScoreRun
 from app.models.coach import Assessment, TailoredCV
@@ -15,6 +15,7 @@ __all__ = [
     "CVChunk",
     "CVDocument",
     "Candidate",
+    "DeletedAccount",
     "Job",
     "JobCriteria",
     "JobRequirement",

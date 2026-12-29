@@ -1,19 +1,76 @@
 """Profiles and workspaces. The first request from an HR user creates their workspace."""
 
-from datetime import UTC, datetime
+import hashlib
+import hmac
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from app.core.errors import conflict, forbidden
+from app.core.config import get_settings
+from app.core.errors import account_deleted, conflict, forbidden
 from app.core.security import AccountType, Principal
-from app.models import Membership, Profile, Workspace
+from app.models import (
+    AICache,
+    CVDocument,
+    DeletedAccount,
+    Membership,
+    Profile,
+    QuotaCounter,
+    UsageRecord,
+    Workspace,
+)
+from app.services import coach
+from app.services.candidates import enqueue_object_deletion
+from app.services.queue import enqueue
+from app.services.worker_deps import WorkerDeps
+
+# After deleting an account, how long before the same person can join again.
+REJOIN_AFTER = timedelta(days=7)
+FORGET_DELETED = "forget_deleted_accounts"
 
 
 def _default_workspace_name(email: str | None) -> str:
     local = (email or "").split("@")[0].strip()
     return f"{local}'s workspace"[:120] if local else "My workspace"
+
+
+def _fingerprints(user_id: UUID, email: str | None) -> list[str]:
+    """Keyed, so nobody can find out whose they are by hashing a list of addresses."""
+    key = get_settings().supabase_secret_key.get_secret_value().encode()
+    parts = [f"user:{user_id}"]
+    if email and email.strip():
+        parts.append(f"email:{email.strip().lower()}")
+    return [hmac.new(key, f"deleted.{p}".encode(), hashlib.sha256).hexdigest() for p in parts]
+
+
+def refuse_if_deleted(db: Session, principal: Principal) -> None:
+    """410 for someone who deleted their account in the last seven days. Also stops a device
+    that is still signed in from bringing the account back."""
+    until = db.scalar(
+        select(func.max(DeletedAccount.until)).where(
+            DeletedAccount.fingerprint.in_(_fingerprints(principal.user_id, principal.email)),
+            DeletedAccount.until > func.now(),
+        )
+    )
+    if until is not None:
+        raise account_deleted(until)
+
+
+def _insert_profile(db: Session, principal: Principal, account_type: AccountType) -> None:
+    created = db.scalar(
+        insert(Profile)
+        .values(user_id=principal.user_id, account_type=account_type, email=principal.email)
+        .on_conflict_do_nothing(index_elements=[Profile.user_id])
+        .returning(Profile.user_id)
+    )
+    # Check after inserting: the insert waits for a deletion that is still running, so its
+    # result is visible here. The error rolls the new profile back.
+    if created is not None:
+        refuse_if_deleted(db, principal)
 
 
 def claim_account_type(
@@ -22,11 +79,7 @@ def claim_account_type(
     """Record the user's one-time account type choice, and a job seeker's agreement to how
     their CV is used. The profile primary key serialises concurrent attempts, so two quick
     requests can never set two different types."""
-    db.execute(
-        insert(Profile)
-        .values(user_id=principal.user_id, account_type=account_type, email=principal.email)
-        .on_conflict_do_nothing(index_elements=[Profile.user_id])
-    )
+    _insert_profile(db, principal, account_type)
     profile = db.get(Profile, principal.user_id, with_for_update=True)
     assert profile is not None
     if profile.account_type != account_type:
@@ -42,15 +95,7 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
     if principal.account_type is None:
         raise forbidden("Choose whether you are hiring or job hunting first.")
 
-    db.execute(
-        insert(Profile)
-        .values(
-            user_id=principal.user_id,
-            account_type=principal.account_type,
-            email=principal.email,
-        )
-        .on_conflict_do_nothing(index_elements=[Profile.user_id])
-    )
+    _insert_profile(db, principal, principal.account_type)
     # Lock the row: a concurrent first request waits here, then sees the workspace we create.
     profile = db.get(Profile, principal.user_id, with_for_update=True)
     assert profile is not None
@@ -83,3 +128,58 @@ def get_membership(db: Session, principal: Principal, workspace_id: int) -> Memb
             Membership.workspace_id == workspace_id, Membership.user_id == principal.user_id
         )
     )
+
+
+def delete_account_data(db: Session, principal: Principal) -> datetime:
+    """Remove everything a person owns: a job seeker's CVs and results, or a hiring team's
+    workspace with its jobs and CVs. Related rows (chunks, assessments, candidates, scores,
+    usage) go with them. Files are removed by the worker, so a Storage hiccup can't leave the
+    account half-deleted. A workspace that other people still use stays. Returns when the
+    person can join again."""
+    user_id = principal.user_id
+    mine, others = aliased(Membership), aliased(Membership)
+    workspaces = db.scalars(
+        select(mine.workspace_id).where(
+            mine.user_id == user_id,
+            ~exists().where(others.workspace_id == mine.workspace_id, others.user_id != user_id),
+        )
+    ).all()
+    paths = db.scalars(
+        delete(CVDocument)
+        .where((CVDocument.user_id == user_id) | CVDocument.workspace_id.in_(workspaces))
+        .returning(CVDocument.storage_path)
+    ).all()
+    enqueue_object_deletion(db, list(paths))
+    owners = [coach.owner_key(user_id), *(f"ws:{w}" for w in workspaces)]
+    db.execute(delete(AICache).where(AICache.owner.in_(owners)))
+    db.execute(delete(UsageRecord).where(UsageRecord.user_id == user_id))
+    db.execute(
+        delete(QuotaCounter).where(
+            ((QuotaCounter.scope == "user") & (QuotaCounter.key == str(user_id)))
+            | (
+                (QuotaCounter.scope == "workspace")
+                & QuotaCounter.key.in_([str(w) for w in workspaces])
+            )
+        )
+    )
+    db.execute(delete(Profile).where(Profile.user_id == user_id))
+    db.execute(delete(Membership).where(Membership.user_id == user_id))
+    db.execute(delete(Workspace).where(Workspace.id.in_(workspaces)))
+    stmt = insert(DeletedAccount).values(
+        [
+            {"fingerprint": f, "until": func.now() + REJOIN_AFTER}
+            for f in _fingerprints(user_id, principal.email)
+        ]
+    )
+    until = db.scalars(
+        stmt.on_conflict_do_update(
+            index_elements=[DeletedAccount.fingerprint], set_={"until": stmt.excluded.until}
+        ).returning(DeletedAccount.until)
+    ).all()
+    enqueue(db, FORGET_DELETED, {}, max_attempts=10, delay=REJOIN_AFTER)
+    db.flush()
+    return until[0]
+
+
+def forget_deleted(db: Session, _payload: dict[str, Any], _deps: WorkerDeps) -> None:
+    db.execute(delete(DeletedAccount).where(DeletedAccount.until <= func.now()))
