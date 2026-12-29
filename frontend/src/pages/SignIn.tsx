@@ -18,7 +18,7 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
 import { ResendConfirmation } from "@/components/confirm-email";
-import { PrivacyLink } from "@/components/cv-consent";
+import { PrivacyFooter } from "@/components/cv-consent";
 import { GoogleButton } from "@/components/google-button";
 import { errorText } from "@/lib/utils";
 
@@ -292,9 +292,7 @@ export default function SignIn() {
                 Sign up
               </Link>
             </p>
-            <p className="mt-3 text-center text-sm">
-              <PrivacyLink>Privacy</PrivacyLink>
-            </p>
+            <PrivacyFooter />
           </motion.div>
         </div>
       </div>

@@ -7,8 +7,6 @@ interface Props {
   text: "signin_with" | "signup_with";
   /** Google's answer, and the one-time code it was asked with. */
   onToken: (credential: string, code: string) => void;
-  /** Set while something is still missing: pressing the button calls this instead of Google. */
-  askFirst?: () => void;
   /** True while the page is signing the person in. */
   busy?: boolean;
 }
@@ -26,7 +24,7 @@ export function GoogleButton(props: Props) {
   return <LiveButton {...props} />;
 }
 
-function LiveButton({ text, onToken, askFirst, busy }: Props) {
+function LiveButton({ text, onToken, busy }: Props) {
   const { theme } = useTheme();
   const place = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -92,17 +90,7 @@ function LiveButton({ text, onToken, askFirst, busy }: Props) {
         <div
           ref={place}
           style={{ colorScheme: "light", visibility: busy ? "hidden" : undefined }}
-          {...(askFirst ? { inert: "" } : {})}
         />
-        {askFirst && google && !busy && (
-          <button
-            type="button"
-            onClick={askFirst}
-            aria-label={text === "signup_with" ? "Sign up with Google" : "Sign in with Google"}
-            style={{ width }}
-            className="absolute inset-y-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          />
-        )}
         {busy && (
           <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-body text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Signing you in…

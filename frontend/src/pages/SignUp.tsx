@@ -26,7 +26,7 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
 import { ResendConfirmation } from "@/components/confirm-email";
-import { CvConsent, PrivacyLink } from "@/components/cv-consent";
+import { CvConsent, PrivacyFooter } from "@/components/cv-consent";
 import { GoogleButton } from "@/components/google-button";
 import { useToast } from "@/components/toast";
 import { choiceOf } from "@/lib/privacy";
@@ -102,7 +102,7 @@ export default function SignUp() {
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
 
-  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>(
+  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean; password?: boolean }>(
     {}
   );
   const [emailConflict, setEmailConflict] = useState(false);
@@ -129,7 +129,6 @@ export default function SignUp() {
   }
 
   async function handleGoogle(credential: string, code: string) {
-    if (mustAgree) return askToAgree();
     setFormError(null);
     setWithGoogle(true);
     leaving.current = true;
@@ -165,14 +164,16 @@ export default function SignUp() {
       ? "Use at least 8 characters"
       : null;
 
+  const nameGiven = !!name.trim();
+  const showNameError = touched.name && !nameGiven;
   const showEmailError =
     (touched.email && emailError) || (emailConflict ? "This email is already in use" : null);
   const showPasswordError = touched.password && passwordError;
 
-  const canContinue = emailValid && passwordLongEnough;
+  const canContinue = nameGiven && emailValid && passwordLongEnough;
 
   function goToStep2() {
-    setTouched({ email: true, password: true });
+    setTouched({ name: true, email: true, password: true });
     setFormError(null);
     if (!canContinue) return;
     if (mustAgree) return askToAgree();
@@ -378,22 +379,9 @@ export default function SignUp() {
                           ))}
                         </div>
                       </fieldset>
-                      {accountType === "candidate" && (
-                        <CvConsent
-                          ref={agreeRef}
-                          checked={agreed}
-                          onChange={setAgreed}
-                          missing={agreementMissing}
-                        />
-                      )}
                     </div>
 
-                    <GoogleButton
-                      text="signup_with"
-                      onToken={handleGoogle}
-                      askFirst={mustAgree ? askToAgree : undefined}
-                      busy={withGoogle}
-                    />
+                    <GoogleButton text="signup_with" onToken={handleGoogle} busy={withGoogle} />
 
                     <form
                       onSubmit={(e) => {
@@ -405,12 +393,7 @@ export default function SignUp() {
                     >
                       {/* Name */}
                       <div className="space-y-1.5">
-                        <Label htmlFor="name">
-                          Name{" "}
-                          <span className="font-normal text-muted-foreground">
-                            (optional)
-                          </span>
-                        </Label>
+                        <Label htmlFor="name">Name</Label>
                         <div className="relative">
                           <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                           <Input
@@ -421,8 +404,18 @@ export default function SignUp() {
                             className="pl-9"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
+                            onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                            required
+                            aria-invalid={!!showNameError}
+                            aria-describedby={showNameError ? "name-error" : undefined}
                           />
                         </div>
+                        {showNameError && (
+                          <p id="name-error" className="flex items-center gap-1.5 text-xs text-danger">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            Name is required
+                          </p>
+                        )}
                       </div>
 
                       {/* Email */}
@@ -559,6 +552,10 @@ export default function SignUp() {
                           )}
                         </AnimatePresence>
                       </div>
+
+                      {accountType === "candidate" && (
+                        <CvConsent ref={agreeRef} checked={agreed} onChange={setAgreed} problem={agreementMissing ? "Tick this box to continue." : null} />
+                      )}
 
                       <Button
                         type="submit"
@@ -707,11 +704,7 @@ export default function SignUp() {
                 Sign in
               </Link>
             </p>
-            {accountType === "hr" && (
-              <p className="mt-3 text-center text-sm">
-                <PrivacyLink>How we handle your data and the CVs you upload</PrivacyLink>
-              </p>
-            )}
+            {accountType === "hr" && <PrivacyFooter />}
             </>
             )}
           </motion.div>

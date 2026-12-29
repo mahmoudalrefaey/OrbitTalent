@@ -5,7 +5,7 @@ import type { AccountType } from "@/api/client";
 import { homeFor, useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CvConsent, PrivacyLink } from "@/components/cv-consent";
+import { CvConsent, PrivacyFooter } from "@/components/cv-consent";
 import { InlineAlert } from "@/components/feedback";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Logo } from "@/components/logo";
@@ -28,8 +28,11 @@ export default function Welcome() {
   // While a choice is being saved, choose() decides where to go next.
   if (!user.needs_account_type && !busy) return <Navigate to={homeFor(user)} replace />;
 
+  // People who came with Google agreed when they signed in with it.
+  const mustAgree = !user.google_only;
+
   async function choose(t: AccountType) {
-    if (t === "candidate" && !agreed) {
+    if (t === "candidate" && mustAgree && !agreed) {
       setAgreementMissing(true);
       agreeRef.current?.focus();
       return;
@@ -69,13 +72,10 @@ export default function Welcome() {
               <o.icon className="h-6 w-6 text-primary" aria-hidden />
               <h2 className="text-title-sm text-foreground">{o.title}</h2>
               <p className="text-body text-muted-foreground">{o.body}</p>
-              <div className="flex-1">
-                {o.t === "candidate" ? (
-                  <CvConsent ref={agreeRef} checked={agreed} onChange={setAgreed} missing={agreementMissing} />
-                ) : (
-                  <p className="text-caption">
-                    <PrivacyLink>How we handle your data and the CVs you upload</PrivacyLink>
-                  </p>
+              {/* The box sits just above its button. */}
+              <div className="mt-auto">
+                {o.t === "candidate" && mustAgree && (
+                  <CvConsent ref={agreeRef} checked={agreed} onChange={setAgreed} problem={agreementMissing ? "Tick this box to continue." : null} />
                 )}
               </div>
               <Button
@@ -89,6 +89,7 @@ export default function Welcome() {
             </Card>
           ))}
         </div>
+        <PrivacyFooter />
       </div>
     </main>
   );

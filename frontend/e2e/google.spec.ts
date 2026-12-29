@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { JOB_SEEKER, PASSWORD, RECRUITER, expect, test } from "./support/backend";
 
-const AGREEMENT = /I'm 18 or older, and I agree that Orbit Talent stores my CV in Ireland/;
-/** The button people can press: Google's own, or the one that first asks for the tick. */
-const google = (page: Page) =>
-  page.getByRole("button", { name: /with Google$/ }).and(page.locator(":not([inert] *)"));
+const AGREEMENT = /^I'm 18 or older and agree to the privacy policy[^,]*$/;
+const google = (page: Page) => page.getByRole("button", { name: /with Google$/ });
 
 /** Every address the page showed, to catch a flash of the wrong one. */
 function visited(page: Page): string[] {
@@ -15,15 +13,10 @@ function visited(page: Page): string[] {
 }
 
 test.describe("signing up with Google", () => {
-  test("a job hunter ticks the box, then lands in the CV coach", async ({ page, backend }) => {
+  test("a job hunter goes straight to the CV coach, without the tick box", async ({ page, backend }) => {
     const paths = visited(page);
     await page.goto("/signup?as=candidate");
-    await google(page).click();
-    await expect(page.getByText("Tick this box to continue.")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: AGREEMENT })).toBeFocused();
-    expect(backend.signedIn).toBeNull();
-
-    await page.getByRole("checkbox", { name: AGREEMENT }).check();
+    await expect(page.getByRole("checkbox", { name: AGREEMENT })).not.toBeChecked();
     await google(page).click();
     await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
     expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-29" }]);
@@ -43,7 +36,6 @@ test.describe("signing up with Google", () => {
   test("an email that already has a hiring account opens that account, and says so", async ({ page, backend }) => {
     backend.google = RECRUITER;
     await page.goto("/signup?as=candidate");
-    await page.getByRole("checkbox", { name: AGREEMENT }).check();
     await google(page).click();
     await expect(page).toHaveURL("/app");
     await expect(page.getByText("This email already has a hiring account, so we signed you in there.")).toBeVisible();
@@ -60,16 +52,13 @@ test.describe("signing in with Google", () => {
     expect(backend.accountTypeChoices).toEqual([]);
   });
 
-  test("a new person is asked which side they're on, and job hunters tick the box", async ({ page, backend }) => {
+  test("a new person is only asked which side they're on", async ({ page, backend }) => {
     await page.goto("/signin");
     await google(page).click();
     await expect(page).toHaveURL("/welcome");
-    const hunting = page.getByRole("button", { name: "Continue as a job hunter" });
-    await hunting.click();
-    await expect(page.getByText("Tick this box to continue.")).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([]);
-    await page.getByRole("checkbox", { name: AGREEMENT }).check();
-    await hunting.click();
+    await expect(page.getByRole("button", { name: "Continue as a job hunter" })).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue as a job hunter" }).click();
     await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
     expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-29" }]);
   });

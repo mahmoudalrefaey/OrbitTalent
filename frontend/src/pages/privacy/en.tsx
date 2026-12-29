@@ -37,13 +37,13 @@ export const en: Notice = {
       body: [
         {
           rows: [
-            ["Your account", "Your email address, your name if you give it, and your password, stored in a scrambled form that can't be turned back into the password. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
+            ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
           ],
         },
-        { p: "We need an email address to open an account, and a CV to check one. The rest is up to you." },
+        { p: "We need your name and an email address to open an account, and a CV to check one. The rest is up to you." },
         { p: "A CV can hold sensitive details, such as religion or health. We don't need them, and it's better to leave them out." },
       ],
     },
@@ -54,7 +54,7 @@ export const en: Notice = {
         {
           rows: [
             ["To run your account", "We need the data to give you the service you asked for (a contract). That includes account emails, such as the one that confirms your address. We don't send newsletters."],
-            ["To check and tailor a job seeker's CV", "You agree to this by ticking a box when you join (consent). You can take it back at any time by deleting your CVs or your account, or by writing to us. That doesn't undo what was done before."],
+            ["To check and tailor a job seeker's CV", "You agree to this when you join (consent). You can take it back at any time by deleting your CVs or your account, or by writing to us. That doesn't undo what was done before."],
             ["To keep the service safe and working", "We have a fair reason to stop misuse and fix faults (legitimate interest). Usage limits and technical logs are there for this."],
           ],
         },
