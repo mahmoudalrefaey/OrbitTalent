@@ -1,7 +1,13 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.core.security import DETAIL_MAX, tidy
+
+# A name, role or company as someone typed it: one tidy line.
+OptionalDetail = Annotated[str, AfterValidator(tidy), Field(max_length=DETAIL_MAX)]
+Detail = Annotated[OptionalDetail, StringConstraints(min_length=1)]
 
 
 class Out(BaseModel):

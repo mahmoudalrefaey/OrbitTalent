@@ -104,6 +104,10 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
         raise forbidden("Your account type doesn't match your session. Sign in again.")
     if principal.email and profile.email != principal.email:
         profile.email = principal.email
+    if profile.name is None and principal.name:
+        profile.name = principal.name
+    if profile.job_title is None and principal.job_title and profile.account_type == "hr":
+        profile.job_title = principal.job_title
     if (
         profile.account_type == "candidate"
         and profile.cv_consent_at is None
@@ -113,7 +117,7 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
         profile.cv_consent_version = principal.cv_consent.version
 
     if profile.account_type == "hr" and profile.default_workspace_id is None:
-        workspace = Workspace(name=_default_workspace_name(principal.email))
+        workspace = Workspace(name=principal.company or _default_workspace_name(principal.email))
         db.add(workspace)
         db.flush()
         db.add(Membership(workspace_id=workspace.id, user_id=principal.user_id, role="admin"))

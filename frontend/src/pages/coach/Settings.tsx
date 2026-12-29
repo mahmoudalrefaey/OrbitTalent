@@ -1,19 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useAuth } from "@/context/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/misc";
 import { PageHeader } from "@/components/feedback";
 import { DeleteAccountCard } from "@/components/delete-account";
+import { AppearanceCard, DevicesCard, YourDataCard } from "@/components/settings-cards";
 import { SignInDetailsCard } from "@/components/sign-in-details";
+import { YourDetailsCard } from "@/components/your-details";
 
-export default function Account() {
-  const { user } = useAuth();
+export default function Settings() {
   const { data: usage } = useQuery({ queryKey: ["coach-usage"], queryFn: api.coachUsage });
 
   return (
-    <div className="space-y-8">
-      <PageHeader title="Account" description={user?.email} />
+    <div className="max-w-[720px] space-y-6">
+      <PageHeader title="Settings" description="Your account, and how Orbit Talent works for you." />
+
+      <YourDetailsCard />
+      <SignInDetailsCard />
+      <DevicesCard />
+      <AppearanceCard />
 
       {usage && (
         <Card>
@@ -28,7 +33,9 @@ export default function Account() {
         </Card>
       )}
 
-      <SignInDetailsCard />
+      <YourDataCard>
+        One ZIP file with your account details, your CVs, every assessment and every tailored version.
+      </YourDataCard>
 
       <DeleteAccountCard>
         This deletes your CVs, every assessment and tailored version, and your sign-in.

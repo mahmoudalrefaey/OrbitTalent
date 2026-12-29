@@ -203,6 +203,15 @@ export const api = {
 
   // --- Account ---
   me: () => req<Me>("/me"),
+  updateMe: (patch: { name?: string; job_title?: string }) =>
+    req<Me>("/me", { method: "PATCH", body: json(patch) }),
+  renameCompany: (name: string) =>
+    req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
+  /** A ZIP with everything Orbit Talent keeps about the signed-in person. */
+  downloadMyData: async () => {
+    const { blob: b } = await blob("/me/export");
+    saveBlob(b, "orbit-talent-data.zip");
+  },
   chooseAccountType: (choice: AccountChoice) =>
     req<{ account_type: AccountType; refresh_session: boolean }>("/me/account-type", {
       method: "POST",

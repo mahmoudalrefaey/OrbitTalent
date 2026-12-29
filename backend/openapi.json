@@ -73,6 +73,70 @@
             "HTTPBearer": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Update Me",
+        "operationId": "update_me_api_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/export": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Export My Data",
+        "description": "A ZIP with everything we keep about the signed-in person.",
+        "operationId": "export_my_data_api_me_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/me/account-type": {
@@ -5714,6 +5778,14 @@
             ],
             "title": "Email"
           },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
           "account_type": {
             "anyOf": [
               {
@@ -5748,11 +5820,33 @@
         "required": [
           "user_id",
           "email",
+          "name",
+          "job_title",
           "account_type",
           "needs_account_type",
           "workspace"
         ],
         "title": "MeOut"
+      },
+      "MePatch": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "default": ""
+          },
+          "job_title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Job Title",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "MePatch",
+        "description": "Leave a field out to keep it as it is."
       },
       "Overview": {
         "properties": {

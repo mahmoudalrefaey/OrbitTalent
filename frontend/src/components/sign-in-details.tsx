@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useAuth } from "@/context/auth";
 import { supabase } from "@/lib/supabase";
+import { ChangePassword } from "@/components/change-password";
 import { InlineAlert } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { Label } from "@/components/ui/misc";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Sign-in details: change the email address or reset the password, for people who have one. */
+/** Sign-in details: the email address and the password. */
 export function SignInDetailsCard() {
   const { user } = useAuth();
   if (!user?.google_only) return <EmailDetails />;
@@ -20,9 +21,18 @@ export function SignInDetailsCard() {
         <CardTitle>Sign-in details</CardTitle>
         <CardDescription>
           You sign in with Google, as <strong className="text-foreground">{user.email}</strong>.
-          Your password is with Google, so there&apos;s nothing to change here.
+          If you&apos;d like another way in, you can also set a password for Orbit Talent.
         </CardDescription>
       </CardHeader>
+      <CardContent>
+        <Link
+          to="/forgot-password"
+          state={{ email: user.email }}
+          className="text-sm font-medium text-link underline-offset-4 hover:underline"
+        >
+          Set a password by email
+        </Link>
+      </CardContent>
     </Card>
   );
 }
@@ -99,7 +109,7 @@ function EmailDetails() {
               id="new-email"
               type="email"
               autoComplete="email"
-              placeholder="you@company.com"
+              placeholder={user?.account_type === "hr" ? "you@company.com" : "you@example.com"}
               className="max-w-sm"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -121,15 +131,8 @@ function EmailDetails() {
             Change email
           </Button>
         </form>
-        <div className="border-t border-border pt-4 text-sm text-muted-foreground">
-          Want a new password?{" "}
-          <Link
-            to="/forgot-password"
-            state={{ email: current }}
-            className="font-medium text-link underline-offset-4 hover:underline"
-          >
-            Reset it by email
-          </Link>
+        <div className="border-t border-border pt-6">
+          <ChangePassword />
         </div>
       </CardContent>
     </Card>

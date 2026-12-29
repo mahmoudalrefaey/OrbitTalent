@@ -34,7 +34,7 @@ const NewAssessment = lazy(() => import("@/pages/coach/NewAssessment"));
 const Assessments = lazy(() => import("@/pages/coach/Assessments"));
 const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
 const TailorEditor = lazy(() => import("@/pages/coach/TailorEditor"));
-const Account = lazy(() => import("@/pages/coach/Account"));
+const CoachSettings = lazy(() => import("@/pages/coach/Settings"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const EmailChanged = lazy(() => import("@/pages/EmailChanged"));
@@ -99,7 +99,9 @@ export default function App() {
           <Route path="assessments" element={<Assessments />} />
           <Route path="assessments/:assessmentId" element={<AssessmentResult />} />
           <Route path="tailored/:tailoredId" element={<TailorEditor />} />
-          <Route path="account" element={<Account />} />
+          <Route path="settings" element={<CoachSettings />} />
+          {/* Its name before December 2026. */}
+          <Route path="account" element={<Navigate to="/me/settings" replace />} />
         </Route>
       </Route>
 

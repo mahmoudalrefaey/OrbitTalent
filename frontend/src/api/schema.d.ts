@@ -58,6 +58,27 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Update Me */
+        patch: operations["update_me_api_me_patch"];
+        trace?: never;
+    };
+    "/api/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export My Data
+         * @description A ZIP with everything we keep about the signed-in person.
+         */
+        get: operations["export_my_data_api_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -1845,11 +1866,31 @@ export interface components {
             user_id: string;
             /** Email */
             email: string | null;
+            /** Name */
+            name: string;
+            /** Job Title */
+            job_title: string;
             /** Account Type */
             account_type: ("hr" | "candidate") | null;
             /** Needs Account Type */
             needs_account_type: boolean;
             workspace: components["schemas"]["WorkspaceOut"] | null;
+        };
+        /**
+         * MePatch
+         * @description Leave a field out to keep it as it is.
+         */
+        MePatch: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Job Title
+             * @default
+             */
+            job_title: string;
         };
         /** Overview */
         Overview: {
@@ -2417,6 +2458,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeOut"];
                 };
+            };
+        };
+    };
+    update_me_api_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_my_data_api_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -37,7 +37,7 @@ export const en: Notice = {
       body: [
         {
           rows: [
-            ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
+            ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. Hiring teams can add their role and company. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
@@ -111,7 +111,7 @@ export const en: Notice = {
         {
           rows: [
             ["A job seeker deletes a CV", "Its file, text and results go. Answers we saved from the AI stay until you delete your account."],
-            ["A job seeker deletes their account", "Everything goes: CVs, results, saved AI answers, usage and your sign-in. You can do this on your Account page."],
+            ["A job seeker deletes their account", "Everything goes: CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
             ["A hiring team deletes a person or a job", "The CV's file, text and results go. Answers we saved from the AI stay until the hiring account is deleted."],
             ["A hiring team deletes its account", "Everything goes: jobs, uploaded CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
           ],
@@ -126,7 +126,7 @@ export const en: Notice = {
       body: [
         {
           points: [
-            "To see your data and get a copy of it, also in a form you can take elsewhere.",
+            "To see your data and get a copy of it, also in a form you can take elsewhere. Settings has a button to download it.",
             "To correct it, or to delete it.",
             "To stop or limit how we use it.",
             "To take back your agreement about your CV.",

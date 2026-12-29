@@ -35,6 +35,7 @@ export const JOB_SEEKER: Account = {
   me: makeMe({
     user_id: "00000000-0000-4000-8000-000000000002",
     email: "omar@example.com",
+    name: "Omar Test",
     account_type: "candidate",
     workspace: null,
   }),
@@ -48,6 +49,7 @@ export const newcomer = (): Account => ({
   me: makeMe({
     user_id: "00000000-0000-4000-8000-000000000003",
     email: "nour@example.com",
+    name: "Nour Test",
     account_type: null,
     needs_account_type: true,
     workspace: null,
@@ -106,6 +108,17 @@ export class MockBackend {
   resetRequests: string[] = [];
   /** New addresses the signed-in person asked to change to (pending confirmation). */
   emailChanges: string[] = [];
+  /** The signed-in person's password; changing it in Settings changes this. */
+  password = PASSWORD;
+  /** Which sign-outs were asked for: "local", "others" or "global". */
+  signOuts: (string | null)[] = [];
+  /** The next sign-out fails, as when the connection drops. */
+  signOutFails = false;
+  /** What was saved in Settings. */
+  detailChanges: Record<string, string>[] = [];
+  /** Downloads of a person's data. */
+  exports = 0;
+  exportFails = false;
   /** Addresses a code was emailed to. */
   codesSent: string[] = [];
   /** Accounts deleted for good. */
@@ -142,7 +155,7 @@ export class MockBackend {
     if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
       const { email, password } = req.postDataJSON() as { email: string; password: string };
       const account = this.accounts.find((a) => a.email === email);
-      if (!account || password !== PASSWORD) {
+      if (!account || password !== this.password) {
         return route.fulfill({
           status: 400,
           json: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" },
@@ -194,14 +207,36 @@ export class MockBackend {
       return route.fulfill({ json: this.session(account, "otp") });
     }
     if (req.method() === "PUT" && url.pathname === "/auth/v1/user" && this.signedIn) {
-      const { email } = req.postDataJSON() as { email?: string };
+      const { email, password, current_password } = req.postDataJSON() as Record<string, string | undefined>;
       if (email) this.emailChanges.push(email);
+      if (password) {
+        // As Supabase answers with "Require current password when changing password" on.
+        const problem =
+          current_password !== this.password
+            ? { status: 400, code: "current_password_invalid" }
+            : password === current_password
+              ? { status: 422, code: "same_password" }
+              : null;
+        if (problem) {
+          return route.fulfill({
+            status: problem.status,
+            json: { code: problem.status, error_code: problem.code, msg: "Current password required when setting new password." },
+          });
+        }
+        this.password = password;
+      }
       return route.fulfill({ json: authUser(this.signedIn, this.emailChanges.at(-1)) });
     }
     if (url.pathname === "/auth/v1/user" && this.signedIn)
       return route.fulfill({ json: authUser(this.signedIn, this.emailChanges.at(-1)) });
     if (url.pathname === "/auth/v1/logout") {
-      this.signedIn = null;
+      if (this.signOutFails) {
+        this.signOutFails = false;
+        return route.fulfill({ status: 500, json: { code: 500, msg: "Something broke" } });
+      }
+      const scope = url.searchParams.get("scope");
+      this.signOuts.push(scope);
+      if (scope !== "others") this.signedIn = null;
       return route.fulfill({ status: 204, body: "" });
     }
     return this.miss(route);
@@ -263,6 +298,23 @@ export class MockBackend {
     }
 
     if (method === "GET" && path === "/me") return route.fulfill({ json: this.signedIn.me });
+    if (method === "PATCH" && (path === "/me" || path === "/hr/workspace")) {
+      const change = req.postDataJSON() as Record<string, string>;
+      this.detailChanges.push(change);
+      const me = this.signedIn.me;
+      this.signedIn = {
+        ...this.signedIn,
+        me: path === "/me" ? { ...me, ...change } : { ...me, workspace: { ...me.workspace!, ...change } },
+      };
+      return route.fulfill({ json: path === "/me" ? this.signedIn.me : this.signedIn.me.workspace });
+    }
+    if (method === "GET" && path === "/me/export") {
+      if (this.exportFails) {
+        return route.fulfill({ status: 503, json: { detail: "We couldn't collect your files right now. Please try again shortly." } });
+      }
+      this.exports++;
+      return route.fulfill({ contentType: "application/zip", body: "PK" });
+    }
 
     if (method === "POST" && path === "/me/account-type") {
       const choice = req.postDataJSON() as { account_type: AccountType; cv_consent?: string };

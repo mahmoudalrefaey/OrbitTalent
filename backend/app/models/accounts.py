@@ -49,6 +49,10 @@ class Profile(Timestamped, Base):
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     account_type: Mapped[str] = mapped_column(String(16), nullable=False)
     email: Mapped[str | None] = mapped_column(String(320))
+    # Kept here, not in the sign-in, because Google may write its own name there again. Empty
+    # until their first visit; a hiring team's own role is "" once they clear it.
+    name: Mapped[str | None] = mapped_column(String(120))
+    job_title: Mapped[str | None] = mapped_column(String(120))
     default_workspace_id: Mapped[int | None] = mapped_column(
         ForeignKey("workspaces.id", ondelete="SET NULL")
     )

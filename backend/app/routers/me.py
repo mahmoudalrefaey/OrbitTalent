@@ -4,19 +4,23 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.errors import REJOIN_HEADER, forbidden
 from app.core.security import CONSENT_VERSION, AccountType, Principal
-from app.models import Membership, Workspace
-from app.schemas.base import Out
+from app.models import Membership, Profile, Workspace
+from app.schemas.base import Detail, OptionalDetail, Out
+from app.services import export, quotas
 from app.services.accounts import (
     claim_account_type,
     delete_account_data,
     ensure_profile,
     refuse_if_deleted,
 )
+from app.services.storage import Storage, StorageUnavailable, get_storage
 from app.services.supabase_admin import AuthAdmin, get_auth_admin
 from app.tenancy import DB, get_principal
 
@@ -37,10 +41,20 @@ class WorkspaceOut(Out):
 class MeOut(Out):
     user_id: UUID
     email: str | None
+    name: str
+    # A hiring team member's own role, such as Recruiter. Empty if not given.
+    job_title: str
     account_type: AccountType | None
     # True until the user has chosen "I'm hiring" or "I'm job hunting" (e.g. after Google sign-in).
     needs_account_type: bool
     workspace: WorkspaceOut | None
+
+
+class MePatch(BaseModel):
+    """Leave a field out to keep it as it is."""
+
+    name: Detail = ""
+    job_title: OptionalDetail = ""
 
 
 class AccountTypeIn(BaseModel):
@@ -68,11 +82,16 @@ def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> 
         return MeOut(
             user_id=principal.user_id,
             email=principal.email,
+            name=principal.name,
+            job_title="",
             account_type=None,
             needs_account_type=True,
             workspace=None,
         )
-    profile = ensure_profile(db, principal)
+    return _me_out(db, principal, ensure_profile(db, principal))
+
+
+def _me_out(db: Session, principal: Principal, profile: Profile) -> MeOut:
     workspace = None
     if profile.default_workspace_id is not None:
         row = db.execute(
@@ -88,9 +107,57 @@ def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> 
     return MeOut(
         user_id=principal.user_id,
         email=principal.email,
+        name=profile.name or "",
+        job_title=profile.job_title or "",
         account_type=principal.account_type,
         needs_account_type=False,
         workspace=workspace,
+    )
+
+
+@router.patch("", response_model=MeOut)
+def update_me(
+    body: MePatch, principal: Annotated[Principal, Depends(get_principal)], db: DB
+) -> MeOut:
+    profile = ensure_profile(db, principal)
+    if "name" in body.model_fields_set:
+        profile.name = body.name
+    if "job_title" in body.model_fields_set:
+        if profile.account_type != "hr":
+            raise forbidden("Only hiring teams have a role here.")
+        profile.job_title = body.job_title
+    return _me_out(db, principal, profile)
+
+
+@router.get("/export", response_class=StreamingResponse)
+def export_my_data(
+    principal: Annotated[Principal, Depends(get_principal)],
+    db: DB,
+    storage: Annotated[Storage, Depends(get_storage)],
+) -> StreamingResponse:
+    """A ZIP with everything we keep about the signed-in person."""
+    profile = ensure_profile(db, principal)
+    limit = [quotas.export_limit(str(principal.user_id))]
+    quotas.consume(limit)
+    try:
+        file, size = export.build(db, storage, profile)
+    except StorageUnavailable as exc:
+        quotas.refund(limit)
+        log.warning("storage unavailable: %s", exc)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="We couldn't collect your files right now. Please try again shortly.",
+        ) from exc
+    except BaseException:
+        quotas.refund(limit)
+        raise
+    return StreamingResponse(
+        export.chunks(file),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{export.FILENAME}"',
+            "Content-Length": str(size),
+        },
     )
 
 
