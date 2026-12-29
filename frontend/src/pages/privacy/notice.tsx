@@ -24,7 +24,6 @@ function Out({ href, children }: { href: string; children: string }) {
 }
 
 export const MAIL = <Out href="mailto:hello@orbit-talent.com">hello@orbit-talent.com</Out>;
-export const REGULATOR = <Out href="https://pdpc.gov.eg">pdpc.gov.eg</Out>;
 export const geminiTerms = (text: string) => (
   <a
     href="https://ai.google.dev/gemini-api/terms"

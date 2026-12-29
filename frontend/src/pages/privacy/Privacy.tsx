@@ -30,7 +30,7 @@ function Body({ block }: { block: Block }) {
   );
 }
 
-/** The privacy notice, in English and Arabic (Egypt's data law asks for Arabic). */
+/** The privacy notice, in English and Arabic. */
 export default function Privacy() {
   const [params] = useSearchParams();
   const notice = params.get("lang") === "ar" ? ar : en;

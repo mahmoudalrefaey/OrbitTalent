@@ -11,7 +11,7 @@ const show = (url: string) => {
 };
 
 /** What every version of the page has to name, however it's worded. */
-const NAMES = ["Supabase", "Railway", "Cloudflare", "Brevo", "Google", "Gemini", "hello@orbit-talent.com", "pdpc.gov.eg"];
+const NAMES = ["Supabase", "Railway", "Cloudflare", "Brevo", "Google", "Gemini", "hello@orbit-talent.com"];
 
 describe("the privacy page", () => {
   it("says the same things in English and Arabic", () => {
@@ -31,9 +31,10 @@ describe("the privacy page", () => {
     expect(outline("/privacy?lang=ar")).toEqual(english);
   });
 
-  it.each(["/privacy", "/privacy?lang=ar"])("%s names who we are, who receives data and where to complain", (url) => {
+  it.each(["/privacy", "/privacy?lang=ar"])("%s names who we are and who receives data, and sends nobody to a regulator", (url) => {
     const { article } = show(url);
     for (const name of NAMES) expect(article).toHaveTextContent(name);
+    expect(article).not.toHaveTextContent(/pdpc|Data Protection Center|complain|شكوى|مركز حماية البيانات/i);
   });
 
   it("carries the date people agree to at sign-up", () => {

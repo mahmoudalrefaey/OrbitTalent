@@ -1,4 +1,4 @@
-import { MAIL, REGULATOR, geminiTerms, type Notice } from "./notice";
+import { MAIL, geminiTerms, type Notice } from "./notice";
 
 export const en: Notice = {
   lang: "en",
@@ -132,7 +132,6 @@ export const en: Notice = {
           ],
         },
         { p: <>Write to {MAIL} from the email address on your account, if you have one. We answer within 6 working days.</> },
-        { p: <>If our answer doesn't help, you can complain to Egypt's Personal Data Protection Center at {REGULATOR}, or to the data protection authority where you live.</> },
       ],
     },
     {

@@ -1,4 +1,4 @@
-import { MAIL, REGULATOR, geminiTerms, type Notice } from "./notice";
+import { MAIL, geminiTerms, type Notice } from "./notice";
 
 export const ar: Notice = {
   lang: "ar",
@@ -132,7 +132,6 @@ export const ar: Notice = {
           ],
         },
         { p: <>راسلنا على {MAIL} من البريد الإلكتروني المسجّل في حسابك، إن كان لديك حساب. نرد خلال 6 أيام عمل.</> },
-        { p: <>إذا لم يساعدك ردّنا، يمكنك تقديم شكوى إلى مركز حماية البيانات الشخصية في مصر عبر {REGULATOR}، أو إلى جهة حماية البيانات في البلد الذي تعيش فيه.</> },
       ],
     },
     {
