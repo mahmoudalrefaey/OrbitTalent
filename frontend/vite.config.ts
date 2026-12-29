@@ -15,8 +15,9 @@ function securityHeaders(env: Record<string, string>): Plugin {
       const page = bundle["index.html"];
       const html = page?.type === "asset" ? String(page.source) : "";
       if (!html) this.error("index.html was not in the bundle; can't hash its inline scripts.");
+      // Browsers read Windows line endings as \n before they check the hash, so hash it that way too.
       const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
-        (m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`,
+        (m) => `'sha256-${createHash("sha256").update(m[1].replace(/\r\n/g, "\n")).digest("base64")}'`,
       );
       const origins = [env.VITE_SUPABASE_URL, env.VITE_API_URL]
         .filter(Boolean)
