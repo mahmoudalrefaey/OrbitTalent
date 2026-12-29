@@ -4,9 +4,8 @@ import pytest
 from sqlalchemy import func, select, text, update
 
 from app.core.db import get_sessionmaker
-from app.models import Candidate, CVChunk, CVDocument, QueueJob, QuotaCounter, UsageRecord
+from app.models import Candidate, CVChunk, CVDocument, QueueJob, QuotaCounter
 from app.services import worker
-from app.services.documents import Transcript
 from app.services.worker_deps import WorkerDeps
 from tests.conftest import auth, make_token
 from tests.cvfiles import CV_LINES, make_docx, make_pdf, make_scanned_pdf
@@ -186,20 +185,16 @@ def test_storage_outage_refunds_and_saves_nothing(client, hr, storage):
 # ----------------------------------------------------------------------------- worker
 
 
-def test_scanned_pdf_is_read_by_ai(client, hr, storage, llm):
+def test_scanned_pdf_is_refused_with_a_way_forward(client, hr, storage, llm):
     job_id = ready_job(client, hr)
-    llm.json_value = Transcript(text="\n".join(CV_LINES))
     cid = upload(client, hr, job_id, ("scan.pdf", make_scanned_pdf(), PDF)).json()["created"][0][
         "id"
     ]
     drain(storage, llm)
-    call = next(c for c in llm.json_calls if c["schema"] is Transcript)
-    assert call["schema"] is Transcript and call["attachments"][0][1] == PDF
-    with get_sessionmaker()() as s:
-        doc = s.scalar(select(CVDocument))
-        assert doc.text_source == "ai_read" and "Kubernetes" in doc.text
-        assert s.scalar(select(UsageRecord.purpose).where(UsageRecord.purpose == "read_document"))
-    assert client.get(f"/api/hr/candidates/{cid}", headers=hr).json()["score_status"] == "scored"
+    cand = client.get(f"/api/hr/candidates/{cid}", headers=hr).json()
+    assert cand["score_status"] == "failed" and "where you can select the text" in cand["error"]
+    assert llm.json_calls == []
+    assert queue_rows() == [("process_candidate", "dead", 1)]
 
 
 def test_unreadable_file_fails_with_reason_and_can_be_retried(client, hr, storage, llm):
@@ -237,14 +232,12 @@ def test_transient_errors_back_off_then_give_up(client, hr, storage, llm):
 def test_ai_unavailable_is_retried_never_scored(client, hr, storage, llm):
     job_id = ready_job(client, hr)
     llm.fail = True
-    cid = upload(client, hr, job_id, ("scan.pdf", make_scanned_pdf(), PDF)).json()["created"][0][
-        "id"
-    ]
+    cid = upload(client, hr, job_id, ("cv.pdf", make_pdf(), PDF)).json()["created"][0]["id"]
     drain(storage, llm)
     assert queue_rows() == [("process_candidate", "queued", 1)]
     cand = client.get(f"/api/hr/candidates/{cid}", headers=hr).json()
-    assert cand["score_status"] == "pending"
-    # The page can say the AI is busy and when the next try is, instead of just "pending".
+    assert cand["score_status"] == "processing"  # never a score or a rejection
+    # The page can say the AI is busy and when the next try is, instead of just "processing".
     waiting = cand["waiting"]
     assert waiting["reason"] == "ai_busy"
     assert (waiting["attempt"], waiting["max_attempts"]) == (1, 5)
@@ -253,7 +246,6 @@ def test_ai_unavailable_is_retried_never_scored(client, hr, storage, llm):
     assert listed[0]["waiting"] == waiting
 
     llm.fail = False
-    llm.json_value = Transcript(text="\n".join(CV_LINES))
     with get_sessionmaker()() as s, s.begin():
         s.execute(update(QueueJob).values(run_after=func.now()))
     drain(storage, llm)
@@ -266,7 +258,7 @@ def test_ai_quota_defers_without_using_attempts(client, hr, storage, llm, monkey
 
     monkeypatch.setattr(get_settings(), "quota_global_ai_calls_per_day", 0)
     job_id = ready_job(client, hr)
-    upload(client, hr, job_id, ("scan.pdf", make_scanned_pdf(), PDF))
+    upload(client, hr, job_id, ("cv.pdf", make_pdf(), PDF))
     drain(storage, llm)
     assert queue_rows() == [("process_candidate", "queued", 0)]
     cand = client.get(f"/api/hr/jobs/{job_id}/candidates", headers=hr).json()[0]

@@ -6,6 +6,7 @@ workspace_id), so a candidate-coach CV, which has no workspace, can never appear
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 
 from fastapi import HTTPException, status
@@ -14,9 +15,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import AICache, Candidate, CVChunk
+from app.models import AICache, Candidate, CVChunk, CVDocument
 from app.schemas.insights import SearchRequest
-from app.services import quotas
+from app.services import privacy, quotas
 from app.services.ai.calls import cache_key
 from app.services.ai.gemini import LLM, AIUnavailable
 from app.services.parsing import excerpt
@@ -84,8 +85,42 @@ def filters(ws: int, req: SearchRequest) -> list[ColumnElement[bool]]:
     return where
 
 
+_NAME_LOOKUP_WORDS = 12
+_NAME_LOOKUP_CVS = 20
+
+
+def _without_private_details(db: Session, ws: int, q: str) -> str:
+    """The query as the AI may see it: without contact details and without the names of the
+    people in this workspace. The keyword search still uses every word."""
+    q = privacy.LABEL.sub(" ", privacy.Redactor("").fragment(q))
+    for word in list(dict.fromkeys(re.findall(r"[^\W\d_]{3,}", q)))[:_NAME_LOOKUP_WORDS]:
+        if not privacy.could_be_a_name(word):
+            continue
+        cvs = db.execute(
+            select(CVDocument.text, CVDocument.filename)
+            .where(
+                CVDocument.workspace_id == ws,
+                exists(
+                    select(1).where(
+                        CVChunk.document_id == CVDocument.id,
+                        CVChunk.position <= 1,
+                        CVChunk.tsv.op("@@")(func.plainto_tsquery("english", word)),
+                    )
+                ),
+            )
+            .limit(_NAME_LOOKUP_CVS)
+        )
+        if any(privacy.is_in_name(word, text or "", filename) for text, filename in cvs):
+            q = re.sub(rf"(?<!\w){re.escape(word)}(?:['’]s)?(?!\w)", " ", q)
+    return re.sub(r"\s+", " ", q).strip(" ,.-")
+
+
 def _query_vector(db: Session, llm: LLM, ws: int, user_id: str, q: str) -> list[float] | None:
-    """Embed the query (cached). None when AI is unavailable or the allowance is used up."""
+    """Embed the query (cached). None when AI is unavailable or the allowance is used up, or
+    when the query is only a person's name or contact details."""
+    q = _without_private_details(db, ws, q)
+    if not any(ch.isalnum() for ch in q):
+        return None
     s = get_settings()
     key = cache_key(f"ws:{ws}", "embed_query", [s.embedding_model], "1", q.casefold())
     hit = db.get(AICache, key)

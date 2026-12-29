@@ -137,7 +137,8 @@ export default function SearchPage() {
           </p>
           {mode === "keyword" && results.length > 0 && (
             <p className="text-caption text-muted-foreground">
-              Matched on exact words only: meaning-based search is unavailable right now.
+              Matched on exact words only. This happens when you search for a person's name, or when
+              meaning-based search is busy.
             </p>
           )}
           <ul className="space-y-2">

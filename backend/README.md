@@ -86,9 +86,28 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
   with a reason, and `POST /api/hr/candidates/{id}/retry` queues it again. A full AI quota
   postpones the job without using up an attempt.
 - Parsing: pdfplumber (first 10 pages) or python-docx (body, tables, text boxes, headers).
-  A PDF with almost no text, such as a scan, is transcribed by Gemini. The text is split into
-  chunks by CV section for search and scoring.
+  A PDF with almost no text, such as a scan, is refused with a message asking for a Word file
+  or a PDF with selectable text. PDFs give Arabic backwards, so it is put back in reading
+  order. The text is split into chunks by CV section for search and scoring.
 - Deleting a candidate or a job removes the rows at once; a queued job deletes the files.
+
+## Private details never reach the AI
+
+`app/services/privacy.py` cleans every piece of CV text before it goes to Gemini: scoring and
+coaching prompts, tailoring, and embeddings, for hiring teams and job seekers alike. The
+name, email, phone, personal links, street address, date of birth, ID numbers, personal facts
+(marital status, religion, nationality and so on) and the references section become labels
+such as `[name]`. Job titles, employers, schools, dates, skills, city and country stay.
+
+- It works with rules only, on English and Arabic CVs. Rules can miss a detail written in an
+  unusual way; the privacy page says so.
+- The stored CV, the keyword checks and what people see keep the real text.
+- Scans are never sent, because a picture can't be cleaned first.
+- Hiring-side search drops contact details and candidates' names from the query before it is
+  embedded. The keyword search still uses them.
+- `tests/test_privacy_ai.py` runs the whole product and fails if a known private detail
+  reaches the AI. **Any new AI call that uses CV text must go through `Redactor`** and be
+  added to that test.
 
 ## Scoring cascade
 
@@ -131,8 +150,9 @@ OT_IT_GEMINI=1 uv run pytest -m gemini   # reads GEMINI_API_KEY from backend/.en
 
 - `POST /api/hr/candidates/search`: with a `query`, candidates are ranked by RRF over two
   lists: chunk embedding similarity (HNSW index, same calibrated floor as T1) and Postgres
-  full-text rank. Each hit has a `snippet`. If Gemini is unavailable or the allowance is used
-  up, search still answers with full text only (`mode: "keyword"`). Filters (job, skills,
+  full-text rank. Each hit has a `snippet`. If the query is only a person's name, or Gemini is
+  unavailable or the allowance is used up, search answers with full text only
+  (`mode: "keyword"`). Filters (job, skills,
   location, experience, education, score, stage, dates, salary, languages) apply in both
   modes; with no query the results are sorted by score (`mode: "filters"`).
 - `GET /api/hr/candidates/compare?ids=1,2` (2 to 5) includes per-requirement coverage.

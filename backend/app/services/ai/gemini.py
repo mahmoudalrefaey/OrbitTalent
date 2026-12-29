@@ -49,7 +49,6 @@ class Embeddings:
 
 
 # A file sent along with the prompt: (bytes, MIME type), e.g. a scanned PDF CV.
-Attachment = tuple[bytes, str]
 
 
 class LLM(Protocol):
@@ -60,7 +59,6 @@ class LLM(Protocol):
         system: str,
         prompt: str,
         schema: type[T],
-        attachments: Sequence[Attachment] = (),
     ) -> AIResult[T]: ...
 
     def embed(self, texts: Sequence[str], task: EmbedTask) -> Embeddings: ...
@@ -103,18 +101,13 @@ class GeminiLLM:
         system: str,
         prompt: str,
         schema: type[T],
-        attachments: Sequence[Attachment] = (),
     ) -> AIResult[T]:
         client = self._require_client()
-        contents: list[types.Part | str] = [
-            types.Part.from_bytes(data=data, mime_type=mime) for data, mime in attachments
-        ]
-        contents.append(prompt)
         for model in models:
             try:
                 resp = client.models.generate_content(
                     model=model,
-                    contents=contents,
+                    contents=prompt,
                     config=types.GenerateContentConfig(
                         system_instruction=system,
                         response_mime_type="application/json",

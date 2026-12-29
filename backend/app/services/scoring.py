@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Candidate, CVChunk, CVDocument, Job, JobCriteria, JobRequirement, ScoreRun
-from app.services import automation, pipeline, profile, quotas, usage
+from app.services import automation, pipeline, privacy, profile, quotas, usage
 from app.services.ai.calls import Answer, cached_json, worker_quota
 from app.services.ai.gemini import LLM
 from app.services.cascade import hybrid, keywords
@@ -165,11 +165,28 @@ def lexical_rows(
     return out
 
 
+def embed_chunks(
+    llm: LLM, limits: list[quotas.Limit], redactor: privacy.Redactor, chunks: list[CVChunk]
+) -> None:
+    """Embed the chunks (all of one CV, in order) that aren't yet, without private details."""
+    if all(c.embedding is not None for c in chunks):
+        return
+    safe = redactor.parts([c.text for c in chunks])
+    todo = [
+        (c, t or privacy.PRIVATE) for c, t in zip(chunks, safe, strict=True) if c.embedding is None
+    ]
+    with worker_quota(limits):
+        out = llm.embed([t for _, t in todo], task="RETRIEVAL_DOCUMENT")
+    for (c, _), v in zip(todo, out.vectors, strict=True):
+        c.embedding, c.embedding_model = v, out.model
+
+
 def ensure_embeddings(
     db: Session,
     llm: LLM,
     limits: list[quotas.Limit],
     reqs: list[JobRequirement],
+    redactor: privacy.Redactor,
     chunks: list[CVChunk],
 ) -> None:
     todo_r = [r for r in reqs if r.embedding is None]
@@ -178,12 +195,7 @@ def ensure_embeddings(
             out = llm.embed([r.text for r in todo_r], task="RETRIEVAL_QUERY")
         for r, v in zip(todo_r, out.vectors, strict=True):
             r.embedding, r.embedding_model = v, out.model
-    todo_c = [c for c in chunks if c.embedding is None]
-    if todo_c:
-        with worker_quota(limits):
-            out = llm.embed([c.text for c in todo_c], task="RETRIEVAL_DOCUMENT")
-        for c, v in zip(todo_c, out.vectors, strict=True):
-            c.embedding, c.embedding_model = v, out.model
+    embed_chunks(llm, limits, redactor, chunks)
 
 
 def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
@@ -244,7 +256,10 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
     chunks = list(
         db.scalars(select(CVChunk).where(CVChunk.document_id == doc.id).order_by(CVChunk.position))
     )
-    ensure_embeddings(db, deps.llm, limits, reqs, chunks)
+    # The AI only ever sees the cleaned copy. Checks made here on the server use the CV itself.
+    redactor = privacy.Redactor(cv_text, doc.filename)
+    safe_text = redactor.text(cv_text)
+    ensure_embeddings(db, deps.llm, limits, reqs, redactor, chunks)
     db.commit()  # checkpoint: embeddings are kept even if a later tier fails
 
     t1 = hybrid.match(
@@ -291,7 +306,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
         version=PROMPT_VERSION,
         models=s.models_quick,
         system=QUICK_SYSTEM,
-        prompt=quick_prompt(ctx, cv_text, t1.coverage),
+        prompt=quick_prompt(ctx, safe_text, t1.coverage),
         schema=QuickScore,
         limits=limits,
     )
@@ -330,7 +345,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
             version=PROMPT_VERSION,
             models=s.models_deep,
             system=DEEP_SYSTEM,
-            prompt=deep_prompt(ctx, cv_text, t1.coverage),
+            prompt=deep_prompt(ctx, safe_text, t1.coverage),
             schema=DeepEvaluation,
             limits=limits,
         )

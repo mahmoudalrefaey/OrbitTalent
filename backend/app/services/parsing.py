@@ -117,7 +117,53 @@ def _extract_pdf(data: bytes, max_pages: int) -> Extracted:
             "and upload it again."
         ) from exc
     return Extracted(
-        text=normalise("\n\n".join(texts)), page_count=total, truncated_pages=total > max_pages
+        text=normalise(in_reading_order("\n\n".join(texts))),
+        page_count=total,
+        truncated_pages=total > max_pages,
+    )
+
+
+# PDFs give each line's characters from left to right as they sit on the page, so Arabic
+# comes out backwards. These put a line back in the order a person reads it.
+_AR = r"\u0621-\u065f\u066e-\u06d3\u06fa-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufefc"
+_ARABIC = re.compile(f"[{_AR}]")
+_LATIN = re.compile(r"[A-Za-z]")
+# Left-to-right pieces inside an Arabic line: Latin words (with what is between them), numbers.
+_LTR_RUN = re.compile(
+    rf"[^\W\d_{_AR}][^{_AR}]*[^\W_{_AR}][+#%]*|[^\W\d_{_AR}][+#]*|\d+(?:[.,:/\-]\d+)*"
+)
+_ARABIC_RUN = re.compile(rf"[{_AR}](?:[^A-Za-z\d\n()]*[{_AR}])?")
+_MIRROR = str.maketrans("()[]{}<>«»", ")(][}{><»«")
+# Shapes some fonts use for the Arabic letters yeh and heh.
+_LETTER_SHAPES = str.maketrans(
+    dict.fromkeys("\ufbfc\ufbfd\ufbfe\ufbff", "ي") | dict.fromkeys("\ufbaa\ufbab\ufbac\ufbad", "ه")
+)
+
+
+def _flip(s: str) -> str:
+    return s[::-1].translate(_MIRROR)
+
+
+def reading_order(line: str, *, rtl: bool = True) -> str:
+    """Turn one line from page order into reading order. Applying it twice gives it back."""
+    if not _ARABIC.search(line):
+        return line
+    if rtl:
+        return _LTR_RUN.sub(lambda m: _flip(m.group(0)), _flip(line))
+    return _ARABIC_RUN.sub(lambda m: _flip(m.group(0)), line)
+
+
+def in_reading_order(text: str) -> str:
+    """Fix the order of Arabic text taken from a PDF. Must run before `normalise`, which
+    splits joined letters such as lam-alef."""
+    if not _ARABIC.search(text):
+        return text
+    lines = text.translate(_LETTER_SHAPES).split("\n")
+    arabic = sum(bool(_ARABIC.search(ln)) for ln in lines)
+    mostly_arabic = arabic >= 0.3 * sum(bool(ln.strip()) for ln in lines)
+    return "\n".join(
+        reading_order(ln, rtl=mostly_arabic or len(_ARABIC.findall(ln)) > len(_LATIN.findall(ln)))
+        for ln in lines
     )
 
 
@@ -196,6 +242,14 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "career objective",
         "career summary",
         "personal statement",
+        "الملخص",
+        "ملخص",
+        "نبذة",
+        "نبذة عني",
+        "نبذة شخصية",
+        "الملف الشخصي",
+        "الهدف",
+        "الهدف الوظيفي",
     ),
     "experience": (
         "experience",
@@ -207,6 +261,13 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "career history",
         "relevant experience",
         "experience history",
+        "الخبرات",
+        "الخبرة",
+        "الخبرات العملية",
+        "الخبرة العملية",
+        "الخبرات المهنية",
+        "الخبرة المهنية",
+        "الخبرات السابقة",
     ),
     "education": (
         "education",
@@ -215,6 +276,11 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "qualifications",
         "academic qualifications",
         "education history",
+        "التعليم",
+        "المؤهلات",
+        "المؤهلات العلمية",
+        "المؤهل العلمي",
+        "المؤهلات الدراسية",
     ),
     "skills": (
         "skills",
@@ -228,8 +294,20 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "tools",
         "skills and tools",
         "skills and abilities",
+        "المهارات",
+        "مهارات",
+        "المهارات التقنية",
+        "المهارات الفنية",
+        "المهارات الشخصية",
     ),
-    "projects": ("projects", "personal projects", "key projects", "selected projects"),
+    "projects": (
+        "projects",
+        "personal projects",
+        "key projects",
+        "selected projects",
+        "المشاريع",
+        "المشروعات",
+    ),
     "certifications": (
         "certifications",
         "certificates",
@@ -238,8 +316,15 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "certifications and licenses",
         "courses",
         "training",
+        "الشهادات",
+        "الدورات",
+        "الدورات التدريبية",
+        "الشهادات والدورات",
     ),
-    "languages": ("languages",),
+    "languages": (
+        "languages",
+        "اللغات",
+    ),
     "other": (
         "awards",
         "honors",
@@ -255,12 +340,17 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
         "activities",
         "memberships",
         "additional information",
+        "الجوائز",
+        "الأنشطة",
+        "الهوايات",
+        "العمل التطوعي",
+        "المراجع",
     ),
 }
 _HEADING_LOOKUP = {name: key for key, names in _HEADINGS.items() for name in names}
 
 
-def _heading_key(line: str) -> str | None:
+def heading_key(line: str) -> str | None:
     if len(line) > 40:
         return None
     norm = line.strip().strip(":-–—•*#|").replace("&", " and ").casefold()
@@ -272,7 +362,7 @@ def is_heading(line: str) -> bool:
     """A section heading: a known section name, or a short ALL-CAPS line ("SUMMARY",
     "WORK HISTORY") with no digits or commas."""
     s = line.strip()
-    if _heading_key(s):
+    if heading_key(s):
         return True
     letters = [c for c in s if c.isalpha()]
     return (
@@ -311,7 +401,7 @@ def chunk(text: str, *, max_chars: int = CHUNK_MAX_CHARS) -> list[Chunk]:
         line = raw.strip()
         if not line:
             continue
-        key = _heading_key(line)
+        key = heading_key(line)
         if key is not None:
             sections.append((key, [line]))
         else:
@@ -328,6 +418,6 @@ def chunk(text: str, *, max_chars: int = CHUNK_MAX_CHARS) -> list[Chunk]:
             buf.append(line)
             size += len(line) + 1
         # A heading alone carries no content worth indexing.
-        if buf and not (len(buf) == 1 and _heading_key(buf[0])):
+        if buf and not (len(buf) == 1 and heading_key(buf[0])):
             chunks.append(Chunk(len(chunks), section, "\n".join(buf)))
     return chunks[:MAX_CHUNKS]

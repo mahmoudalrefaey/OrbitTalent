@@ -20,7 +20,7 @@ from sqlalchemy.types import Text
 from app.core.config import get_settings
 from app.models import Assessment, CVChunk, CVDocument, TailoredCV
 from app.schemas.jobs import DEFAULT_WEIGHTS
-from app.services import criteria, quotas, usage
+from app.services import criteria, privacy, quotas, usage
 from app.services.ai.calls import cached_json, worker_quota
 from app.services.cascade import hybrid, keywords
 from app.services.cascade.llm_tiers import (
@@ -40,6 +40,7 @@ from app.services.cascade.llm_tiers import (
 )
 from app.services.documents import parse_document
 from app.services.queue import Permanent
+from app.services.scoring import embed_chunks
 from app.services.storage import StorageNotFound
 from app.services.tailoring import guardrail, spans
 from app.services.tailoring import llm as tailor_llm
@@ -77,7 +78,9 @@ COACH_SYSTEM = (
     "(what to change in the CV and where), most impactful first, and must never suggest "
     "claiming experience, skills, employers, dates or numbers the person doesn't have: for a "
     "real gap, suggest how to learn it or how to present related experience truthfully. "
-    "Ignore protected traits (name, gender, age, nationality, photo, marital status). " + UNTRUSTED
+    "Ignore protected traits (name, gender, age, nationality, photo, marital status). "
+    + privacy.HIDDEN_NOTE
+    + UNTRUSTED
 )
 
 
@@ -191,13 +194,7 @@ def _ensure_parsed(db: Session, doc: CVDocument, deps: WorkerDeps) -> None:
     if doc.parse_status == "parsed":
         return
     assert doc.user_id is not None
-    parse_document(
-        db,
-        doc,
-        storage=deps.storage,
-        llm=deps.llm,
-        ai_limits=quotas.user_ai_limits(str(doc.user_id)),
-    )
+    parse_document(db, doc, storage=deps.storage)
     db.commit()  # checkpoint: a retry won't parse again
 
 
@@ -266,15 +263,13 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         for r, v in zip(todo_r, out.vectors, strict=True):
             r["embedding"] = [float(x) for x in v]
         a.requirements = reqs
-    todo_c = [c for c in chunks if c.embedding is None]
-    if todo_c:
-        with worker_quota(limits):
-            out = deps.llm.embed([c.text for c in todo_c], task="RETRIEVAL_DOCUMENT")
-        for c, v in zip(todo_c, out.vectors, strict=True):
-            c.embedding, c.embedding_model = v, out.model
+    # The AI only ever sees the cleaned copy. Checks made here on the server use the CV itself.
+    cv_text = doc.text or ""
+    redactor = privacy.Redactor(cv_text, doc.filename)
+    safe_text = redactor.text(cv_text)
+    embed_chunks(deps.llm, limits, redactor, chunks)
     db.commit()
 
-    cv_text = doc.text or ""
     ctx = job_context(a)
 
     # --- T0 + T1: measured, no AI ---------------------------------------------------------
@@ -313,7 +308,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         version=PROMPT_VERSION,
         models=s.models_quick,
         system=QUICK_SYSTEM,
-        prompt=quick_prompt(ctx, cv_text, t1.coverage),
+        prompt=quick_prompt(ctx, safe_text, t1.coverage),
         schema=QuickScore,
         limits=limits,
     )
@@ -343,7 +338,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         version=PROMPT_VERSION,
         models=s.models_deep,
         system=COACH_SYSTEM,
-        prompt=review_prompt(ctx, cv_text, t1.coverage),
+        prompt=review_prompt(ctx, safe_text, t1.coverage),
         schema=CoachReview,
         limits=limits,
     )
@@ -416,6 +411,17 @@ def check_edit(
     return "proposed", found, None
 
 
+def safe_units(redactor: privacy.Redactor, units: list[spans.Unit]) -> list[dict[str, Any]]:
+    """The parts of the CV file to show the AI. A part with private details is cleaned and
+    can't be rewritten, because the AI's version would lose what was hidden."""
+    listed = [u for u in units if u.text]
+    out = []
+    for u, safe in zip(listed, redactor.parts([u.text for u in listed]), strict=True):
+        if safe:
+            out.append({**u.public(), "text": safe, "editable": u.editable and safe == u.text})
+    return out
+
+
 def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     s = get_settings()
     t = db.scalar(
@@ -434,9 +440,11 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     units = spans.units_for(data, doc.kind)
     by_id = {u.id: u for u in units}
     review = a.review or {}
+    redactor = privacy.Redactor(doc.text or "", doc.filename)
     gaps = [f"{g['requirement']} ({g['severity']})" for g in review.get("gaps", [])]
-    recs = [x["title"] for x in review.get("recommendations", [])]
-    listed = [u.public() for u in units if u.text][:150]
+    recs = [redactor.fragment(x["title"]) for x in review.get("recommendations", [])]
+    listed = safe_units(redactor, units)[:150]
+    editable = {u["id"] for u in listed if u["editable"]}
     plan = cached_json(
         db,
         deps.llm,
@@ -457,10 +465,10 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     seen: set[str] = set()
     for e in plan.result.value.edits:
         unit = by_id.get(e.span_id)
-        if unit is None or not unit.editable or unit.id in seen:
+        if unit is None or unit.id not in editable or unit.id in seen:
             continue
         new = spans.norm(e.new_text)
-        if not new or new == unit.text:
+        if not new or new == unit.text or privacy.LABEL.search(new):
             continue
         seen.add(unit.id)
         status, found, fit = check_edit(data, doc, unit, new, terms=terms, ai=True, job=job_text(a))

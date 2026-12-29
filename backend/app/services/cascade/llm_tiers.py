@@ -1,5 +1,6 @@
 """T2 (quick) and T3 (deep) LLM tiers: prompts, output schemas and score clamping.
 
+`cv_text` must already be cleaned by `app.services.privacy`: prompts go to an outside AI.
 The CV and job description are untrusted text. They are wrapped in tags and the model is
 told to ignore instructions inside them; scores are clamped after the call.
 """
@@ -10,8 +11,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.services.cascade.hybrid import Coverage
+from app.services.privacy import HIDDEN_NOTE
 
-PROMPT_VERSION = "2026-12-27.1"
+PROMPT_VERSION = "2026-12-29.1"
 CV_CHARS = 15_000
 JD_CHARS = 8_000
 
@@ -29,6 +31,7 @@ QUICK_SYSTEM = (
     "Score fairly and consistently. Judge skills, experience and must-haves only: ignore "
     "name, gender, age, nationality, photo, marital status and other protected traits. "
     + NEUTRAL
+    + HIDDEN_NOTE
     + UNTRUSTED
 )
 
@@ -37,7 +40,7 @@ DEEP_SYSTEM = (
     "the full job description and criteria. For every requirement decide whether the CV "
     "shows it (yes / partial / no), quoting short evidence from the CV. Do not assume skills "
     "that aren't shown. Ignore protected traits (name, gender, age, nationality, photo, "
-    "marital status). " + NEUTRAL + UNTRUSTED
+    "marital status). " + NEUTRAL + HIDDEN_NOTE + UNTRUSTED
 )
 
 

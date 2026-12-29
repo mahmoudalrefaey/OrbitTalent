@@ -104,3 +104,60 @@ def test_excerpt_drops_a_leading_section_heading():
     assert excerpt("Work Experience:\nBuilt APIs.\nLed a team.", 9) == "Built API"
     assert excerpt("Built APIs.", 280) == "Built APIs."
     assert excerpt("SKILLS", 280) == "SKILLS"  # nothing else to show
+
+
+# ------------------------------------------------------------------ Arabic reading order
+
+
+@pytest.mark.parametrize(
+    ("on_the_page", "read"),
+    [
+        ("يوانشلا دومحم ةراس", "سارة محمود الشناوي"),
+        ("2025 - 2021 ،يروف ةكرش", "شركة فوري، 2021 - 2025"),
+        ("FastAPI و Python تامدخ", "خدمات Python و FastAPI"),
+        ("12/03/1995 :خيرات", "تاريخ: 12/03/1995"),
+        ("sara.e@example.com :ديرب", "بريد: sara.e@example.com"),
+        ("React Native و Node.js", "Node.js و React Native"),
+        ("4567 123 100 20+ :فتاهلا", "الهاتف: +20 100 123 4567"),
+        ("ةسدنهم (Python)", "(Python) مهندسة"),
+        ("Backend engineer, Cairo", "Backend engineer, Cairo"),
+    ],
+)
+def test_right_to_left_lines_are_put_back_in_reading_order(on_the_page, read):
+    assert parsing.reading_order(on_the_page) == read
+
+
+def test_text_taken_from_an_arabic_pdf_reads_correctly():
+    """What a PDF made by a browser really gives us: joined letter shapes, right to left."""
+    raw = (
+        "2025 - 2021 \u060c\u064a\u0631\u0648\ufed3 \ufe94\ufedb\u0631\ufeb7 "
+        "\ufe94\ufeb3\u062f\ufee7\ufbad\ufee3\n"
+        "12/03/1995 :\u062f\ufefc\ufbfe\ufee3\ufedf\u0627 \ufea6\ufbfe\u0631\ufe8e\ufe97\n"
+        "sara.elshenawy@example.com :\ufef2\ufee7\u0648\u0631\ufe97\ufedb\ufedf\ufef9\u0627 "
+        "\u062f\ufbfe\u0631\ufe91\ufedf\u0627"
+    )
+    assert parsing.normalise(parsing.in_reading_order(raw)) == (
+        "مهندسة شركة فوري، 2021 - 2025\n"
+        "تاريخ الميلاد: 12/03/1995\n"
+        "البريد الإلكتروني: sara.elshenawy@example.com"
+    )
+
+
+def test_an_english_cv_with_a_few_arabic_words_keeps_its_order():
+    raw = "Omar Khaled\nBackend engineer, Cairo\nLanguages: (ةيبرع ةغل) Arabic, English\nSkills"
+    assert parsing.in_reading_order(raw) == raw.replace("ةيبرع ةغل", "لغة عربية")
+
+
+def test_text_without_arabic_is_untouched():
+    raw = "Jane Doe\nEngineer (2019 - 2021)"
+    assert parsing.in_reading_order(raw) is raw
+
+
+def test_arabic_headings_split_the_cv_into_sections():
+    text = "سارة محمود\nالخبرات\nمهندسة برمجيات\nالمهارات:\nPython\nالتعليم\nبكالوريوس"
+    assert [c.section for c in parsing.chunk(text)] == [
+        "contact",
+        "experience",
+        "skills",
+        "education",
+    ]

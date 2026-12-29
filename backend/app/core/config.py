@@ -56,9 +56,6 @@ class Settings(BaseSettings):
     upload_max_request_bytes: int = 25 * 1024 * 1024
     quota_workspace_cv_uploads_per_month: int = 500
     pdf_max_pages: int = 10
-    models_read: list[str] = Field(
-        default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
-    )
 
     # --- Candidate CV coach (freemium) ---
     quota_coach_assessments_per_month: int = 5

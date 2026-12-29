@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Candidate, CVDocument
-from app.services import quotas
 from app.services.documents import parse_document
 from app.services.queue import enqueue, enqueue_many
 from app.services.scoring import score_candidate
@@ -41,13 +40,7 @@ def process_candidate(db: Session, payload: dict[str, Any], deps: WorkerDeps) ->
     if doc is None:
         return
     if doc.parse_status != "parsed":
-        parse_document(
-            db,
-            doc,
-            storage=deps.storage,
-            llm=deps.llm,
-            ai_limits=quotas.workspace_ai_limits(cand.workspace_id),
-        )
+        parse_document(db, doc, storage=deps.storage)
         cand.pipeline_step = "parsed"
         db.commit()  # checkpoint: a retry won't parse again
         cand = db.get(Candidate, payload["candidate_id"])
