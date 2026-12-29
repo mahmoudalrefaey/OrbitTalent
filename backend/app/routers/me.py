@@ -1,11 +1,11 @@
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
-from app.core.security import AccountType, Principal
+from app.core.security import CONSENT_VERSION, AccountType, Principal
 from app.models import Membership, Workspace
 from app.schemas.base import Out
 from app.services.accounts import claim_account_type, ensure_profile
@@ -32,6 +32,14 @@ class MeOut(Out):
 
 class AccountTypeIn(BaseModel):
     account_type: AccountType
+    # The date of the wording a job seeker ticked. Required for job seekers.
+    cv_consent: str | None = Field(None, pattern=f"^{CONSENT_VERSION}$")
+
+    @model_validator(mode="after")
+    def job_seekers_must_agree(self) -> Self:
+        if self.account_type == "candidate" and not self.cv_consent:
+            raise ValueError("Tick the box to agree to how your CV is used.")
+        return self
 
 
 class AccountTypeOut(Out):
@@ -85,6 +93,6 @@ def choose_account_type(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Your account type is already set and can't be changed."
         )
-    claim_account_type(db, principal, body.account_type)
+    claim_account_type(db, principal, body.account_type, body.cv_consent)
     admin.merge_app_metadata(principal.user_id, {"account_type": body.account_type})
     return AccountTypeOut(account_type=body.account_type)

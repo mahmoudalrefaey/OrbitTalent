@@ -6,13 +6,16 @@ OT_IT_SUPABASE_SECRET_KEY are set (see backend/README.md); skipped otherwise.
 
 import os
 import uuid
+from datetime import UTC, datetime
 
 import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.db import get_sessionmaker
 from app.core.security import TokenVerifier, get_token_verifier
+from app.models import Profile
 from app.services.supabase_admin import SupabaseAuthAdmin, get_auth_admin
 from tests.conftest import auth
 
@@ -132,6 +135,34 @@ def test_google_style_user_chooses_type_once(users, real_client):
     assert ws.status_code == 200 and ws.json()["role"] == "admin"
 
     again = real_client.post(
-        "/api/me/account-type", json={"account_type": "candidate"}, headers=auth(fresh)
+        "/api/me/account-type",
+        json={"account_type": "candidate", "cv_consent": "2026-12-29"},
+        headers=auth(fresh),
     )
     assert again.status_code == 409
+
+
+def test_agreement_at_email_sign_up_is_stamped_by_the_database(users, real_client):
+    session = users.sign_in(users.create({"account_type": "candidate", "cv_consent": "2026-12-29"}))
+    claims = jwt.decode(session["access_token"], options={"verify_signature": False})
+    consent = claims["app_metadata"]["cv_consent"]
+    assert consent["version"] == "2026-12-29"
+    stamped = datetime.fromisoformat(consent["at"])
+    assert abs((datetime.now(UTC) - stamped).total_seconds()) < 60
+
+    assert real_client.get("/api/me", headers=auth(session["access_token"])).status_code == 200
+    with get_sessionmaker()() as s:
+        saved = s.get(Profile, uuid.UUID(claims["sub"]))
+        assert (saved.cv_consent_version, saved.cv_consent_at) == ("2026-12-29", stamped)
+
+
+def test_agreement_cannot_be_added_or_changed_from_the_browser(users):
+    session = users.sign_in(users.create({"account_type": "candidate"}))
+    httpx.put(
+        f"{URL}/auth/v1/user",
+        headers={"apikey": PUBLISHABLE, "Authorization": f"Bearer {session['access_token']}"},
+        json={"data": {"cv_consent": "2026-12-29"}},
+    ).raise_for_status()
+    fresh = users.refresh(session["refresh_token"])["access_token"]
+    claims = jwt.decode(fresh, options={"verify_signature": False})
+    assert "cv_consent" not in claims["app_metadata"]

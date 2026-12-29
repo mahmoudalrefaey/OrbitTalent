@@ -1,6 +1,15 @@
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamped
@@ -43,3 +52,7 @@ class Profile(Timestamped, Base):
     default_workspace_id: Mapped[int | None] = mapped_column(
         ForeignKey("workspaces.id", ondelete="SET NULL")
     )
+    # When a job seeker agreed to how their CV is used, and which wording they agreed to (its
+    # date). Empty for hiring teams and for accounts made before the tick box existed.
+    cv_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cv_consent_version: Mapped[str | None] = mapped_column(String(10))

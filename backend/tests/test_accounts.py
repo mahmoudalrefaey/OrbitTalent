@@ -1,5 +1,6 @@
 import threading
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -69,7 +70,9 @@ def test_choose_account_type_sets_claim_once(client, auth_admin):
     uid = uuid.uuid4()
     stale = make_token(uid, account_type=None)
     res = client.post(
-        "/api/me/account-type", json={"account_type": "candidate"}, headers=auth(stale)
+        "/api/me/account-type",
+        json={"account_type": "candidate", "cv_consent": "2026-12-29"},
+        headers=auth(stale),
     )
     assert res.status_code == 200
     assert res.json() == {"account_type": "candidate", "refresh_session": True}
@@ -87,7 +90,9 @@ def test_choose_account_type_when_already_set(client, auth_admin):
     same = client.post("/api/me/account-type", json={"account_type": "hr"}, headers=auth(token))
     assert same.status_code == 200 and same.json()["refresh_session"] is False
     other = client.post(
-        "/api/me/account-type", json={"account_type": "candidate"}, headers=auth(token)
+        "/api/me/account-type",
+        json={"account_type": "candidate", "cv_consent": "2026-12-29"},
+        headers=auth(token),
     )
     assert other.status_code == 409
     assert auth_admin.calls == []
@@ -110,3 +115,76 @@ def test_token_type_that_disagrees_with_profile_is_refused(client):
     )
     res = client.get("/api/me", headers=auth(make_token(uid, account_type="hr")))
     assert res.status_code == 403
+
+
+# ------------------------------------------------------------- agreement to how a CV is used
+
+
+def _profile(uid: uuid.UUID) -> Profile | None:
+    with get_sessionmaker()() as s:
+        return s.get(Profile, uid)
+
+
+def test_choosing_job_hunting_saves_the_agreement(client):
+    uid = uuid.uuid4()
+    before = datetime.now(UTC)
+    res = client.post(
+        "/api/me/account-type",
+        json={"account_type": "candidate", "cv_consent": "2026-12-29"},
+        headers=auth(make_token(uid, account_type=None)),
+    )
+    assert res.status_code == 200
+    p = _profile(uid)
+    assert p.cv_consent_version == "2026-12-29"
+    assert before <= p.cv_consent_at <= datetime.now(UTC)
+
+
+@pytest.mark.parametrize("consent", [{}, {"cv_consent": None}, {"cv_consent": "yes"}])
+def test_choosing_job_hunting_without_agreeing_is_refused(client, auth_admin, consent):
+    uid = uuid.uuid4()
+    res = client.post(
+        "/api/me/account-type",
+        json={"account_type": "candidate", **consent},
+        headers=auth(make_token(uid, account_type=None)),
+    )
+    assert res.status_code == 422
+    assert _profile(uid) is None and auth_admin.calls == []
+
+
+def test_hiring_teams_are_not_asked_to_agree(client):
+    uid = uuid.uuid4()
+    res = client.post(
+        "/api/me/account-type",
+        json={"account_type": "hr"},
+        headers=auth(make_token(uid, account_type=None)),
+    )
+    assert res.status_code == 200
+    assert _profile(uid).cv_consent_at is None
+
+
+def test_an_agreement_given_at_email_sign_up_is_saved_on_the_first_visit(client):
+    uid = uuid.uuid4()
+    signed = {
+        "account_type": "candidate",
+        "cv_consent": {"version": "2026-12-29", "at": "2026-12-29T10:30:00+00:00"},
+    }
+    token = make_token(uid, app_metadata=signed)
+    assert client.get("/api/me", headers=auth(token)).status_code == 200
+    p = _profile(uid)
+    assert p.cv_consent_version == "2026-12-29"
+    assert p.cv_consent_at == datetime(2026, 12, 29, 10, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("bad", ["yes", {"version": "x"}, {"version": "2026-12-29", "at": "soon"}])
+def test_a_malformed_agreement_in_the_token_is_ignored(client, bad):
+    uid = uuid.uuid4()
+    token = make_token(uid, app_metadata={"account_type": "candidate", "cv_consent": bad})
+    assert client.get("/api/me", headers=auth(token)).status_code == 200
+    assert _profile(uid).cv_consent_at is None
+
+
+def test_people_who_joined_before_the_tick_box_keep_working(client):
+    uid = uuid.uuid4()
+    token = make_token(uid, account_type="candidate")
+    assert client.get("/api/me", headers=auth(token)).status_code == 200
+    assert _profile(uid).cv_consent_at is None

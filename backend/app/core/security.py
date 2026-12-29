@@ -1,6 +1,8 @@
 """Verify Supabase Auth access tokens (asymmetric keys published at the project's JWKS URL)."""
 
+import re
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -13,8 +15,19 @@ from app.core.errors import unauthorized
 AccountType = Literal["hr", "candidate"]
 ACCOUNT_TYPES: tuple[AccountType, ...] = ("hr", "candidate")
 
+# The wording a job seeker agreed to is named by its date.
+CONSENT_VERSION = r"\d{4}-\d{2}-\d{2}"
+
 # Asymmetric algorithms only: an HS256 token signed with a guessed secret is always rejected.
 ALLOWED_ALGORITHMS = ["ES256", "RS256", "EdDSA"]
+
+
+@dataclass(frozen=True)
+class CVConsent:
+    """A job seeker's agreement to how their CV is used: which wording, and when."""
+
+    version: str
+    at: datetime
 
 
 @dataclass(frozen=True)
@@ -22,6 +35,7 @@ class Principal:
     user_id: UUID
     email: str | None
     account_type: AccountType | None
+    cv_consent: CVConsent | None = None
 
 
 class KeyResolver(Protocol):
@@ -57,7 +71,22 @@ class TokenVerifier:
             user_id=user_id,
             email=claims.get("email"),
             account_type=account_type if account_type in ACCOUNT_TYPES else None,
+            cv_consent=_consent(app_meta.get("cv_consent")),
         )
+
+
+def _consent(claim: Any) -> CVConsent | None:
+    """The agreement given at email sign-up (stamped by the database, see migration 0007)."""
+    if not isinstance(claim, dict) or not isinstance(claim.get("at"), str):
+        return None
+    version = claim.get("version")
+    if not isinstance(version, str) or not re.fullmatch(CONSENT_VERSION, version):
+        return None
+    try:
+        at = datetime.fromisoformat(claim["at"])
+    except ValueError:
+        return None
+    return CVConsent(version, at) if at.tzinfo else None
 
 
 @lru_cache
