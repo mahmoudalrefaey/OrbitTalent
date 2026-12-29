@@ -68,6 +68,36 @@ test.describe("public pages", () => {
     await expect(page.locator("#main")).toBeFocused();
   });
 
+  test("About us opens from the header and the footer, and leads to both sides", async ({ page, backend: _ }) => {
+    for (const part of ["banner", "contentinfo"] as const) {
+      await page.goto("/pricing");
+      await page.getByRole(part).getByRole("link", { name: "About us" }).click();
+      await expect(page).toHaveURL("/about");
+      await expect(page).toHaveTitle("About us · Orbit Talent");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Both sides deserve to know why");
+    }
+    await expect(page.getByText("are examples")).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("link", { name: "hello@orbit-talent.com" })).toHaveAttribute("href", "mailto:hello@orbit-talent.com");
+    await page.getByRole("main").getByRole("link", { name: "I'm hiring" }).click();
+    await expect(page).toHaveURL("/hiring-teams");
+    await page.goBack();
+    await page.getByRole("main").getByRole("link", { name: "I'm looking for a job" }).click();
+    await expect(page).toHaveURL("/job-seekers");
+  });
+
+  test("About us shows the founder, and says it's for everyone", async ({ page, backend: _ }) => {
+    await page.goto("/about");
+    const photo = page.getByRole("img", { name: "Mahmoud Refaey, founder of Orbit Talent" });
+    await photo.scrollIntoViewIfNeeded();
+    await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByRole("heading", { name: "Mahmoud Refaey" })).toBeVisible();
+    const linkedIn = page.getByRole("link", { name: /LinkedIn/ });
+    await expect(linkedIn).toHaveAttribute("href", "https://www.linkedin.com/in/mahmoudmalrefaey");
+    await expect(linkedIn).toHaveAttribute("target", "_blank");
+    await expect(page.getByText("It's for everyone")).toBeVisible();
+    await expect(page.getByText(/Egypt|Gulf/)).toHaveCount(0);
+  });
+
   test("the header leads to sign-in", async ({ page, backend: _ }) => {
     await page.goto("/");
     await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
@@ -93,7 +123,7 @@ test.describe("public pages", () => {
   }
 
   // The layout differs on a phone, so each size gets its own scan.
-  for (const path of ["/", "/job-seekers", "/hiring-teams"]) {
+  for (const path of ["/", "/job-seekers", "/hiring-teams", "/about"]) {
     for (const size of ["", " @mobile"]) {
       test(`${path} has no serious accessibility problems${size}`, async ({ page, backend: _ }) => {
         await page.goto(path);

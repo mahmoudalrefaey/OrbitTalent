@@ -32,7 +32,7 @@ export function SignUpLink({ side, tone = "coral", className, children }: {
 }
 
 /** Big page heading whose words rise into place once, when the page opens. */
-function RiseTitle({ text, className }: { text: string; className?: string }) {
+export function RiseTitle({ text, className }: { text: string; className?: string }) {
   return (
     <h1 className={cn("text-[clamp(2.5rem,5.4vw,4.5rem)] font-bold leading-[1.04] tracking-[-0.02em]", className)}>
       <span className="sr-only">{text}</span>

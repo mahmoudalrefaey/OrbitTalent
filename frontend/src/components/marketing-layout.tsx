@@ -70,6 +70,10 @@ function Chrome() {
             <NavLink to="/pricing" className={({ isActive }) => navItem(isActive)}>
               {({ isActive }) => <>Pricing{isActive && <Here />}</>}
             </NavLink>
+            {/* On tablets there's only room for three; the footer has it too. */}
+            <NavLink to="/about" className={({ isActive }) => cn(navItem(isActive), "hidden lg:flex")}>
+              {({ isActive }) => <>About us{isActive && <Here />}</>}
+            </NavLink>
           </nav>
           <div className="flex items-center gap-1">
             <ThemeToggle />
@@ -99,7 +103,7 @@ function Chrome() {
             <Logo variant="symbol" height={24} />
             <div>
               <p>© {new Date().getFullYear()} Orbit Talent</p>
-              {!["/pricing", "/privacy"].includes(pathname) && <p>The people, jobs and scores on this page are examples.</p>}
+              {!["/pricing", "/about", "/privacy"].includes(pathname) && <p>The people, jobs and scores on this page are examples.</p>}
             </div>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
@@ -107,6 +111,7 @@ function Chrome() {
               <TravelLink key={to} to={to} className="flex h-11 items-center hover:text-foreground">{text}</TravelLink>
             ))}
             <Link to="/pricing" className="flex h-11 items-center hover:text-foreground">Pricing</Link>
+            <Link to="/about" className="flex h-11 items-center hover:text-foreground">About us</Link>
             <Link to="/privacy" className="flex h-11 items-center hover:text-foreground">Privacy</Link>
             <Link to="/signin" className="flex h-11 items-center hover:text-foreground">Sign in</Link>
           </nav>
