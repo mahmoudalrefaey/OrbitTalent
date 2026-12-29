@@ -755,6 +755,8 @@ export interface components {
              * @enum {string}
              */
             account_type: "hr" | "candidate";
+            /** Cv Consent */
+            cv_consent?: string | null;
         };
         /** AccountTypeOut */
         AccountTypeOut: {

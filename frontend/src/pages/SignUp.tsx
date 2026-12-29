@@ -26,7 +26,11 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
 import { ResendConfirmation } from "@/components/confirm-email";
-import { cn } from "@/lib/utils";
+import { CvConsent, PrivacyLink } from "@/components/cv-consent";
+import { GoogleButton } from "@/components/google-button";
+import { useToast } from "@/components/toast";
+import { choiceOf } from "@/lib/privacy";
+import { cn, errorText } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -78,8 +82,9 @@ const TYPES: { value: AccountType; label: string; hint: string; icon: typeof Bri
 ];
 
 export default function SignUp() {
-  const { user, register } = useAuth();
+  const { user, register, signInWithGoogle } = useAuth();
   const nav = useNavigate();
+  const toast = useToast();
   const [params] = useSearchParams();
   const [accountType, setAccountType] = useState<AccountType>(
     params.get("as") === "candidate" ? "candidate" : "hr"
@@ -102,13 +107,46 @@ export default function SignUp() {
   );
   const [emailConflict, setEmailConflict] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [withGoogle, setWithGoogle] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // Job seekers agree to how their CV is used before an account exists.
+  const [agreed, setAgreed] = useState(false);
+  const [agreementMissing, setAgreementMissing] = useState(false);
+  const mustAgree = accountType === "candidate" && !agreed;
 
   const emailRef = useRef<HTMLInputElement>(null);
+  const agreeRef = useRef<HTMLInputElement>(null);
 
+  // Already authenticated → bounce to the app, unless Google's answer is being handled.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (user) nav(homeFor(user), { replace: true });
+    if (user && !leaving.current) nav(homeFor(user), { replace: true });
   }, [user, nav]);
+
+  function askToAgree() {
+    setAgreementMissing(true);
+    agreeRef.current?.focus();
+  }
+
+  async function handleGoogle(credential: string, code: string) {
+    if (mustAgree) return askToAgree();
+    setFormError(null);
+    setWithGoogle(true);
+    leaving.current = true;
+    try {
+      const { user: u, isNew } = await signInWithGoogle(credential, code, choiceOf(accountType));
+      if (u.account_type !== accountType)
+        toast({
+          tone: "info",
+          message: `This email already has a ${u.account_type === "hr" ? "hiring" : "job seeker"} account, so we signed you in there.`,
+        });
+      nav(isNew && accountType === "hr" ? "/onboarding" : homeFor(u), { replace: true });
+    } catch (err) {
+      leaving.current = false;
+      setFormError(errorText(err));
+      setWithGoogle(false);
+    }
+  }
 
   const emailValid = EMAIL_RE.test(email);
   const passwordLongEnough = password.length >= 8;
@@ -137,6 +175,7 @@ export default function SignUp() {
     setTouched({ email: true, password: true });
     setFormError(null);
     if (!canContinue) return;
+    if (mustAgree) return askToAgree();
     // Job seekers have nothing more to fill in.
     if (accountType === "candidate") {
       createAccount();
@@ -159,7 +198,7 @@ export default function SignUp() {
         email.trim(),
         password,
         name.trim(),
-        accountType
+        choiceOf(accountType)
       );
       if (needsConfirmation) {
         setSentTo(email.trim());
@@ -306,15 +345,8 @@ export default function SignUp() {
                     exit="exit"
                     transition={{ duration: 0.3, ease: "easeInOut" }}
                   >
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        goToStep2();
-                      }}
-                      noValidate
-                      className="space-y-5"
-                    >
-                      {/* Account type */}
+                    {/* Which side, then how: the same choice counts for Google and for email. */}
+                    <div className="mb-6 space-y-5">
                       <fieldset className="space-y-1.5">
                         <legend className="mb-1.5 text-sm font-medium text-foreground">
                           What brings you here?
@@ -346,7 +378,31 @@ export default function SignUp() {
                           ))}
                         </div>
                       </fieldset>
+                      {accountType === "candidate" && (
+                        <CvConsent
+                          ref={agreeRef}
+                          checked={agreed}
+                          onChange={setAgreed}
+                          missing={agreementMissing}
+                        />
+                      )}
+                    </div>
 
+                    <GoogleButton
+                      text="signup_with"
+                      onToken={handleGoogle}
+                      askFirst={mustAgree ? askToAgree : undefined}
+                      busy={withGoogle}
+                    />
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        goToStep2();
+                      }}
+                      noValidate
+                      className="space-y-5"
+                    >
                       {/* Name */}
                       <div className="space-y-1.5">
                         <Label htmlFor="name">
@@ -508,7 +564,7 @@ export default function SignUp() {
                         type="submit"
                         size="lg"
                         className="w-full"
-                        disabled={!canContinue || submitting}
+                        disabled={!canContinue || submitting || withGoogle}
                       >
                         {accountType === "candidate" ? (
                           submitting ? (
@@ -651,6 +707,11 @@ export default function SignUp() {
                 Sign in
               </Link>
             </p>
+            {accountType === "hr" && (
+              <p className="mt-3 text-center text-sm">
+                <PrivacyLink>How we handle your data and the CVs you upload</PrivacyLink>
+              </p>
+            )}
             </>
             )}
           </motion.div>

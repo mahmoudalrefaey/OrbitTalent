@@ -19,6 +19,7 @@ npm run dev                  # http://localhost:5173
 | `VITE_SUPABASE_URL` | Supabase project URL. Local: `http://127.0.0.1:54321`. |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The browser-safe publishable key. Never put the secret key here. |
 | `VITE_API_URL` | API origin, such as `https://api.example.com`. Leave it empty in dev: Vite proxies `/api` to `localhost:8000`. |
+| `VITE_GOOGLE_CLIENT_ID` | Google "Web application" client ID. Empty: no Google button. Local Supabase needs the same ID, see `supabase/config.jsonc`. |
 
 `.env.local` is gitignored.
 

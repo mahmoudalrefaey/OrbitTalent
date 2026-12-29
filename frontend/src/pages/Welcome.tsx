@@ -1,35 +1,46 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { Briefcase, Search } from "lucide-react";
 import type { AccountType } from "@/api/client";
 import { homeFor, useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CvConsent, PrivacyLink } from "@/components/cv-consent";
 import { InlineAlert } from "@/components/feedback";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Logo } from "@/components/logo";
+import { choiceOf } from "@/lib/privacy";
 import { errorText } from "@/lib/utils";
 
-/** For people who signed in without choosing an account type (e.g. an older account). */
+/** For people who signed in without choosing an account type: new people using Google on the
+ *  sign-in page, and older accounts. */
 export default function Welcome() {
   const { user, loading, chooseAccountType } = useAuth();
   const nav = useNavigate();
   const [busy, setBusy] = useState<AccountType | null>(null);
   const [error, setError] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [agreementMissing, setAgreementMissing] = useState(false);
+  const agreeRef = useRef<HTMLInputElement>(null);
 
   if (loading) return <LoadingScreen label="Checking your session…" />;
   if (!user) return <Navigate to="/signin" replace />;
-  if (!user.needs_account_type) return <Navigate to={homeFor(user)} replace />;
+  // While a choice is being saved, choose() decides where to go next.
+  if (!user.needs_account_type && !busy) return <Navigate to={homeFor(user)} replace />;
 
   async function choose(t: AccountType) {
+    if (t === "candidate" && !agreed) {
+      setAgreementMissing(true);
+      agreeRef.current?.focus();
+      return;
+    }
     setBusy(t);
     setError("");
     try {
-      const u = await chooseAccountType(t);
+      const u = await chooseAccountType(choiceOf(t));
       nav(t === "hr" ? "/onboarding" : homeFor(u), { replace: true });
     } catch (e) {
       setError(errorText(e));
-    } finally {
       setBusy(null);
     }
   }
@@ -50,15 +61,29 @@ export default function Welcome() {
         <div className="grid gap-4 sm:grid-cols-2">
           {(
             [
-              { t: "hr", icon: Briefcase, title: "I'm hiring", body: "Set up roles, screen CVs and move people forward." },
-              { t: "candidate", icon: Search, title: "I'm job hunting", body: "Check your CV against jobs and tailor it." },
+              { t: "hr", icon: Briefcase, title: "I'm hiring", go: "Continue as a hiring team", body: "Set up roles, screen CVs and move people forward." },
+              { t: "candidate", icon: Search, title: "I'm job hunting", go: "Continue as a job hunter", body: "Check your CV against jobs and tailor it." },
             ] as const
           ).map((o) => (
             <Card key={o.t} className="flex flex-col items-start gap-3 p-5 text-left">
               <o.icon className="h-6 w-6 text-primary" aria-hidden />
               <h2 className="text-title-sm text-foreground">{o.title}</h2>
-              <p className="flex-1 text-body text-muted-foreground">{o.body}</p>
-              <Button onClick={() => choose(o.t)} loading={busy === o.t} disabled={busy !== null}>
+              <p className="text-body text-muted-foreground">{o.body}</p>
+              <div className="flex-1">
+                {o.t === "candidate" ? (
+                  <CvConsent ref={agreeRef} checked={agreed} onChange={setAgreed} missing={agreementMissing} />
+                ) : (
+                  <p className="text-caption">
+                    <PrivacyLink>How we handle your data and the CVs you upload</PrivacyLink>
+                  </p>
+                )}
+              </div>
+              <Button
+                onClick={() => choose(o.t)}
+                aria-label={o.go}
+                loading={busy === o.t}
+                disabled={busy !== null}
+              >
                 Continue
               </Button>
             </Card>

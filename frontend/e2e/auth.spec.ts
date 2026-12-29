@@ -5,7 +5,7 @@ test.describe("signing in", () => {
     await page.goto("/signin");
     await page.getByLabel("Email").fill(RECRUITER.email);
     await page.getByLabel("Password", { exact: true }).fill("not-the-password");
-    await page.getByRole("button", { name: /^Sign in/ }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText("That email and password don't match. Check them and try again.")).toBeVisible();
     await expect(page).toHaveURL(/\/signin$/);
   });

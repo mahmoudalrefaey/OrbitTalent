@@ -37,7 +37,7 @@ A release that adds a migration: push to `main`, wait for CI, then `db`, then `b
 
 - **The website** calls the API at `VITE_API_URL` and Supabase with the publishable key. Both
   are baked in at build time, and the security headers in the build only allow those two
-  addresses.
+  addresses, plus Google's sign-in when it's switched on.
 - **The API** accepts calls from the addresses in `CORS_ORIGINS`. When the website gets a new
   address, add it there and run `vars`.
 - **Background work**: when a CV is queued, Supabase calls `/internal/worker` on the API with
@@ -47,6 +47,29 @@ A release that adds a migration: push to `main`, wait for CI, then `db`, then `b
 - **Supabase Auth** (dashboard, Authentication > URL Configuration): the Site URL is the
   website, and `<website>/auth/callback` is in the redirect list. Email goes through
   `smtp-relay.brevo.com:587` (Authentication > Emails > SMTP Settings).
+
+## Sign in with Google
+
+The website shows Google's own button and gives Google's signed answer to Supabase
+(`signInWithIdToken`), so people see `orbit-talent.com` and not a `supabase.co` address. It's
+off until `GOOGLE_CLIENT_ID` has a value.
+
+1. Google Cloud, Google Auth Platform: a published app with the home page, the privacy page
+   (`https://www.orbit-talent.com/privacy`) and the verified domain `orbit-talent.com`. Under
+   Clients, a "Web application" client whose authorised JavaScript origins are
+   `https://www.orbit-talent.com`, `http://localhost` and `http://localhost:5173`.
+2. Supabase dashboard, Authentication > Sign In / Providers > Google: switch it on and paste
+   the client ID and secret. Leave "Skip nonce checks" off.
+3. Put the client ID in `deploy/railway.env` as `GOOGLE_CLIENT_ID` and run `frontend`.
+
+To switch the button off, empty `GOOGLE_CLIENT_ID` and run `frontend` again.
+
+## The privacy page
+
+`/privacy` (English) and `/privacy?lang=ar` (Arabic) say what the code does: who receives data,
+what the AI sees, what deleting removes. Change both when any of that changes. If job seekers
+have to agree again, also change `PRIVACY_VERSION` in `frontend/src/lib/privacy.ts`; that date
+is saved with each agreement.
 
 ## The domain
 
@@ -66,5 +89,8 @@ Business Identity wants CNAME values with a trailing dot.
   the service stops until the next month.
 - **Supabase Free** pauses a project after a week with no activity. Restore it from the
   dashboard.
-- **Gemini's free tier** may use prompts for training. Switch to the paid tier before real
-  candidates' CVs go through it.
+- **Gemini's free tier** lets Google use prompts to improve its products and lets people at
+  Google read them. The API takes private details out of CVs first (see "Private details never
+  reach the AI" in [backend/README.md](../backend/README.md)), and `/privacy` says so. Google's
+  terms still ask for the paid tier when people in the EEA, Switzerland or the UK use the app.
+  After moving to it, update `/privacy`.

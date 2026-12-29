@@ -10,8 +10,24 @@ import { Label } from "@/components/ui/misc";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Sign-in details: change the email address, or reset the password by email. */
+/** Sign-in details: change the email address or reset the password, for people who have one. */
 export function SignInDetailsCard() {
+  const { user } = useAuth();
+  if (!user?.google_only) return <EmailDetails />;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sign-in details</CardTitle>
+        <CardDescription>
+          You sign in with Google, as <strong className="text-foreground">{user.email}</strong>.
+          Your password is with Google, so there&apos;s nothing to change here.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+function EmailDetails() {
   const { user, changeEmail } = useAuth();
   const current = user?.email ?? "";
   const [email, setEmail] = useState("");

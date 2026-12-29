@@ -1,5 +1,6 @@
 // Typed client for the Orbit Talent API. Sends the Supabase access token as a Bearer token.
 
+import type { AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 import type { components } from "./schema";
 
@@ -193,10 +194,10 @@ export const api = {
 
   // --- Account ---
   me: () => req<Me>("/me"),
-  chooseAccountType: (account_type: AccountType) =>
+  chooseAccountType: (choice: AccountChoice) =>
     req<{ account_type: AccountType; refresh_session: boolean }>("/me/account-type", {
       method: "POST",
-      body: json({ account_type }),
+      body: json(choice),
     }),
 
   // --- HR: roles ---

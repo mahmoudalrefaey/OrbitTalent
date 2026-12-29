@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -10,7 +10,7 @@ import {
   Loader2,
   ArrowRight,
 } from "lucide-react";
-import { homeFor, isUnconfirmed, useAuth } from "@/context/auth";
+import { homeFor, isUnconfirmed, useAuth, type User } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
@@ -18,13 +18,16 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth-panel";
 import { ResendConfirmation } from "@/components/confirm-email";
+import { PrivacyLink } from "@/components/cv-consent";
+import { GoogleButton } from "@/components/google-button";
+import { errorText } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const VALUE_PROPS = [
-  "See who fits a role, and exactly why",
+  "Hiring teams see who fits a role, and exactly why",
+  "Job seekers see what their CV covers, and what's missing",
   "Plain-language explanations, never a bare score",
-  "Move people forward with one click, and undo just as easily",
 ];
 
 /** Brand panel shown at lg+, shared with SignUp. */
@@ -33,7 +36,7 @@ function BrandPanel({ headline, subline }: { headline: string; subline: string }
 }
 
 export default function SignIn() {
-  const { user, login } = useAuth();
+  const { user, login, signInWithGoogle } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -46,14 +49,36 @@ export default function SignIn() {
   );
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [withGoogle, setWithGoogle] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   // Set when sign-in failed only because this address isn't confirmed yet.
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
 
-  // Already authenticated → bounce to the app.
+  // Already authenticated → bounce to the app, unless Google's answer is being handled.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (user) nav(homeFor(user), { replace: true });
+    if (user && !leaving.current) nav(homeFor(user), { replace: true });
   }, [user, nav]);
+
+  function enter(u: User) {
+    const home = homeFor(u);
+    // Only return to a page in this person's own area.
+    nav(from && from.startsWith(home) ? from : home, { replace: true });
+  }
+
+  async function handleGoogle(credential: string, code: string) {
+    setFormError(null);
+    setUnconfirmed(null);
+    setWithGoogle(true);
+    leaving.current = true;
+    try {
+      enter((await signInWithGoogle(credential, code)).user);
+    } catch (err) {
+      leaving.current = false;
+      setFormError(errorText(err));
+      setWithGoogle(false);
+    }
+  }
 
   const emailError =
     !email.trim()
@@ -75,10 +100,7 @@ export default function SignIn() {
 
     setSubmitting(true);
     try {
-      const u = await login(email.trim(), password);
-      const home = homeFor(u);
-      // Only return to a page in this person's own area.
-      nav(from && from.startsWith(home) ? from : home, { replace: true });
+      enter(await login(email.trim(), password));
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Something went wrong. Please try again."
@@ -118,7 +140,7 @@ export default function SignIn() {
                 Welcome back
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sign in to continue screening candidates with Orbit Talent.
+                Sign in to pick up where you left off.
               </p>
             </div>
 
@@ -147,6 +169,8 @@ export default function SignIn() {
               )}
             </AnimatePresence>
 
+            <GoogleButton text="signin_with" onToken={handleGoogle} busy={withGoogle} />
+
             <form onSubmit={handleSubmit} noValidate className="space-y-5">
               {/* Email */}
               <div className="space-y-1.5">
@@ -157,7 +181,7 @@ export default function SignIn() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@company.com"
+                    placeholder="you@example.com"
                     className="pl-9"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -243,7 +267,7 @@ export default function SignIn() {
                 type="submit"
                 size="lg"
                 className="w-full"
-                disabled={submitting}
+                disabled={submitting || withGoogle}
               >
                 {submitting ? (
                   <>
@@ -268,13 +292,16 @@ export default function SignIn() {
                 Sign up
               </Link>
             </p>
+            <p className="mt-3 text-center text-sm">
+              <PrivacyLink>Privacy</PrivacyLink>
+            </p>
           </motion.div>
         </div>
       </div>
 
       <BrandPanel
-        headline="The right people, with the reasons why."
-        subline="Pick up where you left off. Your roles and the people you're considering are waiting."
+        headline="See who fits, and why."
+        subline="The same clear answers for the people hiring and the people applying."
       />
     </div>
   );

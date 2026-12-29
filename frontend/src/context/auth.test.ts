@@ -11,6 +11,7 @@ const user = (over: Partial<User>): User => ({
   account_type: "hr",
   needs_account_type: false,
   workspace: null,
+  google_only: false,
   ...over,
 });
 

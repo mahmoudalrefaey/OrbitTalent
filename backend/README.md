@@ -213,6 +213,9 @@ Artifex's commercial licence or a replacement.
 - The API verifies the token against the project's published signing keys (asymmetric only).
 - `app_metadata.account_type` (`hr` or `candidate`) decides which half of the API a user may
   call. It is set once: at signup by a database trigger, or later via `POST /api/me/account-type`.
+- A job seeker's agreement to how their CV is used comes with that choice: the date of the
+  privacy notice they saw (`cv_consent`) and the server's own time, saved in `profiles`. A new
+  job seeker can't get an account type through the API without it.
 - HR routes depend on `require_hr` and are scoped to the caller's workspace; candidate routes
   depend on `require_candidate` and are scoped to the caller's user id (`app/tenancy.py`).
 - Every table has row-level security on and no grants for Supabase's `anon`/`authenticated`

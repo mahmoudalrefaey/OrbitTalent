@@ -16,6 +16,7 @@ import AuthCallback from "@/pages/AuthCallback";
 // Everything past the front door loads on demand, so the landing and sign-in pages stay small.
 const JobSeekers = lazy(() => import("@/pages/JobSeekers"));
 const HiringTeams = lazy(() => import("@/pages/HiringTeams"));
+const Privacy = lazy(() => import("@/pages/privacy/Privacy"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const JobsList = lazy(() => import("@/pages/JobsList"));
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/job-seekers" element={<JobSeekers />} />
         <Route path="/hiring-teams" element={<HiringTeams />} />
         <Route path="/pricing" element={<Pricing />} />
+        <Route path="/privacy" element={<Privacy />} />
       </Route>
 
       {/* Public auth */}

@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { api, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
+import type { AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 
 /** The signed-in person, as the app shows them. */
@@ -19,6 +21,8 @@ export interface User {
   account_type: AccountType | null;
   needs_account_type: boolean;
   workspace: Me["workspace"];
+  /** Signs in with Google and has no Orbit Talent password. */
+  google_only: boolean;
 }
 
 interface AuthCtx {
@@ -30,8 +34,16 @@ interface AuthCtx {
     email: string,
     password: string,
     name: string,
-    accountType: AccountType
+    choice: AccountChoice
   ) => Promise<{ needsConfirmation: boolean }>;
+  /** Signs in with Google's answer and the one-time code it was asked with. A new person who
+   * already chose a side (on the sign-up page) gets it saved before anything else happens;
+   * without one, they still need to choose. */
+  signInWithGoogle: (
+    credential: string,
+    code: string,
+    choice?: AccountChoice
+  ) => Promise<{ user: User; isNew: boolean }>;
   /** Sends the signup confirmation link again (the first one expires after an hour). */
   resendConfirmation: (email: string) => Promise<void>;
   /** Emails a link that signs the person in on /reset-password to choose a new password. */
@@ -41,7 +53,7 @@ interface AuthCtx {
   /** Starts an email change. Supabase emails a confirmation link to the new address (and, with
    * secure email change on, to the current one too); nothing changes until it's confirmed. */
   changeEmail: (newEmail: string) => Promise<void>;
-  chooseAccountType: (t: AccountType) => Promise<User>;
+  chooseAccountType: (choice: AccountChoice) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<User | null>;
 }
@@ -93,19 +105,24 @@ const emailChangeRedirect = () => `${window.location.origin}/auth/email-change`;
 
 function toUser(me: Me, session: Session): User {
   const meta = session.user.user_metadata ?? {};
+  const providers: unknown = session.user.app_metadata?.providers;
   return {
     id: me.user_id,
     email: me.email ?? session.user.email ?? "",
-    name: typeof meta.name === "string" ? meta.name : "",
+    name: [meta.name, meta.full_name].find((n): n is string => typeof n === "string" && !!n) ?? "",
     account_type: me.account_type,
     needs_account_type: me.needs_account_type,
     workspace: me.workspace,
+    google_only: Array.isArray(providers) && providers.includes("google") && !providers.includes("email"),
   };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  // While signInWithGoogle saves a new person's side, the "signed in" event must not show them
+  // as someone who still has to choose.
+  const settling = useRef(false);
 
   const load = useCallback(async (session: Session | null): Promise<User | null> => {
     if (!session) {
@@ -133,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // profile load is deferred to the next tick.
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") setUser(null);
+      else if (settling.current) return; // signInWithGoogle loads the account itself
       else if (event === "SIGNED_IN" || event === "USER_UPDATED")
         setTimeout(() => active && load(session), 0);
     });
@@ -158,13 +176,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (email: string, password: string, name: string, accountType: AccountType) => {
+    async (email: string, password: string, name: string, choice: AccountChoice) => {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          // A database trigger copies account_type into app_metadata at signup.
-          data: { name, account_type: accountType },
+          // A database trigger copies account_type and cv_consent into app_metadata at signup.
+          data: { name, ...choice },
           emailRedirectTo: confirmRedirect(),
         },
       });
@@ -208,8 +226,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const chooseAccountType = useCallback(
-    async (t: AccountType) => {
-      const res = await api.chooseAccountType(t);
+    async (choice: AccountChoice) => {
+      const res = await api.chooseAccountType(choice);
       // The new claim is only in a fresh access token.
       const { data } = res.refresh_session
         ? await supabase.auth.refreshSession()
@@ -219,6 +237,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return u;
     },
     [load]
+  );
+
+  const signInWithGoogle = useCallback(
+    async (credential: string, code: string, choice?: AccountChoice) => {
+      settling.current = true;
+      try {
+        const { data, error } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: credential,
+          nonce: code,
+        });
+        if (error) {
+          console.error("Google sign-in was refused", error);
+          throw new Error("Google sign-in didn't work. Try again, or use your email.");
+        }
+        const isNew = (await api.me()).needs_account_type;
+        if (isNew && choice) return { user: await chooseAccountType(choice), isNew };
+        const user = await load(data.session);
+        if (!user) throw new Error("We couldn't load your account. Please try again.");
+        return { user, isNew };
+      } finally {
+        settling.current = false;
+      }
+    },
+    [load, chooseAccountType]
   );
 
   const logout = useCallback(async () => {
@@ -240,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      signInWithGoogle,
       resendConfirmation,
       requestPasswordReset,
       setNewPassword,
@@ -253,6 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      signInWithGoogle,
       resendConfirmation,
       requestPasswordReset,
       setNewPassword,

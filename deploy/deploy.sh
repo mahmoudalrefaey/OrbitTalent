@@ -57,8 +57,10 @@ cmd_frontend() {
   load_env
   (
     cd "$ROOT/frontend"
+    # GOOGLE_CLIENT_ID is always passed on, also when empty, so a local .env can't switch it on.
     VITE_API_URL="$API_URL" VITE_SUPABASE_URL="$SUPABASE_URL" \
-      VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" npm run build
+      VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+      VITE_GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}" npm run build
     wrangler pages deploy dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
   )
 }

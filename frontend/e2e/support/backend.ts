@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { Analytics, Candidate, CandidateStage, JobDetail, Me, Overview } from "../../src/api/client";
+import type { AccountType, Analytics, Candidate, CandidateStage, JobDetail, Me, Overview } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
-import { SUPABASE_URL } from "./env";
+import { GOOGLE_CLIENT_ID, SUPABASE_URL } from "./env";
+import { googleScript } from "./google";
 
 /**
  * An in-memory stand-in for Supabase auth and the Orbit Talent API.
@@ -14,6 +16,8 @@ export interface Account {
   email: string;
   name: string;
   me: Me;
+  /** How they sign in; Supabase keeps this list. Email and password unless set. */
+  providers?: string[];
 }
 
 export const RECRUITER: Account = {
@@ -31,6 +35,20 @@ export const JOB_SEEKER: Account = {
     workspace: null,
   }),
 };
+
+/** Someone Orbit Talent has never seen, as they come back from Google: no side chosen yet. */
+export const newcomer = (): Account => ({
+  email: "nour@example.com",
+  name: "Nour Test",
+  providers: ["google"],
+  me: makeMe({
+    user_id: "00000000-0000-4000-8000-000000000003",
+    email: "nour@example.com",
+    account_type: null,
+    needs_account_type: true,
+    workspace: null,
+  }),
+});
 
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -61,9 +79,13 @@ function authUser(a: Account, newEmail?: string) {
     role: "authenticated",
     email: a.email,
     email_confirmed_at: "2026-12-26T00:00:00Z",
-    app_metadata: { provider: "email", account_type: a.me.account_type },
+    app_metadata: {
+      provider: (a.providers ?? ["email"])[0],
+      providers: a.providers ?? ["email"],
+      account_type: a.me.account_type,
+    },
     user_metadata: { name: a.name },
-    identities: [{ id: a.me.user_id, provider: "email" }],
+    identities: (a.providers ?? ["email"]).map((provider) => ({ id: a.me.user_id, provider })),
     created_at: "2026-12-26T00:00:00Z",
   };
 }
@@ -79,9 +101,24 @@ export class MockBackend {
   resetRequests: string[] = [];
   /** New addresses the signed-in person asked to change to (pending confirmation). */
   emailChanges: string[] = [];
+  /** What email sign-up sent to Supabase. */
+  signUps: { email: string; data: Record<string, unknown> }[] = [];
+  /** What people chose when Orbit Talent asked which side they're on. */
+  accountTypeChoices: { account_type: AccountType; cv_consent?: string }[] = [];
+  /** Who picks their account in Google's window. null: they close the window. */
+  google: Account | null = newcomer();
+  /** What happens to Google's script: an ad blocker or a company network can stop it. */
+  googleScript: "loads" | "blocked" = "loads";
+  /** Supabase turns the Google sign-in down (for example, Google isn't switched on there). */
+  googleRefused = false;
   unhandled: string[] = [];
 
   async install(page: Page) {
+    await page.route("https://accounts.google.com/**", (r) => {
+      if (r.request().url() !== "https://accounts.google.com/gsi/client?hl=en") return this.miss(r);
+      if (this.googleScript === "blocked") return r.abort("blockedbyclient");
+      return r.fulfill({ contentType: "text/javascript", body: googleScript({ closesWindow: !this.google }) });
+    });
     await page.route(`${SUPABASE_URL}/**`, (r) => this.auth(r));
     await page.route(/\/api\//, (r) => this.api(r));
   }
@@ -98,18 +135,29 @@ export class MockBackend {
           json: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" },
         });
       }
-      this.signedIn = account;
-      const now = Math.floor(Date.now() / 1000);
-      return route.fulfill({
-        json: {
-          access_token: accessToken(account),
-          token_type: "bearer",
-          expires_in: 3600,
-          expires_at: now + 3600,
-          refresh_token: "e2e-refresh-token",
-          user: authUser(account),
-        },
-      });
+      return this.startSession(route, account);
+    }
+    if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "id_token") {
+      const body = req.postDataJSON() as { provider: string; id_token: string; nonce: string };
+      const claims = JSON.parse(Buffer.from(body.id_token.split(".")[1], "base64url").toString()) as Record<string, string>;
+      // As Supabase does: Google's token has to carry the hash of the code this page kept.
+      const nonceMatches = !!body.nonce && createHash("sha256").update(body.nonce).digest("hex") === claims.nonce;
+      if (this.googleRefused || body.provider !== "google" || claims.aud !== GOOGLE_CLIENT_ID || !nonceMatches) {
+        return route.fulfill({
+          status: 400,
+          json: { code: 400, error_code: "validation_failed", msg: "Provider google could not be verified" },
+        });
+      }
+      return this.startSession(route, this.google!);
+    }
+    if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token" && this.signedIn) {
+      return this.startSession(route, this.signedIn);
+    }
+    if (req.method() === "POST" && url.pathname === "/auth/v1/signup") {
+      const { email, data } = req.postDataJSON() as { email: string; data: Record<string, unknown> };
+      this.signUps.push({ email, data });
+      // No session: the person has to open the link in their email first.
+      return route.fulfill({ json: { ...authUser({ ...newcomer(), email, providers: ["email"] }), email_confirmed_at: null } });
     }
     if (req.method() === "POST" && url.pathname === "/auth/v1/recover") {
       this.resetRequests.push((req.postDataJSON() as { email: string }).email);
@@ -129,6 +177,20 @@ export class MockBackend {
     return this.miss(route);
   }
 
+  private startSession(route: Route, account: Account) {
+    this.signedIn = account;
+    return route.fulfill({
+      json: {
+        access_token: accessToken(account),
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        refresh_token: "e2e-refresh-token",
+        user: authUser(account),
+      },
+    });
+  }
+
   private async api(route: Route) {
     const req = route.request();
     const url = new URL(req.url());
@@ -143,6 +205,21 @@ export class MockBackend {
     }
 
     if (method === "GET" && path === "/me") return route.fulfill({ json: this.signedIn.me });
+
+    if (method === "POST" && path === "/me/account-type") {
+      const choice = req.postDataJSON() as { account_type: AccountType; cv_consent?: string };
+      if (choice.account_type === "candidate" && !choice.cv_consent) {
+        return route.fulfill({ status: 422, json: { detail: "Agree to how your CV is used first." } });
+      }
+      this.accountTypeChoices.push(choice);
+      this.signedIn.me = {
+        ...this.signedIn.me,
+        account_type: choice.account_type,
+        needs_account_type: false,
+        workspace: choice.account_type === "hr" ? RECRUITER.me.workspace : null,
+      };
+      return route.fulfill({ json: { account_type: choice.account_type, refresh_session: true } });
+    }
 
     // --- recruiter
     if (method === "GET" && path === "/hr/analytics/overview") return route.fulfill({ json: this.overview() });
@@ -226,8 +303,8 @@ export const test = base.extend<{ backend: MockBackend; signIn: (a?: Account) =>
       await page.goto("/signin");
       await page.getByLabel("Email").fill(a.email);
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-      await page.getByRole("button", { name: /^Sign in/ }).click();
-      await page.waitForURL(a.me.account_type === "hr" ? "**/app" : "**/me");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.waitForURL(a.me.needs_account_type ? "**/welcome" : a.me.account_type === "hr" ? "**/app" : "**/me");
     });
   },
 });
