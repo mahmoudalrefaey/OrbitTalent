@@ -13,6 +13,7 @@ the privacy page says so.
 import re
 import unicodedata
 from collections.abc import Iterable, Sequence
+from typing import Any
 
 from app.services.parsing import heading_key, in_reading_order
 from app.services.profile import COUNTRIES, US_STATES
@@ -25,10 +26,20 @@ LABEL = re.compile(r"\[(?:name|email|phone|link|address|private|references)\]")
 HIDDEN_NOTE = (
     "Private details were hidden on purpose and replaced with labels: [name], [email], "
     "[phone], [link], [address], [private] and [references]. A label means the detail is in "
-    "the CV. Never report a labelled detail as missing, never guess what it hides, and never "
-    "write a label in your answer. If a requirement depends on one, say it needs confirming "
-    "with the person. "
+    "the CV, written normally. Never report a labelled detail as missing, never criticise or "
+    "mention the labels, never guess what they hide, and never write one in your answer. If "
+    "a requirement depends on one, say it needs confirming with the person. "
 )
+
+_IN_WORDS = {
+    EMAIL: "email address",
+    PHONE: "phone number",
+    LINK: "link",
+    ADDRESS: "address",
+    PRIVATE: "personal details",
+    REFERENCES: "references",
+}
+_ABOUT_LABELS = re.compile(r"placeholder|redact|anonymi[sz]ed|masked", re.I)
 
 # How far down a CV the name and contact details are looked for when no heading ends them.
 TOP_LINES = 15
@@ -558,6 +569,18 @@ class Redactor:
         """A short text about this CV, such as a recommendation."""
         return self._names(_numbers(self._links(text, contact=False), contact=False))
 
+    def readable(self, answer: Any) -> Any:
+        """An AI answer (text, list or dict) for people to read. If the AI repeated a label,
+        it becomes the person's name again, or plain words."""
+        if isinstance(answer, str):
+            name = " ".join(self.name) or "the candidate"
+            return LABEL.sub(lambda m: _IN_WORDS.get(m.group(0), name), answer)
+        if isinstance(answer, list):
+            return [self.readable(x) for x in answer]
+        if isinstance(answer, dict):
+            return {k: self.readable(v) for k, v in answer.items()}
+        return answer
+
     # -------------------------------------------------------------------- pieces
 
     def _ordered(self, text: str) -> str:
@@ -583,6 +606,11 @@ class Redactor:
         for p in self._name:
             line = p.sub(NAME, line)
         return re.sub(r"\[name\](?:[\s,.\-]*\[name\])+", NAME, line)
+
+
+def real_issues(issues: list[str]) -> list[str]:
+    """The AI's complaints about a CV, without any about the labels we put there."""
+    return [i for i in issues if not (LABEL.search(i) or _ABOUT_LABELS.search(i))]
 
 
 class _Walk:

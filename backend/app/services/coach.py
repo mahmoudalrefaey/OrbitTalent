@@ -324,7 +324,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     a.quick = {
         "score": clamp(q.score),
         "ats_score": clamp(q.ats_score),
-        "ats_issues": [i[:200] for i in q.ats_issues[:6]],
+        "ats_issues": [i[:200] for i in privacy.real_issues(q.ats_issues)[:6]],
         "model": quick.result.model,
     }
     db.commit()
@@ -345,7 +345,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     if not rev.cached:
         usage.record(db, purpose="coach_review", result=rev.result, user_id=a.user_id)
     r = rev.result.value
-    a.review = {
+    review = {
         "score": clamp(r.score),
         "summary": r.summary[:2000],
         "verdicts": [v.model_dump() for v in r.verdicts[:40]],
@@ -354,6 +354,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         "recommendations": [x.model_dump() for x in r.recommendations[:8]],
         "model": rev.result.model,
     }
+    a.review = redactor.readable(review)
     a.fit_score = combine(t1.match_pct, clamp(r.score))
     a.status = "done"
     a.completed_at = _now()

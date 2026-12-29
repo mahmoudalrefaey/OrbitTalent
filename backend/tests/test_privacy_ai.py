@@ -7,12 +7,13 @@ from sqlalchemy import select
 from app.core.db import get_sessionmaker
 from app.models import CVDocument
 from app.services import worker
+from app.services.cascade.llm_tiers import DeepEvaluation, QuickScore
 from app.services.coach import CoachReview
 from app.services.criteria import _Extracted
 from app.services.tailoring import spans
 from app.services.tailoring.llm import TailorPlan
 from app.services.worker_deps import WorkerDeps
-from tests.conftest import auth, make_token
+from tests.conftest import DEEP_DEFAULT, QUICK_DEFAULT, auth, make_token
 from tests.cvfiles import make_docx, make_pdf, make_scanned_pdf
 from tests.privacy_samples import SAMPLES
 from tests.test_coach import EXTRACTED, REVIEW, assessed, upload_cv
@@ -182,3 +183,24 @@ def test_a_scanned_cv_is_refused_and_never_sent(client, me, hr, storage, coach_l
     assert cand["score_status"] == "failed" and "select" in cand["error"]
     assert coach_llm.embedded == ["Python"]  # only the job's own requirement
     assert coach_llm.json_calls == []
+
+
+def test_people_never_see_a_label(client, me, hr, storage, coach_llm):
+    sample = CVS["english_classic"]
+    quick = {**QUICK_DEFAULT, "ats_issues": ["Has placeholder tags", "Too short"]}
+    coach_llm.json_by_schema[QuickScore] = {**quick, "reasoning": "[name] knows Python."}
+    coach_llm.json_by_schema[DeepEvaluation] = {
+        **DEEP_DEFAULT,
+        "reasoning": "[name] is strong.",
+        "strengths": ["[name] led a move"],
+    }
+    coach_llm.json_by_schema[CoachReview] = {**REVIEW, "summary": "[name], you fit well."}
+    _cv, aid = assessed(client, me, storage, coach_llm, docx_of(sample), "cv.docx", DOCX)
+    mine = client.get(f"/api/me/assessments/{aid}", headers=me).text
+    assert "[name]" not in mine and "placeholder" not in mine and "Too short" in mine
+    assert "Nadia Fathy Mansour, you fit well." in mine
+
+    cand = hr_upload(client, hr, storage, coach_llm, docx_of(sample), "cv.docx", DOCX)
+    assert cand["ats_issues"] == ["Too short"]
+    assert cand["reasoning"] == "Nadia Fathy Mansour is strong."
+    assert cand["evaluation"]["strengths"] == ["Nadia Fathy Mansour led a move"]

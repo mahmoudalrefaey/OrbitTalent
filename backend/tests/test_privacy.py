@@ -149,3 +149,31 @@ def test_a_hostile_file_cannot_make_cleaning_slow(piece):
     started = time.perf_counter()
     privacy.Redactor(text).text(text)
     assert time.perf_counter() - started < 3
+
+
+def test_labels_the_ai_repeats_are_turned_back_into_words():
+    r = privacy.Redactor(SAMPLES[0].text)
+    answer = {
+        "summary": "[name] fits well.",
+        "verdicts": [{"evidence": "Led by [name], the team moved 40 services", "met": "yes"}],
+        "score": 95,
+        "tips": ["Move [email] and [phone] to one line", "Keep it"],
+    }
+    assert r.readable(answer) == {
+        "summary": "Nadia Fathy Mansour fits well.",
+        "verdicts": [
+            {"evidence": "Led by Nadia Fathy Mansour, the team moved 40 services", "met": "yes"}
+        ],
+        "score": 95,
+        "tips": ["Move email address and phone number to one line", "Keep it"],
+    }
+
+
+def test_complaints_about_the_labels_are_dropped():
+    issues = [
+        "Contact information contains private placeholder tags",
+        "Uses [name] instead of a name",
+        "The phone number is redacted",
+        "No summary of achievements",
+    ]
+    assert privacy.real_issues(issues) == ["No summary of achievements"]

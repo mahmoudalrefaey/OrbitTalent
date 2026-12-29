@@ -319,7 +319,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
     _llm_run(db, cand, 2, quick_score, quick_ans, {})
     cand.tier_reached = 2
     cand.ats_score = clamp(q.ats_score)
-    cand.ats_issues = [i[:200] for i in q.ats_issues[:6]]
+    cand.ats_issues = [i[:200] for i in privacy.real_issues(q.ats_issues)[:6]]
     cand.matched_keywords = sorted({*gate.matched, *q.matched_keywords[:30]}, key=str.casefold)
     cand.missing_keywords = [k for k in q.missing_keywords[:30] if k not in cand.matched_keywords]
     cand.experience_years = (
@@ -331,7 +331,7 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
     cand.certifications = [x[:120] for x in q.certifications[:20]]
     cand.languages = [x[:60] for x in q.languages[:20]]
     cand.expected_salary = q.expected_salary if (q.expected_salary or 0) > 0 else None
-    cand.reasoning = q.reasoning[:2000]
+    cand.reasoning = redactor.readable(q.reasoning)[:2000]
     cand.overall_score = combine(t1.match_pct, quick_score)
     db.commit()
 
@@ -357,8 +357,8 @@ def score_candidate(db: Session, cand: Candidate, deps: WorkerDeps) -> None:
         deep_score = clamp(d.score)
         _llm_run(db, cand, 3, deep_score, deep_ans, {})
         cand.tier_reached = 3
-        cand.evaluation = {**d.model_dump(), "model": deep_ans.result.model}
-        cand.reasoning = d.reasoning[:3000]
+        cand.evaluation = redactor.readable({**d.model_dump(), "model": deep_ans.result.model})
+        cand.reasoning = redactor.readable(d.reasoning)[:3000]
         cand.overall_score = combine(t1.match_pct, deep_score)
 
     _finish(db, cand, "scored")
