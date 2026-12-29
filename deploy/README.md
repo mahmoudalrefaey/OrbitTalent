@@ -64,6 +64,15 @@ off until `GOOGLE_CLIENT_ID` has a value.
 
 To switch the button off, empty `GOOGLE_CLIENT_ID` and run `frontend` again.
 
+## After publishing
+
+For a minute or so, Cloudflare can serve a mix of the old and the new version, so a page can
+ask for a file that isn't there. Built files are in `static/`, which has its own `404.html`, so
+a missing one answers 404 and browsers don't keep it. The page then reloads itself once
+(`index.html`), and says so if that didn't help. Keep app addresses out of `/static`, and don't
+add a `404.html` at the top: that would stop the app's own pages from opening.
+`deploy.sh check` tests this on the live site.
+
 ## Account emails
 
 The cloud project's emails (dashboard, Authentication > Emails > Templates) are pasted from

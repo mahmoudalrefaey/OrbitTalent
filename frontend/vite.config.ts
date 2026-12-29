@@ -4,6 +4,11 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+/** Where built files go. Cloudflare Pages answers a missing file here with this folder's
+ *  404.html; anywhere else it answers with the app, so its pages open. Not "assets": until
+ *  2026-12-29 a missing file there came back as the app and was kept by browsers for a year. */
+const BUILT = "static";
+
 /** Writes dist/_headers (Cloudflare Pages) with a CSP built from this build's own inline
  *  scripts and the Supabase and API origins it talks to (audit SEC-11). Google's sign-in
  *  addresses are added only when the build has a client ID:
@@ -49,10 +54,15 @@ function securityHeaders(env: Record<string, string>): Plugin {
           "  Referrer-Policy: strict-origin-when-cross-origin",
           "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
           "",
-          "/assets/*",
+          `/${BUILT}/*`,
           "  Cache-Control: public, max-age=31536000, immutable",
           "",
         ].join("\n"),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: `${BUILT}/404.html`,
+        source: '<!doctype html><html lang="en"><title>Not found</title><p>This file isn\'t here.</p></html>\n',
       });
     },
   };
@@ -68,6 +78,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      assetsDir: BUILT,
       rolldownOptions: {
         output: {
           // Big libraries change rarely: own chunks so a redeploy doesn't re-download them.

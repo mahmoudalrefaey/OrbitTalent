@@ -28,6 +28,32 @@
         } catch (e) {}
       })();
     </script>
+    <script>
+      // Just after we publish, a file can be missing for a moment. Reload once to get it; if
+      // that doesn't help, the app says so (src/components/page-error.tsx).
+      (function () {
+        function reload() {
+          if (navigator.onLine === false) return;
+          try {
+            var last = Number(sessionStorage.getItem("orbittalent-reloaded")) || 0;
+            if (Date.now() - last < 60000) return;
+            sessionStorage.setItem("orbittalent-reloaded", String(Date.now()));
+          } catch (e) {
+            return;
+          }
+          location.reload();
+        }
+        addEventListener("vite:preloadError", reload);
+        addEventListener(
+          "error",
+          function (e) {
+            var url = (e.target && (e.target.src || e.target.href)) || "";
+            if (String(url).indexOf(location.origin + "/static/") === 0) reload();
+          },
+          true
+        );
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -104,6 +104,15 @@ cmd_check() {
     code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$path")
     echo "Website $path: $code"; [[ $code == 200 ]] || fail=1
   done
+  # A missing file must be "not found" and not kept, or a visitor who comes by while a new
+  # version goes out could be left with a broken page.
+  local missing
+  missing=$(curl -s -D - -o /dev/null "$SITE_URL/static/missing-$RANDOM.js" | tr -d '\r')
+  if grep -q '^HTTP[^ ]* 404' <<<"$missing" && ! grep -qiE '^cache-control:.*(immutable|max-age=[1-9])' <<<"$missing"; then
+    echo "Missing files answer 404 and aren't kept: yes"
+  else
+    echo "Missing files answer 404 and aren't kept: NO"; fail=1
+  fi
   return $fail
 }
 

@@ -130,7 +130,7 @@ for (const path of ["/me", "/me/account"]) {
 
 test("a tab that was already open is told why too, even on a slow connection", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
-  await page.route(/assets\/AccountDeleted/, async (r) => {
+  await page.route(/static\/AccountDeleted/, async (r) => {
     await new Promise((done) => setTimeout(done, 1000));
     await r.fallback();
   });
