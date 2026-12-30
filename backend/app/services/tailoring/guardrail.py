@@ -11,6 +11,14 @@ from app.services.tailoring.spans import norm
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*\s*%?")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9&+#.\-]*[A-Za-z0-9+#]|[A-Za-z]")
+# A rank someone holds. "Lead" and "staff" are ranks only in front of a role.
+_RANK = re.compile(
+    r"\b(?:senior|sr|principal|chief|director|manager|supervisor|president|vp|head(?= of\b)"
+    r"|(?:lead|staff)(?=\s+(?:[\w\-]+\s+){0,2}"
+    r"(?:engineer|developer|designer|architect|analyst|scientist|consultant|accountant)\b))\b"
+    r"|\b(?:ال)?(?:مدير|رئيس|مشرف)\b|\bكبير(?=\s+(?:ال)?\w+ين\b)",
+    re.I,
+)
 # Capitalised words that are ordinary at the start of CV phrases, not names.
 _COMMON = {
     "i",
@@ -93,6 +101,10 @@ def _names(text: str) -> set[str]:
     return out
 
 
+def _ranks(text: str) -> dict[str, str]:
+    return {m.group(0).casefold(): m.group(0) for m in _RANK.finditer(text)}
+
+
 def _squash(word: str) -> str:
     return word.casefold().replace("-", "")
 
@@ -112,7 +124,8 @@ def problems(
     cv_text: str | None = None,
     job_text: str = "",
 ) -> list[str]:
-    """Numbers must come from the span itself (a metric can't move to another bullet);
+    """Numbers must come from the span itself (a metric can't move to another bullet), and
+    so must a rank such as Senior, whatever the job is called;
     names and skills may come from anywhere in the CV (`cv_text`, default: the span).
     A capitalised word only counts as a name if neither the CV nor the job (`job_text`)
     ever writes it in lowercase."""
@@ -130,6 +143,10 @@ def problems(
     added_numbers = sorted(n for n in _numbers(new) if n not in src_numbers)
     if added_numbers:
         issues.append(f"Adds numbers or dates your CV doesn't contain: {', '.join(added_numbers)}.")
+    held = _ranks(src)
+    added_ranks = [word for key, word in _ranks(new).items() if key not in held]
+    if added_ranks:
+        issues.append(f"Adds a rank this line doesn't give: {', '.join(added_ranks)}.")
     terms = {t.casefold() for t in job_terms}
     ordinary = _ordinary(whole, job_text)
     squashed_cv = src_fold.replace("-", "")

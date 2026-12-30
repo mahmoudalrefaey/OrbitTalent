@@ -247,3 +247,31 @@ def test_stale_edits_are_never_applied_to_a_different_part_of_the_cv():
     live = {"span_id": "d1", "original": "Full-stack developer, 4 years.", "text": "Developer."}
     out = docx.Document(io.BytesIO(build_tailored(data, doc, [stale, live])))
     assert [p.text for p in out.paragraphs] == ["SUMMARY", "Developer."]
+
+
+@pytest.mark.parametrize(
+    ("line", "new", "blocked"),
+    [
+        ("Backend Engineer, Nile Pay", "Senior Backend Engineer, Nile Pay", "Senior"),
+        ("Backend Engineer, Nile Pay", "Lead Backend Engineer, Nile Pay", "Lead"),
+        ("Sales, Nile Pay", "Sales Manager, Nile Pay", "Manager"),
+        ("مهندس برمجيات", "كبير المهندسين", "كبير"),
+        ("Senior Engineer, Nile Pay", "Senior backend engineer, Nile Pay", None),
+        ("Ran the team", "Lead the team that builds the API", None),
+    ],
+)
+def test_guardrail_blocks_a_higher_rank_even_when_the_job_or_another_line_has_it(
+    line, new, blocked
+):
+    issues = guardrail.problems(
+        line,
+        new,
+        max_chars=120,
+        job_terms=[],
+        cv_text=f"{line}\nReported to the senior sales manager. Builds the API for backend teams.",
+        job_text="Senior backend engineer. We need a senior lead manager.",
+    )
+    if blocked:
+        assert any("rank" in i and blocked in i for i in issues)
+    else:
+        assert issues == []
