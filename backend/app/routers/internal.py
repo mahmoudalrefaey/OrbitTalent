@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.errors import not_found
 from app.services import worker
 from app.services.ai.gemini import LLM, get_llm
+from app.services.mail import Mailer, get_mailer
 from app.services.storage import Storage, get_storage
 from app.services.worker_deps import WorkerDeps
 
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/internal", include_in_schema=False)
 def wake_worker(
     storage: Annotated[Storage, Depends(get_storage)],
     llm: Annotated[LLM, Depends(get_llm)],
+    mailer: Annotated[Mailer, Depends(get_mailer)],
     x_ot_timestamp: Annotated[str | None, Header()] = None,
     x_ot_signature: Annotated[str | None, Header()] = None,
 ) -> dict[str, int]:
@@ -31,7 +33,7 @@ def wake_worker(
     if not worker.verify_wake(secret, x_ot_timestamp, x_ot_signature, time.time()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Bad signature")
     processed, more = worker.drain(
-        WorkerDeps(storage=storage, llm=llm), budget_s=s.worker_time_budget_s
+        WorkerDeps(storage=storage, llm=llm, mailer=mailer), budget_s=s.worker_time_budget_s
     )
     if more:
         worker.request_wake()

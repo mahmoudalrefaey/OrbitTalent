@@ -6,9 +6,13 @@ import uuid
 
 import httpx
 import pytest
+from sqlalchemy import text
 
+from app.cli import MAIL_CHECK_SQL
 from app.core.config import Settings
-from app.services import mail
+from app.core.db import get_sessionmaker
+from app.services import mail, worker
+from app.services.worker_deps import WorkerDeps
 from tests.conftest import auth, make_token
 
 pytestmark = pytest.mark.usefixtures("db_clean")
@@ -172,3 +176,44 @@ def test_which_service_is_used():
     assert isinstance(
         mail.choose(Settings(_env_file=None, environment="development")), mail.Mailpit
     )
+
+
+# ------------------------------------------- the weekly check that keeps the key from expiring
+
+
+def test_the_check_makes_the_same_call_but_sends_nothing():
+    calls = []
+    mail.Brevo("test-key", answering(201, calls)).check()
+    [req] = calls
+    body = json.loads(req.content)
+    assert str(req.url) == "https://api.brevo.com/v3/smtp/email"
+    assert req.headers["api-key"] == "test-key"
+    assert body["headers"] == {"X-Sib-Sandbox": "drop"}
+    assert body["to"] == [{"email": mail.INBOX}]
+
+
+def test_a_real_message_is_never_in_test_mode():
+    calls = []
+    mail.Brevo("test-key", answering(201, calls)).send("a@example.com", "Hi", "Text")
+    assert "headers" not in json.loads(calls[0].content)
+
+
+def test_the_scheduled_check_runs_once_and_a_failure_is_tried_again(mailer, storage, llm):
+    def schedule():
+        with get_sessionmaker()() as s, s.begin():
+            s.execute(text(MAIL_CHECK_SQL))
+
+    def run():
+        worker.drain(WorkerDeps(storage=storage, llm=llm, mailer=mailer), budget_s=10)
+        with get_sessionmaker()() as s:
+            return s.execute(text("select status, attempts from jobs_queue order by id")).all()
+
+    schedule()
+    schedule()  # already waiting: not doubled
+    assert run() == [("done", 1)]
+    assert mailer.checks == 1
+    assert mailer.sent == []
+
+    mailer.fail = True
+    schedule()
+    assert run()[-1] == ("queued", 1)

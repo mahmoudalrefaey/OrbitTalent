@@ -209,12 +209,18 @@ class FakeMailer:
 
     def __init__(self) -> None:
         self.sent: list[dict[str, str]] = []
+        self.checks = 0
         self.fail = False
 
     def send(self, reply_to: str, subject: str, text: str) -> None:
         if self.fail:
             raise MailUnavailable("mail is down")
         self.sent.append({"reply_to": reply_to, "subject": subject, "text": text})
+
+    def check(self) -> None:
+        if self.fail:
+            raise MailUnavailable("mail is down")
+        self.checks += 1
 
 
 def _ensure_database() -> None:

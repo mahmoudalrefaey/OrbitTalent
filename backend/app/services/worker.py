@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
-from app.services import accounts, candidates, coach, queue
+from app.services import accounts, candidates, coach, mail, queue
 from app.services.ai.gemini import AIUnavailable
 from app.services.storage import StorageUnavailable
 from app.services.worker_deps import WorkerDeps
@@ -22,6 +22,11 @@ log = logging.getLogger(__name__)
 Handler = Callable[[Session, dict[str, Any], WorkerDeps], None]
 FailureHook = Callable[[Session, dict[str, Any], str], None]
 
+
+def check_mail(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    deps.mailer.check()
+
+
 HANDLERS: dict[str, Handler] = {
     candidates.PROCESS: candidates.process_candidate,
     candidates.DELETE_OBJECTS: candidates.delete_objects,
@@ -30,6 +35,7 @@ HANDLERS: dict[str, Handler] = {
     coach.ASSESS: coach.assess,
     coach.TAILOR: coach.tailor,
     coach.FILL: coach.fill_profile,
+    mail.CHECK: check_mail,
 }
 # Called once a job is given up on, to tell the user (e.g. mark the candidate failed).
 ON_FAILURE: dict[str, FailureHook] = {
@@ -99,7 +105,9 @@ def run_one(deps: WorkerDeps) -> bool:
         with sm() as session, session.begin():
             queue.defer(session, job.id, f"{queue.DEFER_PREFIX}{exc}", exc.until)
     except Exception as exc:
-        expected = isinstance(exc, queue.Retry | AIUnavailable | StorageUnavailable)
+        expected = isinstance(
+            exc, queue.Retry | AIUnavailable | StorageUnavailable | mail.MailUnavailable
+        )
         (log.warning if expected else log.exception)(
             "job %s (%s) attempt %s/%s failed: %s",
             job.id,

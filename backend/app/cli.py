@@ -30,6 +30,11 @@ from app.core.config import get_settings
 from app.services.storage import JPEG_MIME, MIME_BY_KIND, get_supabase_storage
 
 CRON_JOB = "orbittalent-worker"
+MAIL_CHECK_JOB = "orbittalent-mail-check"
+MAIL_CHECK_SQL = """
+INSERT INTO public.jobs_queue (kind, payload, dedupe_key)
+VALUES ('mail_check', '{}', 'mail_check') ON CONFLICT DO NOTHING
+"""
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
 
 
@@ -79,6 +84,11 @@ def configure_worker(url: str) -> None:
             conn.execute(
                 text("SELECT cron.schedule(:name, '* * * * *', :cmd)"),
                 {"name": CRON_JOB, "cmd": "SELECT ot_private.wake_worker(true)"},
+            )
+            # Mondays: keeps the mail key in use, and logs an error if messages can't be sent.
+            conn.execute(
+                text("SELECT cron.schedule(:name, '0 6 * * 1', :cmd)"),
+                {"name": MAIL_CHECK_JOB, "cmd": MAIL_CHECK_SQL},
             )
     finally:
         engine.dispose()

@@ -98,6 +98,9 @@ plan blocks ordinary mail connections. Reply answers the person who wrote.
 They share the 300 emails a day with sign-up emails, so the API stops at 140 a day in total
 (100 from people who are signed in, 40 from everyone else).
 
+Brevo ends a key that hasn't been used for 90 days, so the API checks it every Monday without
+sending anything. `db` sets up that schedule.
+
 ## The privacy page
 
 `/privacy` (English) and `/privacy?lang=ar` (Arabic) say what the code does: who receives data,

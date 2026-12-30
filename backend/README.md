@@ -229,6 +229,10 @@ never sent a copy, so the form can't be used to email other people. A hidden fie
 robots, and `QUOTA_CONTACT_*` sets the daily limits. Without `BREVO_API_KEY`, development sends
 to Mailpit and production answers that it couldn't send.
 
+Brevo ends an API key that hasn't been used for 90 days. Every Monday a pg_cron job
+(`orbittalent-mail-check`, set by `configure-worker`) queues the same call in Brevo's test mode,
+which sends nothing. It also shows a problem early: a failure is logged as `mail_check`.
+
 ## Deleting an account
 
 `DELETE /api/me/account` works for job seekers and hiring teams, and hard-deletes everything
