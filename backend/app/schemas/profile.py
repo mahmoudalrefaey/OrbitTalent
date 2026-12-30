@@ -4,7 +4,7 @@ import re
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.core.dates import is_now, to_month
 from app.core.security import CONSENT_VERSION, tidy
@@ -43,6 +43,28 @@ def _optional_address(url: str) -> str:
 
 
 OptionalAddress = Annotated[str, Field(max_length=300), AfterValidator(_optional_address)]
+
+
+def _adult(value: str) -> str:
+    if not value:
+        return ""
+    try:
+        born = date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("Choose a real birth date.") from exc
+    today = date.today()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < 18:
+        raise ValueError("Orbit Talent is for people aged 18 or older.")
+    if age > 110:
+        raise ValueError("Check the year of your birth date.")
+    return born.isoformat()
+
+
+BirthDate = Annotated[str, AfterValidator(_adult)]
+Military = Literal["", "completed", "exempted", "postponed", "serving", "not_applicable"]
+# "prefer_not" only means we don't ask again: nobody is ever shown it.
+Marital = Literal["", "single", "married", "divorced", "widowed", "prefer_not"]
 JobType = Literal["full_time", "part_time", "freelance", "internship", "shifts", "volunteering"]
 
 
@@ -67,31 +89,15 @@ class About(Out):
 
 
 class Personal(Out):
-    """All optional. Never sent to the AI, never part of a score or a search."""
+    """Never sent to the AI, never part of a score or a search. Joining needs the first three;
+    after that the person can change or clear all of it."""
 
-    birth: str = ""
+    birth: BirthDate = ""
     gender: Literal["", "female", "male"] = ""
     nationality: Line = ""
-    military: Literal["", "completed", "exempted", "postponed", "serving", "not_applicable"] = ""
-    marital: Literal["", "single", "married", "divorced", "widowed"] = ""
+    military: Military = ""
+    marital: Marital = ""
     licence: Literal["", "yes", "no"] = ""
-
-    @field_validator("birth")
-    @classmethod
-    def _adult(cls, value: str) -> str:
-        if not value:
-            return ""
-        try:
-            born = date.fromisoformat(value)
-        except ValueError as exc:
-            raise ValueError("Choose a real birth date.") from exc
-        today = date.today()
-        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
-        if age < 18:
-            raise ValueError("Orbit Talent is for people aged 18 or older.")
-        if age > 110:
-            raise ValueError("Check the year of your birth date.")
-        return born.isoformat()
 
 
 class Item(Out):
@@ -222,6 +228,50 @@ class ProfilePatch(Facts):
     achievements: Annotated[list[Achievement], Field(max_length=MAX_ITEMS)] = []
     wishes: Wishes = Wishes()
     personal: Personal = Personal()
+
+
+def _answered(text: str) -> str:
+    if not text:
+        raise ValueError("This answer is needed.")
+    return text
+
+
+def _callable(phone: str) -> str:
+    if not re.fullmatch(r"\+?[\d\s().\-/]+", phone) or not 7 <= len(re.sub(r"\D", "", phone)) <= 15:
+        raise ValueError("Enter your phone number with its country code.")
+    return phone
+
+
+Answered = Annotated[Line, AfterValidator(_answered)]
+
+
+class AboutYouIn(BaseModel):
+    """Step 2 of joining, one screen at a time: send only the answers on that screen."""
+
+    birth: Annotated[BirthDate, AfterValidator(_answered)] = ""
+    gender: Annotated[Literal["", "female", "male"], AfterValidator(_answered)] = ""
+    nationality: Answered = ""
+    country: Answered = ""
+    city: Answered = ""
+    phone: Annotated[Phone, AfterValidator(_callable)] = ""
+    military: Military = ""
+    marital: Marital = ""
+    # The date of the privacy notice shown with the questions.
+    cv_consent: str = Field(pattern=f"^{CONSENT_VERSION}$")
+    # The last screen. Refused while a required answer is missing.
+    finish: bool = False
+
+
+class GuideOut(Out):
+    """Which steps of the guide on Home are done."""
+
+    cv: bool
+    profile: bool
+    check: bool
+    tailor: bool
+    share: bool
+    # Their latest check: the job a CV can be tailored to.
+    assessment_id: int | None
 
 
 class SuggestedWork(Work):

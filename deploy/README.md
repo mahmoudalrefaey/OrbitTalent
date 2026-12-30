@@ -33,6 +33,10 @@ Settings live in `deploy/railway.env`. Git ignores it; start from
 A release that adds a migration: push to `main`, wait for CI, then `db`, then `backend`, then
 `frontend`, then `check`.
 
+If a release also corrects data that is already saved (such as `python -m app.cli repair-symbols
+--apply`), do that before `frontend`. Otherwise people open the new pages and still see the old
+data.
+
 ## How the parts connect
 
 - **The website** calls the API at `VITE_API_URL` and Supabase with the publishable key. Both

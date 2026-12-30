@@ -21,15 +21,17 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core import glyphs
 from app.core.dates import in_words, to_month
 from app.core.errors import conflict
-from app.models import CandidateProfile, Profile, ProfileFill
+from app.models import Assessment, CandidateProfile, CVDocument, Profile, ProfileFill
 from app.schemas.profile import (
     MAX_ITEMS,
     About,
     Certificate,
     Education,
     Facts,
+    GuideOut,
     Item,
     Personal,
     ProfilePatch,
@@ -258,7 +260,8 @@ def _write(db: Session, user_id: UUID, p: ProfilePatch, sections: Iterable[str])
     db.execute(insert(CandidateProfile).values(user_id=user_id).on_conflict_do_nothing())
     row = db.get(CandidateProfile, user_id, with_for_update=True)
     assert row is not None
-    dumped = p.model_dump(mode="json")
+    # A page left open since before private signs were understood may still send them.
+    dumped = glyphs.mend(p.model_dump(mode="json"), "Inter")
     for s in sections:
         setattr(row, s, dumped[s])
     db.flush()
@@ -277,6 +280,56 @@ def save(db: Session, user_id: UUID, patch: ProfilePatch) -> None:
     for items in (patch.work, patch.education, patch.projects, patch.achievements):
         _with_ids(items)
     _write(db, user_id, patch, patch.model_fields_set)
+
+
+# What joining asks for, by the section that keeps it. Military service and marital status are
+# asked too, but they can stay empty.
+REQUIRED = {"personal": ("birth", "gender", "nationality"), "about": ("country", "city", "phone")}
+ASKED = {**REQUIRED, "personal": (*REQUIRED["personal"], "military", "marital")}
+
+
+def answer(db: Session, user_id: UUID, answers: dict[str, str]) -> bool:
+    """Save some answers of step 2, leaving everything else as it is stored. True when every
+    required answer is there."""
+    db.execute(insert(CandidateProfile).values(user_id=user_id).on_conflict_do_nothing())
+    row = db.get(CandidateProfile, user_id, with_for_update=True, populate_existing=True)
+    assert row is not None
+    for section, fields in ASKED.items():
+        new = {f: glyphs.mend(answers[f], "Inter") for f in fields if f in answers}
+        if new:
+            setattr(row, section, {**getattr(row, section), **new})
+    db.flush()
+    return all(
+        str(getattr(row, section).get(f) or "").strip()
+        for section, fields in REQUIRED.items()
+        for f in fields
+    )
+
+
+def guide(db: Session, user_id: UUID) -> GuideOut:
+    mine = read(db, user_id)
+
+    def has_cv(tailored: bool) -> bool:
+        made_here = CVDocument.derived_from_id.is_not(None)
+        found = select(CVDocument.id).where(
+            CVDocument.user_id == user_id, made_here if tailored else ~made_here
+        )
+        return db.scalar(select(found.exists())) is True
+
+    latest = db.scalar(
+        select(Assessment.id)
+        .where(Assessment.user_id == user_id, Assessment.status != "failed")
+        .order_by(Assessment.id.desc())
+        .limit(1)
+    )
+    return GuideOut(
+        cv=has_cv(tailored=False),
+        profile=bool(mine.work or mine.education or mine.skills.skills),
+        check=latest is not None,
+        tailor=has_cv(tailored=True),
+        share=sharing(db, user_id).on,
+        assessment_id=latest,
+    )
 
 
 def clear(db: Session, user_id: UUID) -> None:
@@ -407,7 +460,8 @@ def public(db: Session, slug: str) -> PublicProfileOut | None:
                 setattr(out.wishes, f, getattr(mine.wishes, f))
     for f in PERSONAL:
         if f in show:
-            setattr(out.personal, f, getattr(mine.personal, f))
+            value = getattr(mine.personal, f)
+            setattr(out.personal, f, "" if value == "prefer_not" else value)
     return out
 
 

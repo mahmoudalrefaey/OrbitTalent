@@ -19,19 +19,21 @@ export default function Assessments() {
         (q.state.data ?? []).some((a) => a.status === "pending" || a.status === "processing")
       ),
   });
-  const { data: cvs = [] } = useQuery({ queryKey: ["cvs"], queryFn: api.listCVs });
+  const { data: cvs = [], isSuccess: cvsKnown } = useQuery({ queryKey: ["cvs"], queryFn: api.listCVs });
   const byId = new Map(cvs.map((c) => [c.id, c]));
+  const noCv = cvsKnown && cvs.length === 0;
+  const check = (
+    <Link to="/me/assess" className={buttonVariants()}>
+      Check my CV for a job
+    </Link>
+  );
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Assessments"
         description="Every job you've checked your CV against."
-        actions={
-          <Link to="/me/assess" className={buttonVariants()}>
-            Check my CV for a job
-          </Link>
-        }
+        actions={list.length > 0 && check}
       />
       {isError ? (
         <InlineAlert tone="error" title="Your assessments didn't load">
@@ -40,8 +42,8 @@ export default function Assessments() {
       ) : isLoading ? (
         <Skeleton className="h-24" />
       ) : list.length === 0 ? (
-        <EmptyState title="No assessments yet">
-          Pick a CV and paste a job description to see how well they match.
+        <EmptyState title="No assessments yet" action={noCv ? <Link to="/me/cvs" className={buttonVariants()}>Add my CV</Link> : check}>
+          {noCv ? "Add your CV first. Then paste a job you like to see how well they match." : "Pick a CV and paste a job description to see how well they match."}
         </EmptyState>
       ) : (
         <ul className="space-y-3">

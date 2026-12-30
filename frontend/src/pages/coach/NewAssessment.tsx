@@ -59,7 +59,7 @@ export default function NewAssessment() {
         <EmptyState
           title="Upload a CV first"
           action={
-            <Link to="/me" className={buttonVariants()}>
+            <Link to="/me/cvs" className={buttonVariants()}>
               Go to My CVs
             </Link>
           }

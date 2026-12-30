@@ -63,6 +63,15 @@ def _account(db: Session, profile: Profile) -> dict[str, Any]:
         **_pick(profile, ACCOUNT),
         "agreed_to_privacy_policy_at": profile.cv_consent_at,
         "agreed_to_privacy_policy_version": profile.cv_consent_version,
+        **(
+            {
+                "about_you_finished_at": profile.about_done_at,
+                "welcome_seen_at": profile.welcomed_at,
+                "guide_hidden_at": profile.guide_hidden_at,
+            }
+            if profile.account_type == "candidate"
+            else {}
+        ),
         "usage": [dict(r._mapping) for r in used],
     }
 

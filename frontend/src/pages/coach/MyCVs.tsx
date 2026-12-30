@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
@@ -11,14 +11,14 @@ import { EmptyState, InlineAlert, PageHeader } from "@/components/feedback";
 import { useToast } from "@/components/toast";
 import { pollEvery } from "@/lib/poll";
 import { cn, errorText } from "@/lib/utils";
+import { useCvUpload } from "./cv-upload";
 import { CVStatus, cvName, dateFmt, fileSize } from "./shared";
 
 export default function MyCVs() {
   const qc = useQueryClient();
   const toast = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [label, setLabel] = useState("");
-  const [uploadError, setUploadError] = useState("");
+  const upload = useCvUpload({ label, onDone: () => setLabel("") });
 
   const { data: cvs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["cvs"],
@@ -27,20 +27,6 @@ export default function MyCVs() {
       pollEvery("cvs", (q.state.data ?? []).some((c) => c.parse_status === "pending")),
   });
   const { data: usage } = useQuery({ queryKey: ["coach-usage"], queryFn: api.coachUsage });
-
-  const upload = useMutation({
-    mutationFn: (file: File) => api.uploadCV(file, label.trim() || undefined),
-    onMutate: () => setUploadError(""),
-    onSuccess: (cv) => {
-      setLabel("");
-      qc.invalidateQueries({ queryKey: ["cvs"] });
-      toast({ tone: "success", message: `Got ${cvName(cv)}. We're reading it now.` });
-    },
-    onError: (e) => setUploadError(errorText(e)),
-    onSettled: () => {
-      if (fileRef.current) fileRef.current.value = "";
-    },
-  });
 
   const remove = useMutation({
     mutationFn: (cv: CV) => api.deleteCV(cv.id),
@@ -70,9 +56,11 @@ export default function MyCVs() {
         title="My CVs"
         description="Upload your CV once, then check it against any job you're interested in. Only you can see your CVs."
         actions={
-          <Link to="/me/assess" className={buttonVariants()}>
-            Check my CV for a job
-          </Link>
+          cvs.length > 0 && (
+            <Link to="/me/assess" className={buttonVariants()}>
+              Check my CV for a job
+            </Link>
+          )
         }
       />
 
@@ -91,18 +79,8 @@ export default function MyCVs() {
             />
           </div>
           <div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="sr-only"
-              id="cv-file"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) upload.mutate(f);
-              }}
-            />
-            <Button onClick={() => fileRef.current?.click()} loading={upload.isPending}>
+            {upload.input}
+            <Button variant={cvs.length ? "secondary" : "default"} onClick={upload.pick} loading={upload.busy}>
               <Upload aria-hidden /> Upload a CV
             </Button>
           </div>
@@ -110,9 +88,9 @@ export default function MyCVs() {
         <p className="text-caption text-muted-foreground">
           PDF or Word (.docx), up to 5 MB. Your layout stays exactly as it is when we suggest changes.
         </p>
-        {uploadError && (
+        {upload.error && (
           <InlineAlert tone="error" title="That file didn't upload">
-            {uploadError}
+            {upload.error}
           </InlineAlert>
         )}
       </Card>
@@ -143,7 +121,7 @@ export default function MyCVs() {
         </div>
       ) : cvs.length === 0 ? (
         <EmptyState title="No CVs yet">
-          Upload your CV to see how well it fits the jobs you want, and how to make it fit better.
+          Upload your CV above to see how well it fits the jobs you want, and how to make it fit better.
         </EmptyState>
       ) : (
         <ul className="space-y-3" aria-label="Your CVs">

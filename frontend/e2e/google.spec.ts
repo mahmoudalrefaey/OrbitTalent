@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { JOB_SEEKER, PASSWORD, RECRUITER, expect, test } from "./support/backend";
+import { PRIVACY_VERSION } from "../src/lib/privacy";
 
 const AGREEMENT = /^I'm 18 or older and agree to the privacy policy[^,]*$/;
 const google = (page: Page) => page.getByRole("button", { name: /with Google$/ });
@@ -13,14 +14,14 @@ function visited(page: Page): string[] {
 }
 
 test.describe("signing up with Google", () => {
-  test("a job hunter goes straight to the CV coach, without the tick box", async ({ page, backend }) => {
+  test("a job hunter goes straight to step 2 of joining, without the tick box", async ({ page, backend }) => {
     const paths = visited(page);
     await page.goto("/signup?as=candidate");
     await expect(page.getByRole("checkbox", { name: AGREEMENT })).not.toBeChecked();
     await google(page).click();
-    await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
-    expect(new Set(paths)).toEqual(new Set(["/signup", "/me"]));
+    await expect(page.getByRole("heading", { name: "Nice to meet you, Nour" })).toBeVisible();
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: PRIVACY_VERSION }]);
+    expect(new Set(paths)).toEqual(new Set(["/signup", "/start"]));
   });
 
   test("a hiring team starts straight away, on the first-role page", async ({ page, backend }) => {
@@ -59,8 +60,8 @@ test.describe("signing in with Google", () => {
     await expect(page.getByRole("button", { name: "Continue as a job hunter" })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Continue as a job hunter" }).click();
-    await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
+    await expect(page.getByRole("heading", { name: "Nice to meet you, Nour" })).toBeVisible();
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: PRIVACY_VERSION }]);
   });
 
   test("a new hiring team isn't asked about a CV", async ({ page, backend }) => {

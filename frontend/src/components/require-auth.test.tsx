@@ -24,6 +24,8 @@ function renderAt(url: string) {
         </Route>
         <Route element={<RequireAuth type="candidate" />}>
           <Route path="/me/*" element={<p>CV coach</p>} />
+          <Route path="/start" element={<p>About you</p>} />
+          <Route path="/ready" element={<p>The welcome</p>} />
         </Route>
         <Route path="*" element={<Where />} />
       </Routes>
@@ -37,6 +39,8 @@ const person = (over = {}) => ({
   name: "A",
   account_type: "hr",
   needs_account_type: false,
+  needs_about_you: false,
+  welcomed: true,
   workspace: null,
   google_only: false,
   ...over,
@@ -71,5 +75,28 @@ describe("RequireAuth", () => {
     useAuth.mockReturnValue({ user: person({ account_type: null, needs_account_type: true }), loading: false });
     renderAt("/me");
     expect(screen.getByText("at /welcome")).toBeInTheDocument();
+  });
+
+  it.each(["/me", "/me/profile/edit/links", "/me/assess", "/ready", "/app"])("keeps a job seeker who opens %s on step 2 until it's done", (url) => {
+    useAuth.mockReturnValue({ user: person({ account_type: "candidate", needs_about_you: true, welcomed: false }), loading: false });
+    renderAt(url);
+    expect(screen.getByText("About you")).toBeInTheDocument();
+  });
+
+  it("shows the welcome after step 2, and only once", () => {
+    const seeker = { account_type: "candidate", welcomed: false };
+    useAuth.mockReturnValue({ user: person(seeker), loading: false });
+    renderAt("/start");
+    expect(screen.getByText("The welcome")).toBeInTheDocument();
+    useAuth.mockReturnValue({ user: person({ ...seeker, welcomed: true }), loading: false });
+    renderAt("/ready");
+    renderAt("/start");
+    expect(screen.getAllByText("CV coach")).toHaveLength(2);
+  });
+
+  it("never shows step 2 to a hiring team", () => {
+    useAuth.mockReturnValue({ user: person(), loading: false });
+    renderAt("/start");
+    expect(screen.getByText("HR workspace")).toBeInTheDocument();
   });
 });

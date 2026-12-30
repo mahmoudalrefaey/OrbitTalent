@@ -9,7 +9,7 @@ const finish = (page: Page) => page.getByRole("button", { name: "Delete everythi
 
 /** The job seeker's home has all its answers, so none of them can arrive after what comes next. */
 async function settled(page: Page) {
-  await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hello, Omar" })).toBeVisible();
   await page.waitForLoadState("networkidle");
 }
 

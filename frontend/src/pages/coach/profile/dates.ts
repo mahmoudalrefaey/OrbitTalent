@@ -34,6 +34,14 @@ export const dayInWords = (iso: string) => {
   return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : "";
 };
 
+/** Whole years since a birth date such as "1997-05-04"; null when it isn't a real day. */
+export function ageOf(birth: string, today = new Date()): number | null {
+  const [y, m, d] = birth.split("-").map(Number);
+  if (!y || !m || !d || new Date(y, m - 1, d).getMonth() !== m - 1) return null;
+  const hadBirthday = today >= new Date(today.getFullYear(), m - 1, d);
+  return today.getFullYear() - y - (hadBirthday ? 0 : 1);
+}
+
 export function spanInWords({ start, end, now }: Span): string {
   return [inWords(start), now ? "now" : inWords(end)].filter(Boolean).join(" to ");
 }

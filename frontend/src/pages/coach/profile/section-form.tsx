@@ -11,11 +11,11 @@ import { Select } from "@/components/ui/select";
 import { useAuth } from "@/context/auth";
 import { DETAIL_MAX, tidy } from "@/lib/details";
 import { cn, errorText } from "@/lib/utils";
-import { MONTHS } from "./dates";
+import { BirthDate } from "./birth-date";
+import { ageOf } from "./dates";
 import { ItemList, useItems } from "./items";
 import { join, linkProblems, split } from "./links";
 import * as M from "./model";
-import { yearsFrom } from "./month-pick";
 import { PhotoField } from "./photo";
 import { TagField } from "./tag-field";
 import type { ProfileStore } from "./use-profile";
@@ -88,12 +88,9 @@ export function SectionForm({
     if (id === "about" && !tidy(name)) found.name = "Enter your name";
     if (id === "links") Object.assign(found, linkProblems(links, p.about.portfolio));
     if (id === "personal" && p.personal.birth) {
-      const [y, m, d] = p.personal.birth.split("-").map(Number);
-      const day = new Date(y, m - 1, d);
-      const today = new Date();
-      if (!y || !m || !d || day.getMonth() !== m - 1) found.birth = "Choose a real day, month and year, or clear all three.";
-      else if (day > new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()))
-        found.birth = "Orbit Talent is for people aged 18 or older.";
+      const age = ageOf(p.personal.birth);
+      if (age === null) found.birth = "Choose a real day, month and year, or clear all three.";
+      else if (age < 18) found.birth = "Orbit Talent is for people aged 18 or older.";
     }
     return found;
   }
@@ -240,13 +237,13 @@ export function SectionForm({
       <>
         <p className="flex gap-2.5 rounded-md bg-accent px-4 py-3 text-body text-accent-foreground">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          All of this is optional. It never goes to the AI, never changes a score, and stays off your public profile unless you switch it on there.
+          We ask because some employers do. You can change or clear any of it. It never goes to the AI, never changes a score, and stays off your public profile unless you switch it on there.
         </p>
         <BirthDate value={personal.birth} error={errors.birth} onChange={(birth) => set("personal", { birth })} />
         <ChooseOne label="Gender" options={M.GENDERS} value={personal.gender} onChange={(gender) => set("personal", { gender })} />
         <div className="sm:w-1/2">{pick("nationality", "Nationality", personal.nationality, M.COUNTRIES, (nationality) => set("personal", { nationality }))}</div>
         <ChooseOne label="Military service" options={M.MILITARY} value={personal.military} onChange={(military) => set("personal", { military })} />
-        <ChooseOne label="Marital status" options={M.MARITAL} value={personal.marital} onChange={(marital) => set("personal", { marital })} />
+        <ChooseOne label="Marital status" options={M.MARITAL_ANSWERS} value={personal.marital} onChange={(marital) => set("personal", { marital })} />
         <ChooseOne label="Driving licence" options={M.YES_NO} value={personal.licence} onChange={(licence) => set("personal", { licence })} />
         <p className="text-caption text-muted-foreground">Press a chosen answer again to clear it.</p>
       </>
@@ -291,47 +288,5 @@ export function SectionForm({
       </form>
       {items.dialog}
     </>
-  );
-}
-
-function BirthDate({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
-  const id = useId();
-  const [y = "", m = "", d = ""] = value.split("-");
-  const put = (year: string, month: string, day: string) => onChange(year || month || day ? `${year}-${month}-${day}` : "");
-  const two = (n: number) => String(n).padStart(2, "0");
-  const field = { "aria-invalid": !!error, "aria-describedby": error ? id : undefined, className: "w-full" };
-  return (
-    <fieldset className="space-y-1.5">
-      <legend className="mb-1.5 text-label text-foreground">Birth date</legend>
-      <div className="grid max-w-sm grid-cols-[1fr_1.1fr_1.2fr] gap-2">
-        <Select aria-label="Day" value={d} onChange={(e) => put(y, m, e.target.value)} {...field}>
-          <option value="">Day</option>
-          {Array.from({ length: 31 }, (_, i) => (
-            <option key={i} value={two(i + 1)}>
-              {i + 1}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Month" value={m} onChange={(e) => put(y, e.target.value, d)} {...field}>
-          <option value="">Month</option>
-          {MONTHS.map((name, i) => (
-            <option key={name} value={two(i + 1)}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Year" value={y} onChange={(e) => put(e.target.value, m, d)} {...field}>
-          <option value="">Year</option>
-          {yearsFrom(new Date().getFullYear() - 16, 85, y).map((year) => (
-            <option key={year}>{year}</option>
-          ))}
-        </Select>
-      </div>
-      {error && (
-        <p id={id} role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      )}
-    </fieldset>
   );
 }

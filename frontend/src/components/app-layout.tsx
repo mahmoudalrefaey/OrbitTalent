@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { PageOutlet } from "@/components/page-outlet";
-import { Briefcase, ClipboardCheck, FileText, Plus, Settings, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Briefcase, ClipboardCheck, FileText, House, Plus, Settings, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
@@ -37,9 +37,10 @@ const tabItem = ({ isActive }: { isActive: boolean }) =>
     isActive ? "text-primary" : "text-muted-foreground"
   );
 
-/** Job seeker area: their CVs, assessments, profile and settings. */
+/** Job seeker area: their next step, CVs, assessments, profile and settings. */
 const COACH_NAV: NavItem[] = [
-  { to: "/me", label: "My CVs", icon: FileText, end: true },
+  { to: "/me", label: "Home", icon: House, end: true },
+  { to: "/me/cvs", label: "My CVs", icon: FileText, end: false },
   { to: "/me/assessments", label: "Assessments", icon: ClipboardCheck, end: false },
   { to: "/me/profile", label: "Profile", icon: UserRound, end: false },
   { to: "/me/settings", label: "Settings", icon: Settings, end: false },
@@ -68,7 +69,7 @@ export function CoachLayout() {
     <Shell
       nav={COACH_NAV}
       home="/me"
-      homeLabel="Orbit Talent, go to My CVs"
+      homeLabel="Orbit Talent, go to Home"
       footer={
         <Link
           to="/me/assess"

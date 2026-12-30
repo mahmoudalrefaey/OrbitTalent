@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { CandidateProfile } from "../src/api/client";
 import { seriousA11yProblems } from "./support/a11y";
 import { EMPTY_PROFILE, JOB_SEEKER, MY_CV, PHOTO, expect, test, type MockBackend } from "./support/backend";
+import { PRIVACY_VERSION } from "../src/lib/privacy";
 
 const job = (title: string, company: string) => ({
   id: "",
@@ -94,7 +95,7 @@ for (const size of ["", " @mobile"]) {
     await looksRight(page);
     await page.getByRole("button", { name: "Start with my CV" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "Upload a CV" }).click();
-    await expect(page).toHaveURL("/me");
+    await expect(page).toHaveURL("/me/cvs");
   });
 
   for (const titles of [
@@ -251,7 +252,7 @@ test("leaving a section with changes asks first", async ({ page, signIn, backend
   expect(backend.profileSaves).toEqual([]);
 });
 
-test("personal details are optional, and for people aged 18 or older", async ({ page, signIn, backend }) => {
+test("personal details can be changed or cleared, and are for people aged 18 or older", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
   await open(page, "personal");
   await expect(page.getByText("It never goes to the AI, never changes a score, and stays off your public profile")).toBeVisible();
@@ -325,7 +326,7 @@ test("filling from a CV adds only what the person ticks", async ({ page, signIn,
   await expect(fill.getByRole("link", { name: /Privacy policy/ })).toBeVisible();
   await fill.getByRole("button", { name: "Read my CV" }).click();
   await expect(fill.getByText("Reading your CV…")).toBeVisible();
-  expect(backend.fillRequests).toEqual([{ cv_id: MY_CV.id, cv_consent: "2026-12-30" }]);
+  expect(backend.fillRequests).toEqual([{ cv_id: MY_CV.id, cv_consent: PRIVACY_VERSION }]);
 
   // Nothing the profile already has is replaced unless the person says so.
   await expect(fill.getByLabel("Use this city")).not.toBeChecked();
@@ -436,7 +437,7 @@ for (const size of ["", " @mobile"]) {
     await box.getByRole("switch", { name: "Email" }).click();
     await box.getByRole("button", { name: "Make it public" }).click();
     await expect(toggle).toBeChecked();
-    expect(backend.shareRequests).toMatchObject([{ on: false }, { on: false }, { on: true, consent: "2026-12-30" }]);
+    expect(backend.shareRequests).toMatchObject([{ on: false }, { on: false }, { on: true, consent: PRIVACY_VERSION }]);
     expect(backend.shareRequests[0].consent).toBeUndefined();
     await looksRight(page);
 
