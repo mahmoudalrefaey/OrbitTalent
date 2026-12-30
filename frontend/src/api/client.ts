@@ -1,6 +1,6 @@
 // Typed client for the Orbit Talent API. Sends the Supabase access token as a Bearer token.
 
-import type { AccountChoice } from "@/lib/privacy";
+import { PRIVACY_VERSION, type AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 import type { components } from "./schema";
 
@@ -53,6 +53,9 @@ export type TailorStatus = Tailored["status"];
 export type EditStatus = TailorEdit["status"];
 export type Preview = Schemas["PreviewOut"];
 export type CoachUsage = Schemas["UsageOut"];
+export type CandidateProfile = Schemas["CandidateProfileOut"];
+export type ProfileFacts = Omit<CandidateProfile, "wishes" | "fill">;
+export type Suggested = Schemas["Suggested"];
 
 // Display orders. `satisfies` keeps them in step with the generated unions.
 export const CANDIDATE_STAGES = [
@@ -207,6 +210,20 @@ export const api = {
     req<Me>("/me", { method: "PATCH", body: json(patch) }),
   renameCompany: (name: string) =>
     req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
+  myProfile: () => req<CandidateProfile>("/me/profile"),
+  /** Each section sent replaces what was saved; the others stay as they are. */
+  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill">>) =>
+    req<CandidateProfile>("/me/profile", { method: "PATCH", body: json(sections) }),
+  clearProfile: () => req<void>("/me/profile", { method: "DELETE" }),
+  /** Pressing the button is the agreement to the notice next to it. */
+  fillProfile: (cvId: number) =>
+    req<CandidateProfile>("/me/profile/fill", {
+      method: "POST",
+      body: json({ cv_id: cvId, cv_consent: PRIVACY_VERSION }),
+    }),
+  acceptProfileFill: (chosen: object) =>
+    req<CandidateProfile>("/me/profile/fill/accept", { method: "POST", body: json(chosen) }),
+  discardProfileFill: () => req<void>("/me/profile/fill", { method: "DELETE" }),
   /** A ZIP with everything Orbit Talent keeps about the signed-in person. */
   downloadMyData: async () => {
     const { blob: b } = await blob("/me/export");

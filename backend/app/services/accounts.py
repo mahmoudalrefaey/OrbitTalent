@@ -23,7 +23,7 @@ from app.models import (
     UsageRecord,
     Workspace,
 )
-from app.services import coach
+from app.services import candidate_profile, coach
 from app.services.candidates import enqueue_object_deletion
 from app.services.queue import enqueue
 from app.services.worker_deps import WorkerDeps
@@ -71,6 +71,14 @@ def _insert_profile(db: Session, principal: Principal, account_type: AccountType
     # result is visible here. The error rolls the new profile back.
     if created is not None:
         refuse_if_deleted(db, principal)
+
+
+def renew_cv_consent(db: Session, user_id: UUID, version: str) -> None:
+    """A job seeker agreed again, under a newer notice. The date is kept as proof."""
+    profile = db.get(Profile, user_id, with_for_update=True)
+    if profile is not None and version > (profile.cv_consent_version or ""):
+        profile.cv_consent_at = datetime.now(UTC)
+        profile.cv_consent_version = version
 
 
 def claim_account_type(
@@ -154,6 +162,7 @@ def delete_account_data(db: Session, principal: Principal) -> datetime:
         .returning(CVDocument.storage_path)
     ).all()
     enqueue_object_deletion(db, list(paths))
+    candidate_profile.clear(db, user_id)
     owners = [coach.owner_key(user_id), *(f"ws:{w}" for w in workspaces)]
     db.execute(delete(AICache).where(AICache.owner.in_(owners)))
     db.execute(delete(UsageRecord).where(UsageRecord.user_id == user_id))

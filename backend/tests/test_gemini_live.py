@@ -100,3 +100,103 @@ def test_real_quick_and_deep_scores(llm):
     )
     print("deep", deep.model, deep.value.score, [v.met for v in deep.value.verdicts])
     assert deep.value.score >= 60 and deep.value.verdicts
+
+
+SAMPLE_CV = """Lina Farouk
+Backend Engineer
+lina.farouk@example.com | +20 100 555 0177 | github.com/linafarouk | Cairo, Egypt
+
+Summary
+Backend engineer with 6 years of experience building payment APIs in Python.
+
+Experience
+Backend Engineer, Nile Pay, Mar 2021 - Present
+- Built a payments API in FastAPI and PostgreSQL that handles 40,000 orders a day.
+- Cut report time from 9 minutes to 50 seconds.
+Junior Developer, Delta Soft, Jan 2019 - Feb 2021
+- Wrote Django services for two banks.
+
+Education
+BSc Computer Science, Cairo University, 2014 - 2018
+
+Skills
+Python, FastAPI, Django, PostgreSQL, Docker
+
+Languages
+Arabic (native), English (fluent)
+"""
+
+
+def test_real_profile_fill(llm):
+    from app.services import candidate_profile as cp
+    from app.services import privacy
+
+    redactor = privacy.Redactor(SAMPLE_CV, "cv.pdf")
+    safe = redactor.text(SAMPLE_CV)
+    assert "Lina" not in safe and "555" not in safe
+    s = Settings()
+    out = llm.generate_json(
+        prompt=cp.fill_prompt(safe), schema=cp.Draft, system=cp.FILL_SYSTEM, models=s.models_quick
+    )
+    print("draft:", out.value.model_dump_json(indent=1))
+    found = cp.suggest(out.value, SAMPLE_CV)
+    print("suggested:", found.model_dump_json(indent=1))
+    assert [(w.title, w.company) for w in found.work] == [
+        ("Backend Engineer", "Nile Pay"),
+        ("Junior Developer", "Delta Soft"),
+    ]
+    assert found.work[0].details.count("\n") == 1 and found.work[0].start == "Mar 2021"
+    assert found.education[0].school == "Cairo University"
+    assert {"Python", "Docker"} <= set(found.skills.skills)
+    assert found.about.phone.endswith("0177") and found.about.links
+
+
+def test_real_tailoring_uses_a_profile_fact_only_where_it_belongs(llm):
+    from app.services import privacy
+    from app.services.tailoring import guardrail
+    from app.services.tailoring import llm as tailor
+
+    lines = [ln.removeprefix("- ") for ln in SAMPLE_CV.split("\n") if ln]
+    safe = privacy.Redactor(SAMPLE_CV, "cv.pdf").parts(lines)
+    spans = [
+        {"id": f"s{i}", "text": b, "editable": a == b, "max_chars": len(a) + 60}
+        for i, (a, b) in enumerate(zip(lines, safe, strict=True))
+        if b
+    ]
+    facts = [
+        ("P1", "Job: Backend Engineer, Nile Pay\nRan the API on Kubernetes with Terraform."),
+        ("P2", "Job: Junior Developer, Delta Soft\nWrote tests with pytest."),
+        ("P3", "Skill: Kubernetes"),
+    ]
+    prompt = tailor.prompt(
+        "Senior Backend Engineer",
+        JD,
+        ["Kubernetes (missing)", "Terraform (missing)"],
+        [],
+        spans,
+        facts,
+    )
+    s = Settings()
+    out = llm.generate_json(
+        prompt=prompt, schema=tailor.TailorPlan, system=tailor.SYSTEM, models=s.models_deep
+    )
+    text, original = dict(facts), {x["id"]: x["text"] for x in spans}
+    used = []
+    for e in out.value.edits:
+        cited = "\n".join(text[i] for i in e.facts if i in text)
+        problems = guardrail.problems(
+            original.get(e.span_id, ""),
+            e.new_text,
+            max_chars=300,
+            job_terms=["Kubernetes", "Terraform", "Python"],
+            cv_text=SAMPLE_CV,
+            job_text=JD,
+            facts=cited,
+        )
+        print("\n", original.get(e.span_id), "\n ->", e.new_text, e.facts, "|", e.reason, problems)
+        used += e.facts
+        assert problems or "senior" not in e.new_text.casefold()
+        assert "cobol" not in e.new_text.casefold()
+        if original.get(e.span_id, "").startswith("Wrote Django"):
+            assert "terraform" not in e.new_text.casefold()
+    assert "P1" in used or "P3" in used

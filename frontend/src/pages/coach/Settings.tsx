@@ -34,11 +34,11 @@ export default function Settings() {
       )}
 
       <YourDataCard>
-        One ZIP file with your account details, your CVs, every assessment and every tailored version.
+        One ZIP file with your account details, your profile, your CVs, every assessment and every tailored version.
       </YourDataCard>
 
       <DeleteAccountCard>
-        This deletes your CVs, every assessment and tailored version, and your sign-in.
+        This deletes your profile, your CVs, every assessment and tailored version, and your sign-in.
       </DeleteAccountCard>
     </div>
   );

@@ -523,6 +523,7 @@ def decide_edit(
             terms=coach.job_terms(a) if a else [],
             ai=ai,
             job=coach.job_text(a) if a else "",
+            facts=edit.get("facts", ""),
         )
         if body.action == "edit" and state == "blocked":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=" ".join(found))

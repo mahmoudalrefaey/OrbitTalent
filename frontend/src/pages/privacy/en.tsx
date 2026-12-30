@@ -39,6 +39,7 @@ export const en: Notice = {
           rows: [
             ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. Hiring teams can add their role and company. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
+            ["A job seeker's profile", "What they choose to save: contact details, work, education, skills, projects and the kind of job they want. Employers can't see it."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
           ],
@@ -66,6 +67,7 @@ export const en: Notice = {
       body: [
         { p: "Google's AI, called Gemini, helps read CVs, score them and suggest wording. First, our software takes out the person's name, email, phone number, links, street address, date of birth, ID numbers, personal facts such as marital status or religion, and the whole references section." },
         { p: "Google gets what's left: job titles, employers, schools, dates, skills, city and country. It also gets job descriptions as they were pasted, and what hiring teams type into search, without names or contact details." },
+        { p: "When a job seeker tailors a CV, Google also gets the work, education, skills and projects saved in their profile, with private details taken out in the same way. It never gets the rest of the profile, such as phone, links, salary or visa." },
         { p: "The software follows rules, so it can miss a detail that's written in an unusual way. It doesn't take out other people's names in your work history. And a work history can sometimes point to one person, even without a name." },
         { p: <>For now we use Google's free Gemini plan. On that plan, Google may use what we send to improve its products, and people at Google may read it. {geminiTerms("Read Google's terms for Gemini")}.</> },
       ],
@@ -110,8 +112,9 @@ export const en: Notice = {
         { p: "We don't delete anything on a timer. We keep your data until it's deleted in one of these ways:" },
         {
           rows: [
-            ["A job seeker deletes a CV", "Its file, text and results go. Answers we saved from the AI stay until you delete your account."],
-            ["A job seeker deletes their account", "Everything goes: CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
+            ["A job seeker deletes a CV", "Its file, text and results go. Answers we saved from the AI stay until you delete your account. What you added to your profile stays too."],
+            ["A job seeker clears their profile", "Everything saved in it goes. You can do this on the Profile page."],
+            ["A job seeker deletes their account", "Everything goes: your profile, CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
             ["A hiring team deletes a person or a job", "The CV's file, text and results go. Answers we saved from the AI stay until the hiring account is deleted."],
             ["A hiring team deletes its account", "Everything goes: jobs, uploaded CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
           ],

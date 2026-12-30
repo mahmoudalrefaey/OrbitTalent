@@ -123,14 +123,18 @@ def problems(
     job_terms: list[str],
     cv_text: str | None = None,
     job_text: str = "",
+    facts: str = "",
 ) -> list[str]:
     """Numbers must come from the span itself (a metric can't move to another bullet), and
     so must a rank such as Senior, whatever the job is called;
     names and skills may come from anywhere in the CV (`cv_text`, default: the span).
     A capitalised word only counts as a name if neither the CV nor the job (`job_text`)
-    ever writes it in lowercase."""
+    ever writes it in lowercase. `facts` are confirmed facts from the person's profile that
+    the edit names as its source: they count as known, numbers included."""
     src = norm(source_text)
     whole = norm(cv_text) if cv_text is not None else src
+    if facts:
+        whole = f"{whole}\n{norm(facts)}"
     src_fold = whole.casefold()
     new = norm(new_text)
     issues: list[str] = []
@@ -139,11 +143,11 @@ def problems(
         return issues
     if max_chars and len(new) > max_chars:
         issues.append(f"Too long for the space it has ({len(new)} of {max_chars} characters).")
-    src_numbers = _numbers(src)
+    src_numbers = _numbers(src) | _numbers(norm(facts))
     added_numbers = sorted(n for n in _numbers(new) if n not in src_numbers)
     if added_numbers:
         issues.append(f"Adds numbers or dates your CV doesn't contain: {', '.join(added_numbers)}.")
-    held = _ranks(src)
+    held = {**_ranks(src), **_ranks(norm(facts))}
     added_ranks = [word for key, word in _ranks(new).items() if key not in held]
     if added_ranks:
         issues.append(f"Adds a rank this line doesn't give: {', '.join(added_ranks)}.")

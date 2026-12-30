@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.types import Text
 
 from app.core.config import get_settings
-from app.models import Assessment, CVChunk, CVDocument, TailoredCV
+from app.models import Assessment, CVChunk, CVDocument, ProfileFill, TailoredCV
 from app.schemas.jobs import DEFAULT_WEIGHTS
-from app.services import criteria, privacy, quotas, usage
+from app.services import candidate_profile, criteria, privacy, quotas, usage
 from app.services.ai.calls import cached_json, worker_quota
 from app.services.cascade import hybrid, keywords
 from app.services.cascade.llm_tiers import (
@@ -51,6 +51,7 @@ log = logging.getLogger(__name__)
 PARSE = "coach_parse"
 ASSESS = "coach_assess"
 TAILOR = "coach_tailor"
+FILL = "coach_profile"
 
 
 def doc_key(document_id: int) -> str:
@@ -59,6 +60,10 @@ def doc_key(document_id: int) -> str:
 
 def assessment_key(assessment_id: int) -> str:
     return f"assessment:{assessment_id}"
+
+
+def fill_key(user_id: UUID, document_id: int) -> str:
+    return f"profile-fill:{user_id}:{document_id}"
 
 
 def tailored_key(tailored_id: int) -> str:
@@ -369,6 +374,64 @@ def fail_assessment(db: Session, payload: dict[str, Any], message: str) -> None:
             doc.parse_status, doc.parse_error = "failed", message
 
 
+# ---------------------------------------------------------------------------- profile
+
+
+def _fill(db: Session, payload: dict[str, Any]) -> ProfileFill | None:
+    """The request this job is for, unless it was discarded or replaced since."""
+    f = db.scalar(
+        select(ProfileFill)
+        .where(ProfileFill.user_id == UUID(payload["user_id"]))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return f if f is not None and f.document_id == payload["document_id"] else None
+
+
+def fill_profile(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    """Suggest profile details from a CV. The person checks them before anything is saved."""
+    s = get_settings()
+    f = _fill(db, payload)
+    doc = db.get(CVDocument, payload["document_id"])
+    if f is None or f.status == "ready" or doc is None or doc.user_id != f.user_id:
+        return
+    user_id = f.user_id
+    f.status, f.error = "processing", ""
+    db.commit()
+
+    _ensure_parsed(db, doc, deps)
+    redactor = privacy.Redactor(doc.text or "", doc.filename)
+    answer = cached_json(
+        db,
+        deps.llm,
+        owner=owner_key(user_id),
+        purpose="coach_profile",
+        version=candidate_profile.FILL_VERSION,
+        models=s.models_quick,
+        system=candidate_profile.FILL_SYSTEM,
+        prompt=candidate_profile.fill_prompt(redactor.text(doc.text or "")[:CV_CHARS]),
+        schema=candidate_profile.Draft,
+        limits=quotas.user_ai_limits(str(user_id)),
+    )
+    if not answer.cached:
+        usage.record(db, purpose="coach_profile", result=answer.result, user_id=user_id)
+    f = _fill(db, payload)
+    if f is None:
+        return
+    cv_text = redactor.ordered(doc.text or "")
+    f.suggested = candidate_profile.suggest(answer.result.value, cv_text).model_dump()
+    f.status = "ready"
+
+
+def fail_fill(db: Session, payload: dict[str, Any], message: str) -> None:
+    f = _fill(db, payload)
+    if f is not None:
+        f.status, f.error = "failed", message
+        doc = db.get(CVDocument, f.document_id)
+        if doc is not None and doc.parse_status == "pending":
+            doc.parse_status, doc.parse_error = "failed", message
+
+
 # ---------------------------------------------------------------------------- tailoring
 
 
@@ -388,9 +451,11 @@ def check_edit(
     terms: list[str],
     ai: bool,
     job: str = "",
+    facts: str = "",
 ) -> tuple[str, list[str], dict[str, float] | None]:
     """Status, problems and PDF fit for one edit. AI edits that break the guardrail are
-    blocked; a person's own wording only gets warnings (it's their CV), but must still fit."""
+    blocked; a person's own wording only gets warnings (it's their CV), but must still fit.
+    `facts` are the confirmed profile facts this edit says it uses."""
     found = guardrail.problems(
         unit.text,
         new_text,
@@ -398,6 +463,7 @@ def check_edit(
         job_terms=terms,
         cv_text=doc.text or unit.text,
         job_text=job,
+        facts=facts,
     )
     too_long = [p for p in found if p.startswith("Too long")]
     if ai and found:
@@ -446,6 +512,7 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     recs = [redactor.fragment(x["title"]) for x in review.get("recommendations", [])]
     listed = safe_units(redactor, units)[:150]
     editable = {u["id"] for u in listed if u["editable"]}
+    facts = {f.id: f for f in candidate_profile.facts_for_ai(db, t.user_id, redactor)}
     plan = cached_json(
         db,
         deps.llm,
@@ -454,7 +521,9 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         version=tailor_llm.PROMPT_VERSION,
         models=s.models_deep,
         system=tailor_llm.SYSTEM,
-        prompt=tailor_llm.prompt(a.job_title, a.jd_text, gaps, recs, listed),
+        prompt=tailor_llm.prompt(
+            a.job_title, a.jd_text, gaps, recs, listed, [(f.id, f.safe) for f in facts.values()]
+        ),
         schema=tailor_llm.TailorPlan,
         limits=quotas.user_ai_limits(str(t.user_id)),
     )
@@ -472,7 +541,11 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         if not new or new == unit.text or privacy.LABEL.search(new):
             continue
         seen.add(unit.id)
-        status, found, fit = check_edit(data, doc, unit, new, terms=terms, ai=True, job=job_text(a))
+        used = [facts[i] for i in dict.fromkeys(e.facts) if i in facts]
+        known = "\n".join(f.text for f in used)
+        status, found, fit = check_edit(
+            data, doc, unit, new, terms=terms, ai=True, job=job_text(a), facts=known
+        )
         edits.append(
             {
                 "id": f"e{len(edits) + 1}",
@@ -487,6 +560,8 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
                 "problems": found,
                 "custom": False,
                 "fit": fit,
+                "from_profile": [f.label for f in used],
+                "facts": known,
             }
         )
         if len(edits) >= tailor_llm.MAX_EDITS:

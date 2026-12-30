@@ -131,6 +131,8 @@ class EditOut(Out):
     status: EditStatus
     problems: list[str]
     custom: bool
+    # The confirmed profile facts it uses, by name.
+    from_profile: list[str] = []
 
 
 class TailoredOut(Out):

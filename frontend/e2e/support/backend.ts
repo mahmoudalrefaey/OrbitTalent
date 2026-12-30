@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { AccountType, Analytics, Candidate, CandidateStage, JobDetail, Me, Overview } from "../../src/api/client";
+import type { AccountType, Analytics, CV, Candidate, CandidateProfile, CandidateStage, JobDetail, Me, Overview } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
 import { GOOGLE_CLIENT_ID, SUPABASE_URL } from "./env";
 import { googleScript } from "./google";
@@ -55,6 +55,30 @@ export const newcomer = (): Account => ({
     workspace: null,
   }),
 });
+
+export const EMPTY_PROFILE: CandidateProfile = {
+  about: { headline: "", city: "", country: "", phone: "", links: [], summary: "" },
+  work: [],
+  education: [],
+  skills: { skills: [], languages: [], certificates: [] },
+  projects: [],
+  wishes: { roles: [], places: [], ways: [], relocate: "", start: "", salary: null, currency: "", per: "month", visa: "" },
+  fill: null,
+};
+
+export const MY_CV: CV = {
+  id: 7,
+  label: "Backend CV",
+  filename: "omar.pdf",
+  kind: "pdf",
+  size_bytes: 52_000,
+  page_count: 2,
+  parse_status: "parsed",
+  parse_error: "",
+  derived_from_id: null,
+  created_at: "2026-12-28T09:00:00Z",
+  waiting: null,
+};
 
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -137,6 +161,13 @@ export class MockBackend {
   googleScript: "loads" | "blocked" = "loads";
   /** Supabase turns the Google sign-in down (for example, Google isn't switched on there). */
   googleRefused = false;
+  cvs: CV[] = [];
+  profile: CandidateProfile = structuredClone(EMPTY_PROFILE);
+  /** What was sent to the profile, in order. */
+  profileSaves: Record<string, unknown>[] = [];
+  /** What reading a CV finds. null: it's still reading. */
+  fillFinds: CandidateProfile["fill"] = null;
+  fillRequests: { cv_id: number; cv_consent: string }[] = [];
   unhandled: string[] = [];
 
   async install(page: Page) {
@@ -351,7 +382,8 @@ export class MockBackend {
     }
 
     // --- job seeker (CV coach)
-    if (method === "GET" && path === "/me/cvs") return route.fulfill({ json: [] });
+    if (method === "GET" && path === "/me/cvs") return route.fulfill({ json: this.cvs });
+    if (path.startsWith("/me/profile")) return this.profileApi(route, method, path.slice("/me/profile".length));
     if (method === "GET" && path === "/me/coach/usage") {
       return route.fulfill({
         json: { assessments_used: 0, assessments_limit: 10, tailorings_used: 0, tailorings_limit: 5, period: "2026-12" },
@@ -359,6 +391,50 @@ export class MockBackend {
     }
     if (method === "GET" && path === "/me/assessments") return route.fulfill({ json: [] });
 
+    return this.miss(route);
+  }
+
+  private profileApi(route: Route, method: string, path: string) {
+    const body = route.request().postDataJSON() as unknown;
+    if (method === "GET" && !path) {
+      if (this.profile.fill?.status === "pending" && this.fillFinds) this.profile.fill = this.fillFinds;
+      return route.fulfill({ json: this.profile });
+    }
+    if (method === "PATCH" && !path) {
+      this.profileSaves.push(body as Record<string, unknown>);
+      this.profile = { ...this.profile, ...(body as Partial<CandidateProfile>) };
+      let n = 0;
+      for (const list of [this.profile.work, this.profile.education, this.profile.projects])
+        for (const item of list) item.id ||= `item-${this.profileSaves.length}-${n++}`;
+      return route.fulfill({ json: this.profile });
+    }
+    if (method === "DELETE" && !path) {
+      this.profile = structuredClone(EMPTY_PROFILE);
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (method === "POST" && path === "/fill") {
+      const asked = body as { cv_id: number; cv_consent: string };
+      this.fillRequests.push(asked);
+      this.profile.fill = { cv_id: asked.cv_id, status: "pending", error: "", suggested: null, waiting: null };
+      return route.fulfill({ status: 202, json: this.profile });
+    }
+    if (method === "POST" && path === "/fill/accept") {
+      const chosen = body as Partial<CandidateProfile>;
+      this.profileSaves.push(chosen);
+      const p = this.profile;
+      this.profile = {
+        ...p,
+        about: { ...p.about, ...chosen.about },
+        work: [...p.work, ...(chosen.work ?? []).map((w, i) => ({ ...w, id: `from-cv-${i}` }))],
+        skills: { ...p.skills, skills: [...p.skills.skills, ...(chosen.skills?.skills ?? [])] },
+        fill: null,
+      };
+      return route.fulfill({ json: this.profile });
+    }
+    if (method === "DELETE" && path === "/fill") {
+      this.profile.fill = null;
+      return route.fulfill({ status: 204, body: "" });
+    }
     return this.miss(route);
   }
 

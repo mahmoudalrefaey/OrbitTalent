@@ -21,6 +21,7 @@ from app.models import (
     TailoredCV,
     Workspace,
 )
+from app.services import candidate_profile
 from app.services.storage import Storage, StorageNotFound
 
 FILENAME = "orbit-talent-data.zip"
@@ -69,6 +70,7 @@ def _account(db: Session, profile: Profile) -> dict[str, Any]:
 def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipFile) -> list[str]:
     mine = profile.user_id
     _add(z, "account.json", _account(db, profile))
+    _add(z, "profile.json", candidate_profile.read(db, mine).model_dump())
     docs = db.scalars(
         select(CVDocument).where(CVDocument.user_id == mine).order_by(CVDocument.id)
     ).all()
@@ -89,6 +91,7 @@ def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipF
         ],
     )
     notes = [
+        "profile.json - what you saved in your profile",
         "cvs/ - your CV files, as you uploaded or saved them",
         "cvs.json - the names you gave them and the text we read from them",
         "assessments.json - the jobs you compared them with, and the results",

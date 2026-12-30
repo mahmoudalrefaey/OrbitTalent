@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +70,15 @@ export function UserMenu() {
                 {user.email}
               </div>
             </div>
+            {user.account_type === "candidate" && (
+              <Link
+                to="/me/profile"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-foreground transition-colors hover:bg-secondary"
+              >
+                <UserRound className="h-4 w-4" aria-hidden /> Profile
+              </Link>
+            )}
             {user.account_type && (
               <Link
                 to={user.account_type === "candidate" ? "/me/settings" : "/app/settings"}
