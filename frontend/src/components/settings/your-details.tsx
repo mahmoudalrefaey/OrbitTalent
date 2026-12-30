@@ -4,12 +4,11 @@ import { Field } from "@/components/field";
 import { InlineAlert } from "@/components/feedback";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DETAIL_MAX, tidy } from "@/lib/details";
 import { errorText } from "@/lib/utils";
 
 /** The person's name and, for hiring teams, their role and company. */
-export function YourDetailsCard() {
+export function YourDetails() {
   const { user, saveDetails } = useAuth();
   const toast = useToast();
   const hiring = user?.account_type === "hr";
@@ -52,50 +51,40 @@ export function YourDetailsCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Your details</CardTitle>
-        <CardDescription>
-          {hiring ? "How you and your company appear in Orbit Talent." : "How you appear in Orbit Talent. Only you see this."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} noValidate className="max-w-sm space-y-4">
-          <Field id="your-name" label="Name" autoComplete="name" maxLength={DETAIL_MAX} value={name} onChange={setName} error={nameError} />
-          {hiring && (
-            <>
-              <Field
-                id="your-role"
-                label="Your role"
-                autoComplete="organization-title"
-                placeholder="Recruiter, Hiring Manager…"
-                maxLength={DETAIL_MAX}
-                value={role}
-                onChange={setRole}
-              />
-              <Field
-                id="your-company"
-                label="Company"
-                autoComplete="organization"
-                maxLength={DETAIL_MAX}
-                value={company}
-                onChange={setCompany}
-                error={companyError}
-                readOnly={!canRename}
-                hint={canRename ? undefined : "Only an admin can change this."}
-              />
-            </>
-          )}
-          {error && (
-            <InlineAlert tone="error" title="Your details weren't saved">
-              {error}
-            </InlineAlert>
-          )}
-          <Button type="submit" variant="secondary" loading={saving} disabled={!Object.keys(changes).length}>
-            Save changes
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <form onSubmit={submit} noValidate className="max-w-sm space-y-4">
+      <Field id="your-name" label="Name" autoComplete="name" maxLength={DETAIL_MAX} value={name} onChange={setName} error={nameError} />
+      {hiring && (
+        <>
+          <Field
+            id="your-role"
+            label="Your role"
+            autoComplete="organization-title"
+            placeholder="Recruiter, Hiring Manager…"
+            maxLength={DETAIL_MAX}
+            value={role}
+            onChange={setRole}
+          />
+          <Field
+            id="your-company"
+            label="Company"
+            autoComplete="organization"
+            maxLength={DETAIL_MAX}
+            value={company}
+            onChange={setCompany}
+            error={companyError}
+            readOnly={!canRename}
+            hint={canRename ? undefined : "Only an admin can change this."}
+          />
+        </>
+      )}
+      {error && (
+        <InlineAlert tone="error" title="Your details weren't saved">
+          {error}
+        </InlineAlert>
+      )}
+      <Button type="submit" variant="secondary" loading={saving} disabled={!Object.keys(changes).length}>
+        Save changes
+      </Button>
+    </form>
   );
 }

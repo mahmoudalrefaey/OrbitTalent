@@ -76,7 +76,7 @@ export default function ProfileEditor() {
               !section && "hidden"
             )}
           >
-            <nav aria-label="Profile sections" className="sticky top-24 hidden md:block">
+            <nav aria-label="Profile sections" className="sticky top-[calc(var(--bar-h)+2rem)] hidden md:block">
               <ul className="space-y-0.5">
                 {SECTIONS.map((s) => (
                   <li key={s.id}>
@@ -143,7 +143,7 @@ function Preview({ id, draft: { profile: p, name }, profile, email }: { id: Sect
   const parts = (PARTS[id] ?? []).map((part) => [part, partOf(part, p)] as const).filter(([, shown]) => shown);
   const empty = <p className="text-body text-muted-foreground">It appears here as you fill it in.</p>;
   return (
-    <section aria-labelledby="preview" className="xl:sticky xl:top-24">
+    <section aria-labelledby="preview" className="xl:sticky xl:top-[calc(var(--bar-h)+2rem)]">
       <h2 id="preview" className="mb-3 font-sans text-label font-semibold text-foreground">
         {secret ? (profile.sharing.on ? "Contact and personal" : "Only you see this") : "How it looks"}
       </h2>

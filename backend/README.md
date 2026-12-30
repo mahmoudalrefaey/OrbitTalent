@@ -203,6 +203,36 @@ a workspace, so no HR route can reach it (tested in `tests/test_coach.py`).
 PyMuPDF is AGPL-3.0: fine while this repository is public. A closed-source launch needs
 Artifex's commercial licence or a replacement.
 
+## Devices
+
+`GET /api/me/devices` lists where the person is signed in, read from Supabase's `auth.sessions`,
+and `DELETE /api/me/devices/{id}` ends one of them. Both only ever touch the caller's own rows.
+The browser gets the device's name and country, never the internet address. A device that was
+signed out can keep working until its token runs out, at most an hour.
+
+The country comes from `app/data/places.bin`, inside this server, so nobody's address is sent
+anywhere. Without the file, or for an address it doesn't know, the website says "Unknown
+location". To make it from a newer list, download `user-country-ipv4.csv` and
+`user-country-ipv6.csv` from the `main/user-country` folder of
+<https://github.com/sapics/ip-location-db> (public domain) and run:
+
+```sh
+uv run python -m app.cli build-places user-country-ipv4.csv user-country-ipv6.csv
+```
+
+## Messages from "Write to us"
+
+`POST /api/contact` (signed out) and `POST /api/me/contact` (signed in) email a message to us
+and answer 204 only when the mail service accepted it. Nothing is saved, and neither the text nor
+the address reaches the logs. The only recipient is our own mailbox, and the typed address is
+never sent a copy, so the form can't be used to email other people. A hidden field stops simple
+robots, and `QUOTA_CONTACT_*` sets the daily limits. Without `BREVO_API_KEY`, development sends
+to Mailpit and production answers that it couldn't send.
+
+Brevo ends an API key that hasn't been used for 90 days. Every Monday a pg_cron job
+(`orbittalent-mail-check`, set by `configure-worker`) queues the same call in Brevo's test mode,
+which sends nothing. It also shows a problem early: a failure is logged as `mail_check`.
+
 ## Deleting an account
 
 `DELETE /api/me/account` works for job seekers and hiring teams, and hard-deletes everything

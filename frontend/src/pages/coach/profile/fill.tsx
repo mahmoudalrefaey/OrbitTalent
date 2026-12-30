@@ -99,7 +99,7 @@ export function FillDialog({ store, profile, onClose }: { store: ProfileStore; p
       {reading ? (
         <InlineAlert
           tone="info"
-          title={fill.waiting ? "Google's AI is busy" : "Reading your CV…"}
+          title={fill.waiting ? "The AI is busy" : "Reading your CV…"}
           action={
             <Button size="sm" variant="secondary" onClick={discard} disabled={busy}>
               Stop
@@ -142,7 +142,7 @@ export function FillDialog({ store, profile, onClose }: { store: ProfileStore; p
             Read my CV
           </Button>
           <p className="text-caption text-muted-foreground">
-            Google&apos;s AI reads this CV without your name or contact details. <PrivacyLink>Privacy policy</PrivacyLink>.
+            AI reads this CV without your name or contact details. <PrivacyLink>Privacy policy</PrivacyLink>.
           </p>
         </>
       )}

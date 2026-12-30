@@ -1,10 +1,10 @@
-import { MAIL, geminiTerms, type Notice } from "./notice";
+import { MAIL, type Notice } from "./notice";
 
 export const en: Notice = {
   lang: "en",
   dir: "ltr",
   title: "Privacy at Orbit Talent",
-  description: "What Orbit Talent keeps about you, why, who else handles it, what Google's AI sees, and what you can ask us to do.",
+  description: "What Orbit Talent keeps about you, why, who else handles it, what the AI sees, and what you can ask us to do.",
   updated: "Last updated",
   contents: "On this page",
   intro: "Orbit Talent checks CVs against jobs. This page says what we keep about you, why we keep it, who else handles it, and what you can ask us to do.",
@@ -16,7 +16,7 @@ export const en: Notice = {
         {
           points: [
             "Employers can't see a job seeker's CVs, scores or tailored versions.",
-            "Before Google's AI reads a CV, our software takes out the name, contact details and other private details.",
+            "Before AI reads a CV, our software takes out the name, contact details and other private details.",
             "We don't sell your data, show ads or use tracking tools.",
             "You can delete your account in the app at any time. Job seekers can also delete a single CV.",
           ],
@@ -41,7 +41,8 @@ export const en: Notice = {
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
             ["A job seeker's profile", "When they join, we ask for their birth date, gender, nationality, country, city and phone number. They can also tell us their military service, marital status and driving licence, but those are optional. The rest is what they choose to save: a photo, other contact details, work, education, skills, projects and the kind of job they want. They can change or clear any of it later. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
-            ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
+            ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used. Settings shows you each device you're signed in on, with a country that our own server estimates from the address."],
+            ["Messages to us", "If you write to us from the \"Write to us\" page: your email address, the subject, the message and, if you're signed in, which account it came from. They go to our mailbox and aren't saved in the app."],
           ],
         },
         { p: "We need your name and an email address to open an account. Job seekers also need to give the details listed above as part of joining. To check a CV, we need the CV. The rest is up to you." },
@@ -64,13 +65,13 @@ export const en: Notice = {
     },
     {
       id: "ai",
-      title: "What Google's AI sees",
+      title: "What the AI sees",
       body: [
-        { p: "Google's AI, called Gemini, helps read CVs, score them and suggest wording. First, our software takes out the person's name, email, phone number, links, street address, date of birth, ID numbers, personal facts such as marital status or religion, and the whole references section." },
-        { p: "Google gets what's left: job titles, employers, schools, dates, skills, city and country. It also gets job descriptions as they were pasted, and what hiring teams type into search, without names or contact details." },
-        { p: "When a job seeker tailors a CV, Google also gets the work, education, skills and projects saved in their profile, with private details taken out in the same way. It never gets the rest of the profile, such as the photo, personal details, phone, links, salary or visa." },
+        { p: "An AI from an outside provider helps read CVs, score them and suggest wording. First, our software takes out the person's name, email, phone number, links, street address, date of birth, ID numbers, personal facts such as marital status or religion, and the whole references section." },
+        { p: "The AI provider gets what's left: job titles, employers, schools, dates, skills, city and country. It also gets job descriptions as they were pasted, and what hiring teams type into search, without names or contact details." },
+        { p: "When a job seeker tailors a CV, the provider also gets the work, education, skills and projects saved in their profile, with private details taken out in the same way. It never gets the rest of the profile, such as the photo, personal details, phone, links, salary or visa." },
         { p: "The software follows rules, so it can miss a detail that's written in an unusual way. It doesn't take out other people's names in your work history. And a work history can sometimes point to one person, even without a name." },
-        { p: <>For now we use Google's free Gemini plan. On that plan, Google may use what we send to improve its products, and people at Google may read it. {geminiTerms("Read Google's terms for Gemini")}.</> },
+        { p: "For now we use the provider's free plan. On that plan, it may use what we send to improve its products, and people who work there may read it." },
       ],
     },
     {
@@ -79,11 +80,12 @@ export const en: Notice = {
       body: [
         {
           rows: [
-            ["Supabase", "Keeps the database, sign-in details and CV files, in Ireland."],
-            ["Railway", "Runs our software, in the Netherlands. Its technical logs may be kept in the United States."],
-            ["Brevo", "Sends our account emails, so it handles your email address. It keeps its data in the European Union."],
-            ["Cloudflare", "Delivers this website from places all over the world."],
-            ["Google", "Runs the AI described above, and sign-in with Google if you use it. Our pages also load their fonts from Google, so it receives your internet address (IP). Google may do this outside Europe and outside your country."],
+            ["Database and files", "One company stores our database, sign-in details and CV files, in Ireland."],
+            ["Our software", "One company runs our software, in the Netherlands. Its technical logs may be kept in the United States."],
+            ["Emails", "One company delivers our emails, so it handles your email address and any message you send from the \"Write to us\" page. It keeps its data in the European Union. Another runs the mailbox where your messages arrive."],
+            ["This website", "One company delivers it from places all over the world, and another provides the fonts on our pages. Both receive your internet address (IP)."],
+            ["AI", "The outside AI provider described above. It may handle the text outside Europe and outside your country."],
+            ["Google", "Runs sign-in with Google, if you use it."],
           ],
         },
         { p: "So your data is likely to leave the country you live in. We don't give it to advertisers or sell it to anyone. We'd give it to an authority only if the law requires it." },
@@ -93,7 +95,7 @@ export const en: Notice = {
       id: "uploaded",
       title: "If a company uploaded your CV",
       body: [
-        { p: "Companies upload the CVs of people they're considering. The company decides why your CV is used and for how long, and we handle it for them. Google's AI sees these CVs in the same way, with private details taken out first." },
+        { p: "Companies upload the CVs of people they're considering. The company decides why your CV is used and for how long, and we handle it for them. The AI sees these CVs in the same way, with private details taken out first." },
         { p: "To see, correct or delete that CV, ask the company first. If you write to us, we'll pass it on and help them answer you." },
       ],
     },
@@ -121,6 +123,7 @@ export const en: Notice = {
           ],
         },
         { p: "After an account is deleted, we keep a scrambled code made from its email address and account number for 7 days. It only stops the same person from joining again in that time to reset the free limits. Then we erase it." },
+        { p: "Messages you send us stay in our mailbox, also after you delete your account. Ask us if you want them deleted." },
         { p: "The companies that run our service keep their own technical logs for periods they set." },
       ],
     },
@@ -143,7 +146,7 @@ export const en: Notice = {
       id: "browser",
       title: "What your browser keeps",
       body: [
-        { p: "We don't use cookies for ads or for counting visits. Your browser keeps your sign-in, your choice of light or dark, and one choice about how lists are shown." },
+        { p: "We don't use cookies for ads or for counting visits. Your browser keeps your sign-in, your choices about how the site looks (light or dark, the layout, and what you folded away in Settings), and one choice about how lists are shown." },
         { p: "On the sign-up and sign-in pages, the Google button runs a script from Google, which may set cookies of its own." },
       ],
     },

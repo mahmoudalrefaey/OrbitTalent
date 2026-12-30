@@ -7,6 +7,9 @@
   uv run python -m app.cli repair-symbols [--apply]
                                                     correct saved text that shows empty boxes;
                                                     without --apply it only counts the rows
+  uv run python -m app.cli build-places IPV4.csv IPV6.csv
+                                                    pack a newer list of countries for Devices
+                                                    (see README) into app/data/places.bin
   uv run python -m app.cli export-openapi           write openapi.json, the contract the
                                                     frontend's types are generated from
 
@@ -16,6 +19,7 @@ container reaches it at http://host.docker.internal:8000/internal/worker.
 """
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -26,6 +30,11 @@ from app.core.config import get_settings
 from app.services.storage import JPEG_MIME, MIME_BY_KIND, get_supabase_storage
 
 CRON_JOB = "orbittalent-worker"
+MAIL_CHECK_JOB = "orbittalent-mail-check"
+MAIL_CHECK_SQL = """
+INSERT INTO public.jobs_queue (kind, payload, dedupe_key)
+VALUES ('mail_check', '{}', 'mail_check') ON CONFLICT DO NOTHING
+"""
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
 
 
@@ -76,6 +85,11 @@ def configure_worker(url: str) -> None:
                 text("SELECT cron.schedule(:name, '* * * * *', :cmd)"),
                 {"name": CRON_JOB, "cmd": "SELECT ot_private.wake_worker(true)"},
             )
+            # Mondays: keeps the mail key in use, and logs an error if messages can't be sent.
+            conn.execute(
+                text("SELECT cron.schedule(:name, '0 6 * * 1', :cmd)"),
+                {"name": MAIL_CHECK_JOB, "cmd": MAIL_CHECK_SQL},
+            )
     finally:
         engine.dispose()
     print(f"worker wake-up -> {url} (on enqueue, and every minute while work is due)")
@@ -107,6 +121,20 @@ def repair_symbols(apply: bool) -> None:
     print(f"{'corrected' if apply else 'would correct'} {rows} row(s)")
 
 
+def build_places(v4: Path, v6: Path) -> None:
+    from app.services import places
+
+    with v4.open(encoding="ascii", newline="") as a, v6.open(encoding="ascii", newline="") as b:
+        packed = places.pack(csv.reader(a), csv.reader(b))
+    places.PLACES_PATH.parent.mkdir(exist_ok=True)
+    places.PLACES_PATH.write_bytes(packed)
+    table = places.Places.load(packed)
+    print(
+        f"wrote {places.PLACES_PATH.name}: {len(packed) / 1e6:.1f} MB, "
+        f"{len(table.v4_starts)} IPv4 and {len(table.v6_starts)} IPv6 ranges"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -116,6 +144,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("drain")
     rs = sub.add_parser("repair-symbols")
     rs.add_argument("--apply", action="store_true", help="Save the corrections")
+    bp = sub.add_parser("build-places")
+    bp.add_argument("ipv4", type=Path)
+    bp.add_argument("ipv6", type=Path)
     eo = sub.add_parser("export-openapi")
     eo.add_argument("--out", type=Path, default=OPENAPI_PATH)
     args = parser.parse_args(argv)
@@ -125,6 +156,8 @@ def main(argv: list[str] | None = None) -> None:
         configure_worker(args.url)
     elif args.cmd == "export-openapi":
         export_openapi(args.out)
+    elif args.cmd == "build-places":
+        build_places(args.ipv4, args.ipv6)
     elif args.cmd == "repair-symbols":
         repair_symbols(args.apply)
     else:

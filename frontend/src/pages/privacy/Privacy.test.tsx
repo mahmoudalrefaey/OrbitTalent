@@ -10,8 +10,8 @@ const show = (url: string) => {
   return { article, unmount };
 };
 
-/** What every version of the page has to name, however it's worded. */
-const NAMES = ["Supabase", "Railway", "Cloudflare", "Brevo", "Google", "Gemini", "hello@orbit-talent.com"];
+/** Companies are described by what they do and where, not named. */
+const UNNAMED = /supabase|railway|cloudflare|brevo|gemini/i;
 
 describe("the privacy page", () => {
   it("says the same things in English and Arabic", () => {
@@ -31,10 +31,20 @@ describe("the privacy page", () => {
     expect(outline("/privacy?lang=ar")).toEqual(english);
   });
 
-  it.each(["/privacy", "/privacy?lang=ar"])("%s names who we are and who receives data, and sends nobody to a regulator", (url) => {
+  it.each(["/privacy", "/privacy?lang=ar"])("%s says how to reach us, names no supplier, and sends nobody to a regulator", (url) => {
     const { article } = show(url);
-    for (const name of NAMES) expect(article).toHaveTextContent(name);
+    expect(article).toHaveTextContent("hello@orbit-talent.com");
+    expect(article).not.toHaveTextContent(UNNAMED);
     expect(article).not.toHaveTextContent(/pdpc|Data Protection Center|complain|شكوى|مركز حماية البيانات/i);
+  });
+
+  // Google asks sites that use its sign-in to say so. The rest would mislead people about their CVs.
+  it.each([
+    ["/privacy", "sign-in with Google", "improve its products, and people who work there may read it", "Ireland", "Netherlands", "United States"],
+    ["/privacy?lang=ar", "تسجيل الدخول بحساب Google", "لتحسين منتجاته، وقد يقرؤه أشخاص يعملون لديه", "أيرلندا", "هولندا", "الولايات المتحدة"],
+  ])("%s keeps what has to stay", (url, ...facts) => {
+    const { article } = show(url);
+    for (const fact of facts) expect(article).toHaveTextContent(fact);
   });
 
   it("carries the date people agree to at sign-up", () => {

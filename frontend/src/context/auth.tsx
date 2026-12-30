@@ -273,8 +273,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.updateUser({ password: next, current_password: current });
     if (error) throw authError(error);
     const { error: othersStay } = await supabase.auth.signOut({ scope: "others" });
+    void qc.invalidateQueries({ queryKey: ["devices"] });
     return { othersSignedOut: !othersStay };
-  }, []);
+  }, [qc]);
 
   const saveDetails = useCallback(
     async ({ company, ...own }: { name?: string; job_title?: string; company?: string }) => {

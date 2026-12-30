@@ -53,7 +53,7 @@ test.describe("account recovery", () => {
 
   test("a recruiter starts an email change from Settings", async ({ page, signIn, backend }) => {
     await signIn(RECRUITER);
-    await page.goto("/app/settings");
+    await page.goto("/app/settings/account");
     await page.getByLabel("New email address").fill("sara.new@example.com");
     await page.getByRole("button", { name: "Change email" }).click();
     await expect(page.getByText("Waiting to confirm sara.new@example.com")).toBeVisible();
@@ -62,7 +62,7 @@ test.describe("account recovery", () => {
 
   test("a job seeker can change their email from Settings", async ({ page, signIn, backend }) => {
     await signIn(JOB_SEEKER);
-    await page.goto("/me/settings");
+    await page.goto("/me/settings/account");
     await page.getByLabel("New email address").fill(JOB_SEEKER.email);
     await page.getByRole("button", { name: "Change email" }).click();
     await expect(page.getByText("That's already your email")).toBeVisible();

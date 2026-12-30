@@ -9,6 +9,7 @@ from app.core.headers import SecurityHeaders
 from app.core.limits import BodySizeLimit
 from app.core.logging import configure_logging
 from app.routers import (
+    contact,
     health,
     hr_automation,
     hr_candidates,
@@ -52,6 +53,7 @@ def create_app() -> FastAPI:
         me_coach.router,
         me_profile.router,
         public_profile.router,
+        contact.router,
         hr_workspace.router,
         hr_jobs.router,
         # Fixed paths (/candidates/search, /compare, /bulk) before /candidates/{id}.

@@ -12,12 +12,14 @@ import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, make_url
+from sqlalchemy.orm import Session
 
-from app.core.db import get_sessionmaker
+from app.core.db import get_db, get_sessionmaker
 from app.core.security import TokenVerifier, get_token_verifier
 from app.models import Profile
 from app.services.supabase_admin import SupabaseAuthAdmin, get_auth_admin
-from tests.conftest import auth
+from tests.conftest import TEST_DATABASE_URL, auth
 
 URL = os.environ.get("OT_IT_SUPABASE_URL", "")
 PUBLISHABLE = os.environ.get("OT_IT_SUPABASE_PUBLISHABLE_KEY", "")
@@ -196,3 +198,32 @@ def test_a_code_from_the_email_lets_someone_delete_their_account(users, real_cli
     assert deleted.status_code == 204
     gone = httpx.get(f"{URL}/auth/v1/admin/users/{users.ids[-1]}", headers=users.admin)
     assert gone.status_code == 404
+
+
+def test_signing_out_one_device_ends_only_that_sign_in(users, real_client):
+    """On Supabase's real table of sessions: the columns are there, we may read and delete, and
+    deleting a row really ends the sign-in."""
+    # Sign-ins live in Supabase's own database, next to the one the other tests use.
+    engine = create_engine(make_url(TEST_DATABASE_URL).set(database="postgres"))
+
+    def supabase_db():
+        with Session(engine) as db, db.begin():
+            yield db
+
+    real_client.app.dependency_overrides[get_db] = supabase_db
+    email = users.create({"account_type": "candidate"})
+    here, other = users.sign_in(email), users.sign_in(email)
+    me = auth(here["access_token"])
+    try:
+        rows = real_client.get("/api/me/devices", headers=me).json()
+        assert [r["current"] for r in rows] == [True, False]
+        res = real_client.delete(f"/api/me/devices/{rows[1]['id']}", headers=me)
+        assert res.status_code == 204, res.text
+        assert len(real_client.get("/api/me/devices", headers=me).json()) == 1
+        gone = real_client.get("/api/me/devices", headers=auth(other["access_token"]))
+        assert gone.status_code == 401
+    finally:
+        engine.dispose()
+    assert users.refresh(here["refresh_token"])["access_token"]
+    with pytest.raises(httpx.HTTPStatusError):
+        users.refresh(other["refresh_token"])

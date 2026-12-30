@@ -132,8 +132,8 @@ test("someone who only uses Google sees that in their account, without an email 
   await page.goto("/signin");
   await google(page).click();
   await expect(page).toHaveURL("/me");
-  await page.goto("/me/settings");
-  await expect(page.getByText(/You sign in with Google/)).toBeVisible();
+  await page.goto("/me/settings/account");
+  await expect(page.getByText(/You sign in with Google, as/)).toBeVisible();
   await expect(page.getByLabel("New email address")).toHaveCount(0);
 });
 

@@ -10,8 +10,27 @@ import { Label } from "@/components/ui/misc";
 import { checkEmailCode, sendEmailCode } from "@/lib/email-code";
 import { errorText } from "@/lib/utils";
 
-/** Deletes the account after a code from the person's email. `children` says what will go. */
+export const NO_WAY_BACK = "This can't be undone, and you can't join again with this email for 7 days.";
+
+/** `children` says what will go. */
 export function DeleteAccountCard({ children }: { children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Delete my account</CardTitle>
+        <CardDescription>
+          {children} {NO_WAY_BACK}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <DeleteAccount />
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Deletes the account after a code from the person's email. */
+export function DeleteAccount() {
   const { user, leaveDeleted } = useAuth();
   const qc = useQueryClient();
   const email = user?.email ?? "";
@@ -95,78 +114,70 @@ export function DeleteAccountCard({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Delete my account</CardTitle>
-        <CardDescription>
-          {children} This can&apos;t be undone, and you can&apos;t join again with this email for 7 days.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && (
-          <InlineAlert tone="error" title={error.title}>
-            {error.text}
-          </InlineAlert>
-        )}
-        {!asked ? (
-          <div className="space-y-3">
-            <p className="text-body text-muted-foreground">
-              We&apos;ll email you a code first, to make sure it&apos;s you.
-            </p>
-            <Button ref={startButton} variant="danger" loading={busy === "sending"} onClick={send}>
-              Delete my account
+    <div className="space-y-4">
+      {error && (
+        <InlineAlert tone="error" title={error.title}>
+          {error.text}
+        </InlineAlert>
+      )}
+      {!asked ? (
+        <div className="space-y-3">
+          <p className="text-body text-muted-foreground">
+            We&apos;ll email you a code first, to make sure it&apos;s you.
+          </p>
+          <Button ref={startButton} variant="danger" loading={busy === "sending"} onClick={send}>
+            Delete my account
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={remove} noValidate className="space-y-4">
+          <p className="text-body text-foreground">
+            We emailed a code to <strong>{email}</strong>. Check your spam folder if it doesn&apos;t
+            arrive in a few minutes.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="delete-code" className="block">
+              Code from the email
+            </Label>
+            <Input
+              ref={codeInput}
+              id="delete-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              className="tabular max-w-[12rem]"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-invalid={!!codeError}
+              aria-describedby={codeError ? "delete-code-error" : undefined}
+            />
+            {codeError && (
+              <p id="delete-code-error" role="alert" className="text-xs text-danger">
+                {codeError}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="danger" loading={busy === "deleting"} disabled={busy !== null}>
+              Delete everything
+            </Button>
+            <Button type="button" variant="secondary" onClick={keep} disabled={busy !== null}>
+              Keep my account
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={send}
+              loading={busy === "sending"}
+              disabled={busy !== null}
+            >
+              Send a new code
             </Button>
           </div>
-        ) : (
-          <form onSubmit={remove} noValidate className="space-y-4">
-            <p className="text-body text-foreground">
-              We emailed a code to <strong>{email}</strong>. Check your spam folder if it doesn&apos;t
-              arrive in a few minutes.
-            </p>
-            <div className="space-y-1.5">
-              <Label htmlFor="delete-code" className="block">
-                Code from the email
-              </Label>
-              <Input
-                ref={codeInput}
-                id="delete-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                className="tabular max-w-[12rem]"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                aria-invalid={!!codeError}
-                aria-describedby={codeError ? "delete-code-error" : undefined}
-              />
-              {codeError && (
-                <p id="delete-code-error" role="alert" className="text-xs text-danger">
-                  {codeError}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="danger" loading={busy === "deleting"} disabled={busy !== null}>
-                Delete everything
-              </Button>
-              <Button type="button" variant="secondary" onClick={keep} disabled={busy !== null}>
-                Keep my account
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={send}
-                loading={busy === "sending"}
-                disabled={busy !== null}
-              >
-                Send a new code
-              </Button>
-            </div>
-            <p role="status" className="text-caption text-muted-foreground empty:hidden">
-              {resent ? "We sent a new code. The old one no longer works." : ""}
-            </p>
-          </form>
-        )}
-      </CardContent>
-    </Card>
+          <p role="status" className="text-caption text-muted-foreground empty:hidden">
+            {resent ? "We sent a new code. The old one no longer works." : ""}
+          </p>
+        </form>
+      )}
+    </div>
   );
 }

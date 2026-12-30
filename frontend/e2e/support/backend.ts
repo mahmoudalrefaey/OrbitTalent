@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, Guide, JobDetail, Me, Overview } from "../../src/api/client";
+import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, ContactMessage, Device, Guide, JobDetail, Me, Overview } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
 import { GOOGLE_CLIENT_ID, SUPABASE_URL } from "./env";
 import { googleScript } from "./google";
@@ -90,6 +90,13 @@ export const MY_CV: CV = {
   waiting: null,
 };
 
+const daysBack = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+export const DEVICES: Device[] = [
+  { id: "00000000-0000-4000-9000-000000000001", browser: "Chrome", system: "Windows", country: "EG", last_active: daysBack(0), current: true },
+  { id: "00000000-0000-4000-9000-000000000002", browser: "Safari", system: "iPhone", country: "EG", last_active: daysBack(2), current: false },
+  { id: "00000000-0000-4000-9000-000000000003", browser: null, system: null, country: null, last_active: daysBack(21), current: false },
+];
+
 /** One orange dot, as a photo. */
 export const PHOTO = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -152,6 +159,12 @@ export class MockBackend {
   password = PASSWORD;
   /** Which sign-outs were asked for: "local", "others" or "global". */
   signOuts: (string | null)[] = [];
+  devices = DEVICES;
+  devicesFail = false;
+  /** Messages from the Help page, and whether they came with a sign-in. */
+  messages: (ContactMessage & { signedIn: boolean })[] = [];
+  /** What the server answers a message with instead of taking it. */
+  contactFails: number | null = null;
   /** The next sign-out fails, as when the connection drops. */
   signOutFails = false;
   /** What was saved in Settings. */
@@ -197,14 +210,16 @@ export class MockBackend {
   uploadFails = false;
   unhandled: string[] = [];
 
+  /** For every tab: one that slipped through would reach a real API running on this computer. */
   async install(page: Page) {
-    await page.route("https://accounts.google.com/**", (r) => {
+    const tabs = page.context();
+    await tabs.route("https://accounts.google.com/**", (r) => {
       if (r.request().url() !== "https://accounts.google.com/gsi/client?hl=en") return this.miss(r);
       if (this.googleScript === "blocked") return r.abort("blockedbyclient");
       return r.fulfill({ contentType: "text/javascript", body: googleScript({ closesWindow: !this.google }) });
     });
-    await page.route(`${SUPABASE_URL}/**`, (r) => this.auth(r));
-    await page.route(/\/api\//, (r) => this.api(r));
+    await tabs.route(`${SUPABASE_URL}/**`, (r) => this.auth(r));
+    await tabs.route(/\/api\//, (r) => this.api(r));
   }
 
   private async auth(route: Route) {
@@ -300,6 +315,12 @@ export class MockBackend {
     return this.miss(route);
   }
 
+  private contact(route: Route, signedIn: boolean) {
+    if (this.contactFails) return route.fulfill({ status: this.contactFails, json: { detail: "Not now" } });
+    this.messages.push({ ...(route.request().postDataJSON() as ContactMessage), signedIn });
+    return route.fulfill({ status: 204, body: "" });
+  }
+
   private startSession(route: Route, account: Account) {
     this.signedIn = account;
     return route.fulfill({ json: this.session(account) });
@@ -325,6 +346,7 @@ export class MockBackend {
       return route.fulfill({ json: { status: "ok", environment: "test", llm_enabled: true } });
     }
     if (method === "GET" && path.startsWith("/public/profiles/")) return this.publicApi(route, path);
+    if (method === "POST" && path === "/contact") return this.contact(route, false);
     const bearer = req.headers()["authorization"];
     if (!this.signedIn || !bearer?.startsWith("Bearer ")) {
       return route.fulfill({ status: 401, json: { detail: "Not signed in" } });
@@ -366,6 +388,13 @@ export class MockBackend {
         me: path === "/me" ? { ...me, ...change } : { ...me, workspace: { ...me.workspace!, ...change } },
       };
       return route.fulfill({ json: path === "/me" ? this.signedIn.me : this.signedIn.me.workspace });
+    }
+    if (method === "POST" && path === "/me/contact") return this.contact(route, true);
+    if (path.startsWith("/me/devices")) {
+      if (this.devicesFail) return route.fulfill({ status: 503, json: { detail: "Try again shortly." } });
+      if (method === "GET") return route.fulfill({ json: this.devices });
+      this.devices = this.devices.filter((d) => !path.endsWith(d.id));
+      return route.fulfill({ status: 204, body: "" });
     }
     if (method === "GET" && path === "/me/export") {
       if (this.exportFails) {

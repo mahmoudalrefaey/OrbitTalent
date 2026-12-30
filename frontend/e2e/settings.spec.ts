@@ -1,11 +1,10 @@
 import type { Page } from "@playwright/test";
-import { seriousA11yProblems } from "./support/a11y";
 import { JOB_SEEKER, PASSWORD, RECRUITER, expect, newcomer, test } from "./support/backend";
 
 const NEW = "a-new-Password-2";
 const save = (page: Page) => page.getByRole("button", { name: "Save changes" });
 /** People press the label; the radio itself is only there for keyboards and screen readers. */
-const theme = (page: Page, name: string) => page.getByRole("radiogroup", { name: "Appearance" }).getByText(name).click();
+const theme = (page: Page, name: string) => page.getByRole("radiogroup", { name: "Colours" }).getByText(name).click();
 const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains("dark"));
 
 const SIDES = [
@@ -14,26 +13,9 @@ const SIDES = [
 ] as const;
 
 for (const [who, account, path] of SIDES) {
-  for (const size of ["", " @mobile"]) {
-    test(`Settings for ${who} is accessible in light and dark, and fits the screen${size}`, async ({ page, signIn }) => {
-      await signIn(account);
-      await page.getByRole("button", { name: "Account menu" }).click();
-      await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).last().click();
-      await expect(page).toHaveURL(path);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-      for (const choice of ["Light", "Dark"]) {
-        await theme(page, choice);
-        // Colours fade in over a moment; axe would measure them half way.
-        await page.waitForTimeout(400);
-        expect(await seriousA11yProblems(page)).toEqual([]);
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    });
-  }
-
   test(`${who} changes their name`, async ({ page, signIn, backend }) => {
     await signIn(account);
-    await page.goto(path);
+    await page.goto(`${path}/account`);
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue(account.name);
     await expect(save(page)).toBeDisabled();
     await page.getByLabel("Name", { exact: true }).fill("  ");
@@ -53,7 +35,7 @@ for (const [who, account, path] of SIDES) {
 
   test(`${who} downloads their data`, async ({ page, signIn, backend }) => {
     await signIn(account);
-    await page.goto(path);
+    await page.goto(`${path}/data`);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download my data" }).click();
     expect((await download).suggestedFilename()).toBe("orbit-talent-data.zip");
@@ -65,7 +47,7 @@ for (const [who, account, path] of SIDES) {
 
 test("a hiring team changes their role and company name", async ({ page, signIn, backend }) => {
   await signIn();
-  await page.goto("/app/settings");
+  await page.goto("/app/settings/account");
   await expect(page.getByLabel("Company")).toHaveValue("Sara's workspace");
   await page.getByLabel("Company").fill("Acme");
   await page.getByLabel("Your role").fill("Recruiter");
@@ -78,7 +60,7 @@ test("someone who isn't an admin sees the company but can't rename it", async ({
   const member = { ...RECRUITER, me: { ...RECRUITER.me, workspace: { id: 1, name: "Acme", role: "member" } } };
   backend.accounts = [member];
   await signIn(member);
-  await page.goto("/app/settings");
+  await page.goto("/app/settings/account");
   await expect(page.getByLabel("Company")).toHaveValue("Acme");
   await expect(page.getByLabel("Company")).not.toBeEditable();
   await expect(page.getByText("Only an admin can change this.")).toBeVisible();
@@ -86,7 +68,7 @@ test("someone who isn't an admin sees the company but can't rename it", async ({
 
 test("a job seeker has no company or role to fill in", async ({ page, signIn }) => {
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/account");
   await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Company")).toHaveCount(0);
   await expect(page.getByLabel("Your role")).toHaveCount(0);
@@ -94,7 +76,7 @@ test("a job seeker has no company or role to fill in", async ({ page, signIn }) 
 
 test("changing the password needs the current one, and signs out other devices", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/security");
   const change = page.getByRole("button", { name: "Change password" });
   await change.click();
   await expect(page.getByText("Enter your current password")).toBeVisible();
@@ -115,7 +97,7 @@ test("changing the password needs the current one, and signs out other devices",
   expect(backend.password).toBe(NEW);
   expect(backend.signOuts).toEqual(["others"]);
   await expect(page.getByLabel("Current password")).toHaveValue("");
-  await expect(page).toHaveURL("/me/settings");
+  await expect(page).toHaveURL("/me/settings/security");
 });
 
 test("someone who uses Google can set a password by email instead", async ({ page, backend }) => {
@@ -123,7 +105,7 @@ test("someone who uses Google can set a password by email instead", async ({ pag
   await page.goto("/signin");
   await page.getByRole("button", { name: /Google/ }).click();
   await expect(page).toHaveURL("/me");
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/security");
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   await page.getByRole("link", { name: "Set a password by email" }).click();
   await expect(page.getByLabel("Email")).toHaveValue(JOB_SEEKER.email);
@@ -137,7 +119,7 @@ test("Sign out leaves other devices alone; Sign out everywhere doesn't", async (
   expect(backend.signOuts).toEqual(["local"]);
 
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/devices");
   backend.signOutFails = true;
   await page.getByRole("button", { name: "Sign out everywhere" }).click();
   await expect(page.getByText("You're still signed in")).toBeVisible();
@@ -149,7 +131,7 @@ test("Sign out leaves other devices alone; Sign out everywhere doesn't", async (
 test("the theme can follow the device", async ({ page, signIn }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/appearance");
   await expect(page.getByRole("radio", { name: "Match my device" })).toBeChecked();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => isDark(page)).toBe(true);

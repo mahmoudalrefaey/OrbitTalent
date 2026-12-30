@@ -14,7 +14,7 @@ export default function NotFound() {
         This page drifted out of orbit. It may have moved, or the link might have a typo.
       </p>
       <Link to={user ? homeFor(user) : "/"} className={buttonVariants({ size: "lg", className: "mt-8" })}>
-        {user ? (user.account_type === "candidate" ? "Go to My CVs" : "Go to Today") : "Go home"}
+        {user ? (user.account_type === "candidate" ? "Go to Home" : "Go to Today") : "Go home"}
       </Link>
     </main>
   );

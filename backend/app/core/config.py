@@ -62,6 +62,15 @@ class Settings(BaseSettings):
     quota_coach_tailorings_per_month: int = 3
     coach_max_cvs: int = 10
 
+    # --- Messages from the Help page ---
+    # Brevo > SMTP & API > API keys. Not the SMTP key that Supabase uses for sign-up emails.
+    brevo_api_key: SecretStr = SecretStr("")
+    # Without a key, development sends to this local test mailbox; production says it couldn't.
+    mailpit_url: str = "http://127.0.0.1:54324"
+    quota_contact_user_per_day: int = 5
+    quota_contact_signed_in_per_day: int = 100
+    quota_contact_signed_out_per_day: int = 40
+
     # --- Scoring cascade ---
     # T0: share of required skills that must appear in the CV to continue.
     t0_min_required_ratio: float = 0.5

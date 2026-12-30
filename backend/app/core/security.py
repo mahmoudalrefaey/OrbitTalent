@@ -47,6 +47,8 @@ class Principal:
     cv_consent: CVConsent | None = None
     # When this session began with a code or link from the person's email, if it did.
     email_proved_at: datetime | None = None
+    # Which of the person's sign-ins this is (its id in Supabase's auth.sessions).
+    session_id: UUID | None = None
     # What they typed at sign-up (or Google gave us). They can edit these claims themselves, so
     # they are only ever starting values for their own details, never used to decide access.
     name: str = ""
@@ -91,6 +93,7 @@ class TokenVerifier:
             account_type=account_type if account_type in ACCOUNT_TYPES else None,
             cv_consent=_consent(app_meta.get("cv_consent")),
             email_proved_at=_email_proved_at(claims.get("amr")),
+            session_id=_session_id(claims.get("session_id")),
             name=_said(said.get("name")) or _said(said.get("full_name")),
             company=_said(said.get("company")),
             job_title=_said(said.get("job_title")),
@@ -113,6 +116,13 @@ def _consent(claim: Any) -> CVConsent | None:
     except ValueError:
         return None
     return CVConsent(version, at) if at.tzinfo else None
+
+
+def _session_id(claim: Any) -> UUID | None:
+    try:
+        return UUID(claim)
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 def _email_proved_at(amr: Any) -> datetime | None:

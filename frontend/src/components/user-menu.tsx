@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { CircleHelp, LogOut, Settings, UserRound } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { cn } from "@/lib/utils";
 
-function initials(name: string, email: string): string {
+/** Up to two letters for someone, from their name or else their email. */
+export function initialsOf(name: string, email: string): string {
   const base = name.trim() || email;
   const parts = base.split(/[\s@.]+/).filter(Boolean);
   return (parts[0]?.[0] ?? "?").toUpperCase() + (parts[1]?.[0] ?? "").toUpperCase();
 }
 
-export function UserMenu() {
+/** `beside`: opens to the right and upwards, for a button at the bottom of the side strip. */
+export function UserMenu({ beside }: { beside?: boolean }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -50,7 +52,7 @@ export function UserMenu() {
         aria-label="Account menu"
         aria-expanded={open}
       >
-        {initials(user.name, user.email)}
+        {initialsOf(user.name, user.email)}
       </button>
 
       <AnimatePresence>
@@ -60,7 +62,10 @@ export function UserMenu() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-56 overflow-hidden rounded-lg border border-border bg-card shadow-lg"
+            className={cn(
+              "absolute w-56 overflow-hidden rounded-lg border border-border bg-card shadow-overlay",
+              beside ? "bottom-0 left-full ml-4" : "right-0 mt-2"
+            )}
           >
             <div className="border-b border-border px-4 py-3">
               <div className="truncate text-sm font-medium text-foreground">
@@ -88,6 +93,13 @@ export function UserMenu() {
                 <Settings className="h-4 w-4" aria-hidden /> Settings
               </Link>
             )}
+            <Link
+              to="/help"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-foreground transition-colors hover:bg-secondary"
+            >
+              <CircleHelp className="h-4 w-4" aria-hidden /> Help
+            </Link>
             <button
               onClick={handleLogout}
               className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-secondary"
