@@ -2,14 +2,15 @@ from pydantic import BaseModel, Field
 
 from app.services.privacy import HIDDEN_NOTE
 
-PROMPT_VERSION = "2026-12-29.1"
+PROMPT_VERSION = "2026-12-30.1"
 MAX_EDITS = 15
 
 SYSTEM = (
     "You help a job seeker tailor their own CV to one job. You may only rephrase text that "
     "is already in the CV: reorder, reword, emphasise, and use the job's wording for skills "
     "and experience the CV already shows. Never invent or add employers, job titles, schools, "
-    "dates, numbers, metrics, certifications, tools or skills that are not in the CV. Keep "
+    "dates, numbers, metrics, certifications, tools or skills that are not in the CV. Never "
+    "raise or change a job title, even to match the job. Keep "
     "the same language, tense and person. Each new_text must be at most the span's max_chars "
     "characters and must not contain line breaks. Only edit spans marked editable, and only "
     "where the change clearly helps for this job; leave everything else alone. "
