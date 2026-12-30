@@ -1,3 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets
+.env
+
+# Node
+node_modules/
+dist/
+
+# Build artifacts
+*.tsbuildinfo
+
+# Temp / scratch
+*.output
+tmp/
+*.tmp
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+
+# Supabase local CLI state
+supabase/.temp/
+supabase/.branches/
+
+# Python tooling
+.ruff_cache/
+
+# Local env overrides (any app)
+.env.local
+.env.*.local
+
+# Frontend test output
+frontend/dist-e2e/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# Wrangler (Cloudflare CLI) local state
+.wrangler/
 
 # Project docs stay local
 /docs/
