@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
-import { setLayout, useLayout, type Layout } from "@/lib/prefs";
+import { LAYOUTS, setLayout, useLayout, type Layout } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 const THEMES: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
@@ -65,7 +65,7 @@ export function Appearance({ base }: { base: string }) {
       <div role="radiogroup" aria-labelledby="layout-h" aria-describedby="layout-hint" ref={layouts}>
         <p id="layout-h" className="mb-2 text-label font-semibold text-foreground">Layout</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(Object.keys(LAYOUT_NAMES) as Layout[]).map((l) => (
+          {LAYOUTS.map((l) => (
             <Choice key={l} name="layout" value={l} on={layout === l} pick={() => choose(l)} className="block space-y-2 p-2">
               <Picture of={l} />
               <span className="block px-0.5">{LAYOUT_NAMES[l]}</span>

@@ -220,7 +220,7 @@ location". To make it from a newer list, download `user-country-ipv4.csv` and
 uv run python -m app.cli build-places user-country-ipv4.csv user-country-ipv6.csv
 ```
 
-## Messages from the Help page
+## Messages from "Write to us"
 
 `POST /api/contact` (signed out) and `POST /api/me/contact` (signed in) email a message to us
 and answer 204 only when the mail service accepted it. Nothing is saved, and neither the text nor

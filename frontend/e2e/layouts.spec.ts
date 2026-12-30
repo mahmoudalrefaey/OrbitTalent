@@ -3,7 +3,7 @@ import { seriousA11yProblems } from "./support/a11y";
 import { DEVICES, JOB_SEEKER, RECRUITER, expect, test } from "./support/backend";
 
 type Layout = "slim" | "top" | "floating" | "side";
-const LAYOUTS: Layout[] = ["slim", "top", "floating", "side"];
+const LAYOUTS: Layout[] = ["top", "slim", "floating", "side"];
 const NAMES = { slim: "Slim side", top: "Top bar", floating: "Floating bar", side: "Side menu" };
 
 const use = (page: Page, layout: Layout) =>
@@ -22,11 +22,11 @@ async function accessibleAndFits(page: Page) {
 }
 const category = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-test("new people start with Slim side, and any layout can be chosen", async ({ page, signIn }) => {
+test("new people start with Top bar, and any layout can be chosen", async ({ page, signIn }) => {
   await signIn(JOB_SEEKER);
   await page.goto("/me/settings/appearance");
-  await expect(page.getByRole("radio", { name: "Slim side" })).toBeChecked();
-  for (const layout of ["top", "floating", "side", "slim"] as const) {
+  await expect(page.getByRole("radio", { name: "Top bar" })).toBeChecked();
+  for (const layout of ["slim", "floating", "side", "top"] as const) {
     await pick(page, "Layout", NAMES[layout]);
     // Still at the choice, with the keyboard on it.
     const radio = page.getByRole("radio", { name: NAMES[layout] });
@@ -42,8 +42,8 @@ test("new people start with Slim side, and any layout can be chosen", async ({ p
 test("the keyboard moves through the layouts", async ({ page, signIn }) => {
   await signIn(RECRUITER);
   await page.goto("/app/settings/appearance");
-  await page.getByRole("radio", { name: "Slim side" }).focus();
-  for (const name of ["Top bar", "Floating bar", "Side menu"]) {
+  await page.getByRole("radio", { name: "Top bar" }).focus();
+  for (const name of ["Slim side", "Floating bar", "Side menu"]) {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("radio", { name })).toBeChecked();
     await expect(page.getByRole("radio", { name })).toBeFocused();
@@ -165,6 +165,7 @@ test("Floating bar opens and closes a row in place", async ({ page, signIn }) =>
 });
 
 test("Slim side opens a section as a page and goes back", async ({ page, signIn }) => {
+  await use(page, "slim");
   await signIn(JOB_SEEKER);
   await page.goto("/me/settings");
   await page.getByRole("link", { name: /^Subscription/ }).click();

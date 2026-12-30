@@ -8,7 +8,7 @@ Everything runs on free plans with no payment card.
 | API | Railway Free, project `orbittalent`, service `api`, 1 replica in EU West | <https://api-production-791108b0.up.railway.app> |
 | Database, sign-in, CV storage | Supabase Free, EU West (Ireland) | |
 | Sign-up and password email | Brevo Free (300 a day) as Supabase's custom SMTP | |
-| Messages from the Help page | The same Brevo account, through its web API | |
+| Messages from "Write to us" | The same Brevo account, through its web API | |
 
 The API image is built by [.github/workflows/backend.yml](../.github/workflows/backend.yml)
 and published to `ghcr.io/mahmoudalrefaey/orbittalent-api`, tagged `main` and with the commit
@@ -85,7 +85,7 @@ The cloud project's emails (dashboard, Authentication > Emails > Templates) are 
 that confirms deleting an account. It must show `{{ .Token }}`: without it people get a sign-in
 link instead of a code and can't delete their account.
 
-## Messages from the Help page
+## Messages from "Write to us"
 
 The API emails them to `hello@orbit-talent.com` through Brevo's web API, because Railway's free
 plan blocks ordinary mail connections. Reply answers the person who wrote.
@@ -93,7 +93,7 @@ plan blocks ordinary mail connections. Reply answers the person who wrote.
 1. Brevo, SMTP & API > API keys: create a key. It's not the SMTP key Supabase uses. Leave
    "authorised IPs" off, because Railway's address changes.
 2. Put it in `deploy/railway.env` as `BREVO_API_KEY` and run `vars`.
-3. Send one message from `/help` and check that it arrives, and not in spam.
+3. Send one message from `/contact` and check that it arrives, and not in spam.
 
 They share the 300 emails a day with sign-up emails, so the API stops at 140 a day in total
 (100 from people who are signed in, 40 from everyone else).

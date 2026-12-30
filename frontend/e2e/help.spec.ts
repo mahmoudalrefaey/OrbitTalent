@@ -17,6 +17,11 @@ test("a visitor finds an answer and writes to us", async ({ page, backend }) => 
   await expect(answer).toBeHidden();
   await page.getByText("Which CV files can I use?").click();
   await expect(answer).toBeVisible();
+  await page.getByRole("article").getByRole("link", { name: "Write to us" }).last().click();
+  await expect(page).toHaveURL("/contact");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Write to us");
+  await expect(page.getByRole("heading", { name: "Before you write" })).toBeVisible();
+  await expect(page.getByText(/We answer by email within 2 business days/)).toBeVisible();
   expect(await page.content()).not.toContain("hello@orbit-talent.com");
 
   await send(page).click();
@@ -31,7 +36,7 @@ test("a visitor finds an answer and writes to us", async ({ page, backend }) => 
   await page.getByLabel("Your email").fill("omar@example.com");
   await send(page).click();
   await expect(page.getByRole("heading", { name: "Your message is sent" })).toBeFocused();
-  await expect(page.getByText("We'll answer to omar@example.com.")).toBeVisible();
+  await expect(page.getByText("We'll answer to omar@example.com within 2 business days.")).toBeVisible();
   expect(backend.messages).toEqual([
     { email: "omar@example.com", subject: "A question", message: "How long does a check take?", website: "", signedIn: false },
   ]);
@@ -40,7 +45,7 @@ test("a visitor finds an answer and writes to us", async ({ page, backend }) => 
 });
 
 test("a message that isn't sent stays on the page", async ({ page, backend }) => {
-  await page.goto("/help");
+  await page.goto("/contact");
   await page.getByLabel("Your email").fill("omar@example.com");
   await write(page);
   backend.contactFails = 503;
@@ -60,11 +65,12 @@ for (const [who, account, home, settings] of [
   ["a job seeker", JOB_SEEKER, "/me", "/me/settings/devices"],
   ["a hiring team", RECRUITER, "/app", "/app/settings/devices"],
 ] as const) {
-  test(`${who} opens Help from the account menu, with their address filled in, and goes back`, async ({ page, signIn, backend }) => {
+  test(`${who} opens Help from the account menu, writes with their address filled in, and goes back`, async ({ page, signIn, backend }) => {
     await signIn(account);
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("link", { name: "Help" }).click();
     await expect(page).toHaveURL("/help");
+    await page.getByRole("contentinfo").getByRole("link", { name: "Write to us" }).click();
     await expect(page.getByLabel("Your email")).toHaveValue(account.email);
     await page.getByLabel("Your email").fill("another@example.com");
     await write(page);
@@ -75,6 +81,7 @@ for (const [who, account, home, settings] of [
     const top = page.getByRole("banner");
     await expect(top.getByRole("link", { name: "Sign in" })).toHaveCount(0);
     await expect(top.getByRole("link", { name: "Get started" })).toHaveCount(0);
+    await page.getByRole("link", { name: "See common questions" }).click();
     await page.getByText("Someone else may be using my account").click();
     await expect(page.getByRole("link", { name: "Settings, Devices" })).toHaveAttribute("href", settings);
     await top.getByRole("link", { name: "Back to my account" }).click();
@@ -93,10 +100,13 @@ test("step 2 of joining links to Help in a new tab", async ({ page, signIn, back
   await expect(page).toHaveURL("/start");
 });
 
-test("Help reads in Arabic, right to left, form included", async ({ page, backend }) => {
+test("Help and Write to us read in Arabic, right to left", async ({ page, backend }) => {
   await page.goto("/help");
   await page.getByRole("link", { name: "العربية" }).click();
   await expect(page).toHaveURL("/help?lang=ar");
+  await expect(page.locator('article[lang="ar"][dir="rtl"]')).toBeVisible();
+  await page.getByRole("article").getByRole("link", { name: "راسلنا" }).last().click();
+  await expect(page).toHaveURL("/contact?lang=ar");
   await expect(page.locator('article[lang="ar"][dir="rtl"]')).toBeVisible();
   backend.contactFails = 503;
   await page.getByLabel("بريدك الإلكتروني").fill("omar@example.com");
@@ -108,7 +118,7 @@ test("Help reads in Arabic, right to left, form included", async ({ page, backen
   await expect(page.getByText("Not now")).toHaveCount(0);
 });
 
-for (const path of ["/help", "/help?lang=ar"]) {
+for (const path of ["/help", "/help?lang=ar", "/contact", "/contact?lang=ar"]) {
   for (const size of ["", " @mobile"]) {
     test(`${path} is accessible with its answers open, in light and dark, and fits${size}`, async ({ page, backend: _ }) => {
       await page.goto(path);
@@ -125,7 +135,7 @@ for (const path of ["/help", "/help?lang=ar"]) {
 }
 
 test("no public page names the companies we use", async ({ page, backend: _ }) => {
-  for (const path of ["/", "/job-seekers", "/hiring-teams", "/pricing", "/about", "/privacy", "/privacy?lang=ar", "/help", "/signin", "/signup?as=candidate"]) {
+  for (const path of ["/", "/job-seekers", "/hiring-teams", "/pricing", "/about", "/privacy", "/privacy?lang=ar", "/help", "/contact", "/signin", "/signup?as=candidate"]) {
     await page.goto(path);
     await page.getByRole("heading", { level: 1 }).first().waitFor();
     expect(await page.locator("body").textContent(), path).not.toMatch(/supabase|railway|brevo|cloudflare|gemini/i);

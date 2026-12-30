@@ -42,7 +42,7 @@ export const en: Notice = {
             ["A job seeker's profile", "When they join, we ask for their birth date, gender, nationality, country, city and phone number. They can also tell us their military service, marital status and driving licence, but those are optional. The rest is what they choose to save: a photo, other contact details, work, education, skills, projects and the kind of job they want. They can change or clear any of it later. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used. Settings shows you each device you're signed in on, with a country that our own server estimates from the address."],
-            ["Messages to us", "If you write to us from the Help page: your email address, the subject, the message and, if you're signed in, which account it came from. They go to our mailbox and aren't saved in the app."],
+            ["Messages to us", "If you write to us from the \"Write to us\" page: your email address, the subject, the message and, if you're signed in, which account it came from. They go to our mailbox and aren't saved in the app."],
           ],
         },
         { p: "We need your name and an email address to open an account. Job seekers also need to give the details listed above as part of joining. To check a CV, we need the CV. The rest is up to you." },
@@ -82,7 +82,7 @@ export const en: Notice = {
           rows: [
             ["Database and files", "One company stores our database, sign-in details and CV files, in Ireland."],
             ["Our software", "One company runs our software, in the Netherlands. Its technical logs may be kept in the United States."],
-            ["Emails", "One company delivers our emails, so it handles your email address and any message you send from the Help page. It keeps its data in the European Union. Another runs the mailbox where your messages arrive."],
+            ["Emails", "One company delivers our emails, so it handles your email address and any message you send from the \"Write to us\" page. It keeps its data in the European Union. Another runs the mailbox where your messages arrive."],
             ["This website", "One company delivers it from places all over the world, and another provides the fonts on our pages. Both receive your internet address (IP)."],
             ["AI", "The outside AI provider described above. It may handle the text outside Europe and outside your country."],
             ["Google", "Runs sign-in with Google, if you use it."],

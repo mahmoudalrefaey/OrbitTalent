@@ -1,12 +1,14 @@
 import { LIMITS as L, To, ToSetting, type HelpText } from "./text";
 
+/** How soon we answer. Keep ar.tsx the same, and no longer than /privacy promises (6). */
+const SOON = "within 2 business days";
+
 export const en: HelpText = {
   lang: "en",
   dir: "ltr",
   title: "How can we help?",
   description: "Answers about CV checks, tailoring, sharing your profile, hiring and your account, and a way to write to us.",
   intro: "Short answers to common questions. If yours isn't here, write to us.",
-  write: "Write to us",
   groups: [
     {
       id: "job-seekers",
@@ -147,22 +149,45 @@ export const en: HelpText = {
       ],
     },
   ],
-  form: {
+  notFound: "Didn't find your answer?",
+  contact: {
     title: "Write to us",
-    about: "A person reads every message and answers by email.",
-    email: "Your email",
-    subject: "Subject",
-    message: "Message",
-    send: "Send message",
-    noEmail: "Enter your email, so we can answer",
-    badEmail: "Enter a valid email address",
-    noSubject: "Enter a subject",
-    noMessage: "Write your message",
-    notSent: "Your message wasn't sent",
-    tryAgain: "What you wrote is still here. Please try again in a few minutes.",
-    tooMany: "We can't take more messages today. What you wrote is still here: copy it, and send it again tomorrow.",
-    sent: "Your message is sent",
-    answerTo: "We'll answer to",
-    another: "Write another message",
+    description: "Send Orbit Talent a question, a problem or an idea, and see when to expect an answer.",
+    intro: "A question, a problem or an idea: a person reads every message and answers by email.",
+    toHelp: "See common questions",
+    before: {
+      title: "Before you write",
+      items: [
+        "Look at the common questions first. The answer may already be there.",
+        "If it's about your account, use the email address you sign in with.",
+        "If something went wrong, tell us which page you were on, what you did, and the exact words you saw.",
+        "Never send your password, a sign-in code or an ID number. We don't need them to help you.",
+      ],
+    },
+    after: {
+      title: "What happens next",
+      items: [
+        "We receive it. When the page says \"Your message is sent\", it's on its way to our inbox. You won't get a copy by email.",
+        "A person reads it and looks into it.",
+        `We answer by email ${SOON}. If you don't see our answer by then, look in your spam folder.`,
+      ],
+    },
+    form: {
+      email: "Your email",
+      subject: "Subject",
+      message: "Message",
+      send: "Send message",
+      noEmail: "Enter your email, so we can answer",
+      badEmail: "Enter a valid email address",
+      noSubject: "Enter a subject",
+      noMessage: "Write your message",
+      notSent: "Your message wasn't sent",
+      tryAgain: "What you wrote is still here. Please try again in a few minutes.",
+      tooMany: "We can't take more messages today. What you wrote is still here: copy it, and send it again tomorrow.",
+      sent: "Your message is sent",
+      answerTo: "We'll answer to",
+      soon: SOON,
+      another: "Write another message",
+    },
   },
 };

@@ -8,9 +8,9 @@ afterEach(() => {
 });
 
 describe("the layout", () => {
-  it("starts as Slim side and keeps the choice", () => {
+  it("starts as Top bar and keeps the choice", () => {
     const { result } = renderHook(useLayout);
-    expect(result.current).toBe("slim");
+    expect(result.current).toBe("top");
     act(() => setLayout("floating"));
     expect(result.current).toBe("floating");
     expect(renderHook(useLayout).result.current).toBe("floating");
@@ -18,15 +18,15 @@ describe("the layout", () => {
 
   it("ignores a saved layout it doesn't know", () => {
     localStorage.setItem("orbittalent-layout", "upside-down");
-    expect(renderHook(useLayout).result.current).toBe("slim");
+    expect(renderHook(useLayout).result.current).toBe("top");
   });
 
   it("still changes when the browser doesn't allow saving", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
     const { result } = renderHook(useLayout);
-    act(() => setLayout("top"));
-    expect(result.current).toBe("top");
+    act(() => setLayout("side"));
+    expect(result.current).toBe("side");
   });
 });
 

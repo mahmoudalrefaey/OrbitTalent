@@ -18,6 +18,7 @@ const JobSeekers = lazy(() => import("@/pages/JobSeekers"));
 const HiringTeams = lazy(() => import("@/pages/HiringTeams"));
 const About = lazy(() => import("@/pages/About"));
 const Help = lazy(() => import("@/pages/help/Help"));
+const Contact = lazy(() => import("@/pages/help/Contact"));
 const Privacy = lazy(() => import("@/pages/privacy/Privacy"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/help" element={<Help />} />
+        <Route path="/contact" element={<Contact />} />
       </Route>
 
       {/* A job seeker's profile, for anyone with their link */}

@@ -114,7 +114,7 @@ function Chrome() {
             <Logo variant="symbol" height={24} />
             <div>
               <p>© {new Date().getFullYear()} Orbit Talent</p>
-              {!["/pricing", "/about", "/privacy", "/help"].includes(pathname) && <p>The people, jobs and scores on this page are examples.</p>}
+              {!["/pricing", "/about", "/privacy", "/help", "/contact"].includes(pathname) && <p>The people, jobs and scores on this page are examples.</p>}
             </div>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
@@ -125,6 +125,7 @@ function Chrome() {
             <Link to="/about" className="flex h-11 items-center hover:text-foreground">About us</Link>
             <Link to="/privacy" className="flex h-11 items-center hover:text-foreground">Privacy</Link>
             <Link to="/help" className="flex h-11 items-center hover:text-foreground">Help</Link>
+            <Link to="/contact" className="flex h-11 items-center hover:text-foreground">Write to us</Link>
             {!user && <Link to="/signin" className="flex h-11 items-center hover:text-foreground">Sign in</Link>}
           </nav>
         </div>

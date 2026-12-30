@@ -46,7 +46,7 @@ export const useScoringDetails = () => scoring.use() === "1";
 
 /** Where the menu is on a computer, and how Settings is arranged with it. The first one is
  *  what people get until they choose. */
-export const LAYOUTS = ["slim", "top", "floating", "side"] as const;
+export const LAYOUTS = ["top", "slim", "floating", "side"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 const layout = stored("orbittalent-layout");
 export const setLayout = (l: Layout) => layout.write(l);

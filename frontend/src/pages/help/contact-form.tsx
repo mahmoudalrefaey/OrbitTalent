@@ -60,7 +60,7 @@ export function ContactForm({ text: t }: { text: FormText }) {
       <div className="space-y-4">
         <h3 ref={done} tabIndex={-1} className="font-sans text-title-sm text-foreground focus:outline-none">{t.sent}</h3>
         <p className="text-body-lg text-copy">
-          {t.answerTo} <bdi className="font-semibold [overflow-wrap:anywhere]">{email}</bdi>.
+          {t.answerTo} <bdi className="font-semibold [overflow-wrap:anywhere]">{email}</bdi> {t.soon}.
         </p>
         <Button variant="secondary" onClick={() => setState("writing")}>{t.another}</Button>
       </div>

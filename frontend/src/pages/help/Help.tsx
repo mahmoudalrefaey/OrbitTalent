@@ -1,16 +1,16 @@
 import { ChevronDown } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { buttonVariants } from "@/components/ui/button";
 import { usePageMeta } from "@/lib/page-meta";
 import { ar } from "./ar";
-import { ContactForm } from "./contact-form";
 import { en } from "./en";
+import { quiet } from "./text";
 
-const quiet = "flex min-h-11 items-center font-medium text-link underline-offset-4 hover:underline";
-
-/** Common questions and a way to write to us, in English and Arabic. */
+/** Common questions, in English and Arabic. */
 export default function Help() {
   const [params] = useSearchParams();
   const help = params.get("lang") === "ar" ? ar : en;
+  const contact = help.lang === "ar" ? "/contact?lang=ar" : "/contact";
   usePageMeta(help.lang === "en" ? "Help · Orbit Talent" : `${help.title} · Orbit Talent`, help.description);
 
   return (
@@ -20,7 +20,7 @@ export default function Help() {
           <h1 className="text-title-lg text-foreground sm:text-display-sm rtl:tracking-normal">{help.title}</h1>
           <p className="max-w-prose text-body-lg text-muted-foreground rtl:leading-8">{help.intro}</p>
           <div className="flex flex-wrap gap-x-6 text-body">
-            <a href="#write" className={quiet}>{help.write}</a>
+            <Link to={contact} className={quiet}>{help.contact.title}</Link>
             <Link to={help.lang === "en" ? "?lang=ar" : "/help"} replace lang={help.lang === "en" ? "ar" : "en"} className={quiet}>
               {help.lang === "en" ? "العربية" : "English"}
             </Link>
@@ -46,12 +46,12 @@ export default function Help() {
           </section>
         ))}
 
-        <section aria-labelledby="write" className="mt-14 rounded-xl border border-border bg-card p-5 sm:p-8">
-          <h2 id="write" className="scroll-mt-28 text-title-md text-foreground">{help.form.title}</h2>
-          <p className="mb-6 mt-1 text-body-lg text-muted-foreground rtl:leading-8">{help.form.about}</p>
-          <div className="max-w-lg">
-            <ContactForm text={help.form} />
+        <section aria-labelledby="write" className="mt-14 flex flex-wrap items-center justify-between gap-5 rounded-xl border border-border bg-card p-5 sm:p-8">
+          <div>
+            <h2 id="write" className="text-title-md text-foreground">{help.notFound}</h2>
+            <p className="mt-1 text-body-lg text-muted-foreground rtl:leading-8">{help.contact.intro}</p>
           </div>
+          <Link to={contact} className={buttonVariants({ variant: "secondary" })}>{help.contact.title}</Link>
         </section>
       </div>
     </article>
