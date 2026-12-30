@@ -54,6 +54,55 @@ test.describe("public pages", () => {
     await expect(page).toHaveURL("/hiring-teams");
   });
 
+  // What phones show with the address bar open: a small one, a common one and a tall one.
+  for (const [width, height] of [[375, 548], [390, 664], [412, 780]]) {
+    test(`both choices fit a ${width}×${height} screen, clear of the orbit @mobile`, async ({ page, backend: _ }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/");
+      await expect(page.getByRole("link", { name: "For hiring teams" })).toBeInViewport({ ratio: 1 });
+
+      const front = page.locator('main [role="presentation"]');
+      const door = (title: string) => front.getByRole("heading", { name: title }).locator("..").boundingBox();
+      const [top, bottom] = [await door("I'm looking for a job"), await door("I'm hiring")];
+      const ring = await front.locator("span.rounded-full.border").first().boundingBox();
+      const pill = await front.locator(".on-paper").first().boundingBox();
+      const centre = ring!.y + ring!.height / 2;
+      const reach = ring!.width / 2 + pill!.height / 2;
+      expect(centre - reach).toBeGreaterThanOrEqual(top!.y + top!.height);
+      expect(centre + reach).toBeLessThanOrEqual(bottom!.y);
+    });
+  }
+
+  // Chrome on iPhones changes every viewport unit, svh too, while its bars hide and show.
+  test("the orbit keeps its size while a phone's bars hide and show @mobile", async ({ page, backend: _ }) => {
+    const shown = { width: 414, height: 726 };
+    const hidden = { width: 414, height: 816 };
+    const front = page.locator('main [role="presentation"]');
+    const sizes = () => front.evaluate((el) => [el, el.querySelector("span.rounded-full.border")!].map((e) => e.getBoundingClientRect().height));
+    // Two frames, so that the page has reacted to the new size.
+    const resize = async (size: typeof shown) => {
+      await page.setViewportSize(size);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
+
+    // Opened with the bars hidden: once they show, the page fits what is left, and stays that size.
+    await page.setViewportSize(hidden);
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "For hiring teams" })).toBeVisible();
+    await resize(shown);
+    await expect(page.getByRole("link", { name: "For hiring teams" })).toBeInViewport({ ratio: 1 });
+    const before = await sizes();
+    await resize(hidden);
+    expect(await sizes()).toEqual(before);
+    await resize(shown);
+    expect(await sizes()).toEqual(before);
+
+    // Turning the phone is a real change of size.
+    await resize({ width: 816, height: 414 });
+    expect(await sizes()).not.toEqual(before);
+  });
+
   test("a side can be chosen with the keyboard alone", async ({ page, backend: _ }) => {
     await page.goto("/");
     const door = page.getByRole("link", { name: "For job seekers" });

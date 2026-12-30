@@ -3,7 +3,7 @@ import { animate, motion, useAnimationFrame, useMotionValue, useTransform, type 
 import { AppWindow, ArrowRight, Check, Database, PenTool, Server, Smartphone, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar } from "@/components/avatar";
-import { CORAL, CREAM, EASE, INK, useCalm, useSize } from "@/components/marketing/motion";
+import { CORAL, CREAM, EASE, INK, useCalm, useSteadySize } from "@/components/marketing/motion";
 import { OrbitMark } from "@/components/marketing/orbit-mark";
 import { SIDE_PATH, isPlainClick, preload, useTravel, type Side } from "@/components/marketing/travel";
 import { usePageMeta } from "@/lib/page-meta";
@@ -112,10 +112,12 @@ function Scene({ side, stage, angle, clipPath }: { side: Side; stage: Stage; ang
   );
 }
 
-function Door({ side, open, stacked, onFocusChange, onEnter }: {
+function Door({ side, open, stacked, brief, onFocusChange, onEnter }: {
   side: Side;
   open: boolean;
   stacked: boolean;
+  /** A short phone, with no room for the description. */
+  brief: boolean;
   onFocusChange: (focused: boolean) => void;
   onEnter: () => void;
 }) {
@@ -146,7 +148,7 @@ function Door({ side, open, stacked, onFocusChange, onEnter }: {
           ))}
         </motion.ul>
       )}
-      <p className={cn("mt-3 text-body sm:text-body-lg", open && "hidden")}>{door.text}</p>
+      <p className={cn("mt-3 text-body sm:text-body-lg", (open || brief) && "hidden")}>{door.text}</p>
       <Link
         to={SIDE_PATH[side]}
         onFocus={() => { onFocusChange(true); preload(SIDE_PATH[side]); }}
@@ -177,14 +179,19 @@ export default function Landing() {
   const travel = useTravel();
   const calm = useCalm();
   const box = useRef<HTMLDivElement>(null);
-  const { w, h } = useSize(box);
+  const screen = useRef<HTMLDivElement>(null);
+  const { w, h } = useSteadySize(screen);
   const [active, setActive] = useState<Side | null>(null);
 
   const stacked = w < 900;
+  // Some phones show less than both choices and a full-size orbit need. The orbit gives way first,
+  // then the descriptions.
+  const tight = w < 600 && h >= 590 && h < 640;
+  const brief = w < 600 && h < 590;
   // Sized so that no pill crosses a title anywhere on its way round.
   const stage: Stage = {
-    radius: stacked ? Math.min(w * 0.36, h * (w > 600 ? 0.23 : 0.155)) : Math.min(h * 0.34, w * 0.168),
-    centre: stacked ? 0.5 : 0.455,
+    radius: stacked ? Math.min(w * 0.36, h * (w > 600 ? 0.23 : tight ? 0.15 : 0.155)) : Math.min(h * 0.34, w * 0.168),
+    centre: stacked ? (tight ? 0.52 : 0.5) : 0.455,
     compact: w < 1180,
     pillScale: stacked && h < 680 ? 0.8 : 1,
   };
@@ -225,7 +232,7 @@ export default function Landing() {
     preload(SIDE_PATH[side]);
   };
   const door = (side: Side) => (
-    <Door side={side} open={active === side && !stacked} stacked={stacked} onFocusChange={(f) => setActive(f ? side : null)} onEnter={() => enter(side)} />
+    <Door side={side} open={active === side && !stacked} stacked={stacked} brief={brief} onFocusChange={(f) => setActive(f ? side : null)} onEnter={() => enter(side)} />
   );
 
   return (
@@ -233,11 +240,14 @@ export default function Landing() {
     <div
       ref={box}
       role="presentation"
-      className="relative h-[calc(100dvh-65px)] min-h-[640px] cursor-pointer select-none overflow-hidden"
+      className="relative cursor-pointer select-none overflow-hidden"
+      style={{ height: h }}
       onPointerMove={(e) => { if (e.pointerType === "mouse") pointAt(sideAt(e)); }}
       onPointerLeave={() => setActive(null)}
       onClick={(e) => enter(sideAt(e))}
     >
+      {/* Only measured. The page itself takes the steady height, so the orbit doesn't resize during scrolling. */}
+      <div ref={screen} aria-hidden className="invisible absolute inset-x-0 top-0 h-[calc(100svh-65px)] min-h-[470px] min-[600px]:min-h-[640px]" />
       <h1 className="sr-only">Every job has two sides. Which is yours? Orbit Talent helps job seekers and hiring teams see who fits, and why.</h1>
       <Scene side="seeker" stage={stage} angle={angle} />
       <Scene side="hiring" stage={stage} angle={angle} clipPath={clipPath} />

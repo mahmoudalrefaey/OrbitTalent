@@ -51,3 +51,28 @@ export function useSize(ref: RefObject<HTMLElement>) {
   }, [ref]);
   return size;
 }
+
+/** The last steady size, so that coming back to the page doesn't start from a taller one. */
+let steady = { w: 0, h: 0 };
+
+/** Like `useSize`, for an element as tall as the screen. On touch screens it keeps the smallest height
+ *  seen, until the width changes. A phone's bars hide and show during scrolling, and Chrome on iPhones
+ *  changes every viewport unit with them, svh too, so CSS alone can't hold the height still. */
+export function useSteadySize(ref: RefObject<HTMLElement>) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const measure = () => {
+      const [w, h] = [el.clientWidth, el.clientHeight];
+      if (!touch || w !== steady.w || h < steady.h) steady = { w, h };
+      setSize(steady);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
