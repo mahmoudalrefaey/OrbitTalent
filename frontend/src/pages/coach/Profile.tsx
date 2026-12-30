@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { CalendarCheck, ChevronRight, FileText, Lock, MapPin, Pencil, Plus } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { api, type CandidateProfile } from "@/api/client";
@@ -11,7 +11,7 @@ import { useAuth } from "@/context/auth";
 import { cn, errorText } from "@/lib/utils";
 import { FillDialog } from "./profile/fill";
 import { useItems } from "./profile/items";
-import { EDIT, isNew, linksOf, type ListKey, type SectionId } from "./profile/model";
+import { EDIT, isNew, linksOf, needsCv, type ListKey, type SectionId } from "./profile/model";
 import { Photo } from "./profile/photo";
 import { EMPTY, PrivateFacts, ProfileLinks, partOf, type Part } from "./profile/show";
 import { Sharing } from "./profile/sharing";
@@ -31,13 +31,15 @@ export default function Profile() {
   const nav = useNavigate();
   const store = useProfile();
   const items = useItems(store);
-  const [filling, setFilling] = useState(false);
+  // The guide on Home opens the right window here.
+  const wanted = (useLocation().state as { open?: "fill" | "share" } | null)?.open;
+  const [filling, setFilling] = useState(wanted === "fill");
   const { profile: p } = store;
   if (!p) return <ProfileState failed={store.isError} retry={() => void store.refetch()} />;
 
   const name = user?.name || "Your profile";
   const place = [p.about.city, p.about.country].filter(Boolean).join(", ");
-  const starting = isNew(p) && !p.fill;
+  const starting = needsCv(p) && !p.fill;
   const add = (part: Part) => {
     const { list, section } = EMPTY[part];
     if (list) items.add(list);
@@ -86,7 +88,7 @@ export default function Profile() {
             </Button>
           )}
         </div>
-        <Sharing store={store} profile={p} email={user?.email ?? ""} />
+        <Sharing store={store} profile={p} email={user?.email ?? ""} choose={wanted === "share" && !p.sharing.on} />
         {linksOf(p).length > 0 && <ProfileLinks p={p} />}
         <details open={window.matchMedia("(min-width: 1024px)").matches} className="group rounded-lg bg-secondary">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 text-label font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">

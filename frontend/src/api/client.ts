@@ -39,6 +39,9 @@ export type SearchResult = Schemas["SearchResult"];
 export type Health = Schemas["HealthOut"];
 export type Me = Schemas["MeOut"];
 export type AccountType = NonNullable<Me["account_type"]>;
+/** Step 2 of joining: only the answers of one part, and `finish` with the last. */
+export type AboutYou = Partial<Omit<Schemas["AboutYouIn"], "cv_consent">>;
+export type Guide = Schemas["GuideOut"];
 
 export type CV = Schemas["CVOut"];
 export type CVDetail = Schemas["CVDetailOut"];
@@ -208,8 +211,12 @@ export const api = {
 
   // --- Account ---
   me: () => req<Me>("/me"),
-  updateMe: (patch: { name?: string; job_title?: string }) =>
+  updateMe: (patch: { name?: string; job_title?: string; welcomed?: true; guide_hidden?: boolean }) =>
     req<Me>("/me", { method: "PATCH", body: json(patch) }),
+  /** Continuing is the agreement to the notice shown with the questions. */
+  saveAboutYou: (answers: AboutYou) =>
+    req<Me>("/me/about-you", { method: "PUT", body: json({ ...answers, cv_consent: PRIVACY_VERSION }) }),
+  guide: () => req<Guide>("/me/guide"),
   renameCompany: (name: string) =>
     req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
   myProfile: () => req<CandidateProfile>("/me/profile"),

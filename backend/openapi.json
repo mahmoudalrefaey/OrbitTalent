@@ -119,6 +119,79 @@
         ]
       }
     },
+    "/api/me/about-you": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Answer About You",
+        "description": "Step 2 of joining. Each screen is saved on its own, so stopping halfway loses nothing.",
+        "operationId": "answer_about_you_api_me_about_you_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AboutYouIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/guide": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Read Guide",
+        "operationId": "read_guide_api_me_guide_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/me/export": {
       "get": {
         "tags": [
@@ -3252,6 +3325,91 @@
           "years"
         ],
         "title": "About"
+      },
+      "AboutYouIn": {
+        "properties": {
+          "birth": {
+            "type": "string",
+            "title": "Birth",
+            "default": ""
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male"
+            ],
+            "title": "Gender",
+            "default": ""
+          },
+          "nationality": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Nationality",
+            "default": ""
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Country",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "City",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          },
+          "military": {
+            "type": "string",
+            "enum": [
+              "",
+              "completed",
+              "exempted",
+              "postponed",
+              "serving",
+              "not_applicable"
+            ],
+            "title": "Military",
+            "default": ""
+          },
+          "marital": {
+            "type": "string",
+            "enum": [
+              "",
+              "single",
+              "married",
+              "divorced",
+              "widowed",
+              "prefer_not"
+            ],
+            "title": "Marital",
+            "default": ""
+          },
+          "cv_consent": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Cv Consent"
+          },
+          "finish": {
+            "type": "boolean",
+            "title": "Finish",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_consent"
+        ],
+        "title": "AboutYouIn",
+        "description": "Step 2 of joining, one screen at a time: send only the answers on that screen."
       },
       "AccountTypeIn": {
         "properties": {
@@ -6550,6 +6708,52 @@
         ],
         "title": "GapOut"
       },
+      "GuideOut": {
+        "properties": {
+          "cv": {
+            "type": "boolean",
+            "title": "Cv"
+          },
+          "profile": {
+            "type": "boolean",
+            "title": "Profile"
+          },
+          "check": {
+            "type": "boolean",
+            "title": "Check"
+          },
+          "tailor": {
+            "type": "boolean",
+            "title": "Tailor"
+          },
+          "share": {
+            "type": "boolean",
+            "title": "Share"
+          },
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv",
+          "profile",
+          "check",
+          "tailor",
+          "share",
+          "assessment_id"
+        ],
+        "title": "GuideOut",
+        "description": "Which steps of the guide on Home are done."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6968,6 +7172,21 @@
             "type": "boolean",
             "title": "Needs Account Type"
           },
+          "needs_about_you": {
+            "type": "boolean",
+            "title": "Needs About You",
+            "default": false
+          },
+          "welcomed": {
+            "type": "boolean",
+            "title": "Welcomed",
+            "default": false
+          },
+          "guide_hidden": {
+            "type": "boolean",
+            "title": "Guide Hidden",
+            "default": false
+          },
           "workspace": {
             "anyOf": [
               {
@@ -6987,6 +7206,9 @@
           "job_title",
           "account_type",
           "needs_account_type",
+          "needs_about_you",
+          "welcomed",
+          "guide_hidden",
           "workspace"
         ],
         "title": "MeOut"
@@ -7005,6 +7227,17 @@
             "maxLength": 120,
             "title": "Job Title",
             "default": ""
+          },
+          "welcomed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Welcomed",
+            "default": true
+          },
+          "guide_hidden": {
+            "type": "boolean",
+            "title": "Guide Hidden",
+            "default": false
           }
         },
         "type": "object",
@@ -7123,7 +7356,8 @@
               "single",
               "married",
               "divorced",
-              "widowed"
+              "widowed",
+              "prefer_not"
             ],
             "title": "Marital",
             "default": ""
@@ -7141,7 +7375,7 @@
         },
         "type": "object",
         "title": "Personal",
-        "description": "All optional. Never sent to the AI, never part of a score or a search."
+        "description": "Never sent to the AI, never part of a score or a search. Joining needs the first three;\nafter that the person can change or clear all of it."
       },
       "Personal-Output": {
         "properties": {
@@ -7186,7 +7420,8 @@
               "single",
               "married",
               "divorced",
-              "widowed"
+              "widowed",
+              "prefer_not"
             ],
             "title": "Marital",
             "default": ""
@@ -7212,7 +7447,7 @@
           "licence"
         ],
         "title": "Personal",
-        "description": "All optional. Never sent to the AI, never part of a score or a search."
+        "description": "Never sent to the AI, never part of a score or a search. Joining needs the first three;\nafter that the person can change or clear all of it."
       },
       "PreviewOut": {
         "properties": {

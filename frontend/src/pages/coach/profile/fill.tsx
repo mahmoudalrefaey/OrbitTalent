@@ -122,7 +122,7 @@ export function FillDialog({ store, profile, onClose }: { store: ProfileStore; p
       ) : readable.length === 0 ? (
         <>
           <p className="text-body text-copy">Upload a CV first. Then come back here and we&apos;ll read it for you.</p>
-          <Link to="/me" className={buttonVariants()}>
+          <Link to="/me/cvs" className={buttonVariants()}>
             Upload a CV
           </Link>
         </>

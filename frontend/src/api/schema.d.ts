@@ -62,6 +62,43 @@ export interface paths {
         patch: operations["update_me_api_me_patch"];
         trace?: never;
     };
+    "/api/me/about-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer About You
+         * @description Step 2 of joining. Each screen is saved on its own, so stopping halfway loses nothing.
+         */
+        put: operations["answer_about_you_api_me_about_you_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Guide */
+        get: operations["read_guide_api_me_guide_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/export": {
         parameters: {
             query?: never;
@@ -999,6 +1036,62 @@ export interface components {
             level: "" | "student" | "entry" | "experienced" | "manager" | "senior";
             /** Years */
             years: number | null;
+        };
+        /**
+         * AboutYouIn
+         * @description Step 2 of joining, one screen at a time: send only the answers on that screen.
+         */
+        AboutYouIn: {
+            /**
+             * Birth
+             * @default
+             */
+            birth: string;
+            /**
+             * Gender
+             * @default
+             * @enum {string}
+             */
+            gender: "" | "female" | "male";
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Country
+             * @default
+             */
+            country: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Military
+             * @default
+             * @enum {string}
+             */
+            military: "" | "completed" | "exempted" | "postponed" | "serving" | "not_applicable";
+            /**
+             * Marital
+             * @default
+             * @enum {string}
+             */
+            marital: "" | "single" | "married" | "divorced" | "widowed" | "prefer_not";
+            /** Cv Consent */
+            cv_consent: string;
+            /**
+             * Finish
+             * @default false
+             */
+            finish: boolean;
         };
         /** AccountTypeIn */
         AccountTypeIn: {
@@ -2287,6 +2380,24 @@ export interface components {
             /** Advice */
             advice: string;
         };
+        /**
+         * GuideOut
+         * @description Which steps of the guide on Home are done.
+         */
+        GuideOut: {
+            /** Cv */
+            cv: boolean;
+            /** Profile */
+            profile: boolean;
+            /** Check */
+            check: boolean;
+            /** Tailor */
+            tailor: boolean;
+            /** Share */
+            share: boolean;
+            /** Assessment Id */
+            assessment_id: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2458,6 +2569,21 @@ export interface components {
             account_type: ("hr" | "candidate") | null;
             /** Needs Account Type */
             needs_account_type: boolean;
+            /**
+             * Needs About You
+             * @default false
+             */
+            needs_about_you: boolean;
+            /**
+             * Welcomed
+             * @default false
+             */
+            welcomed: boolean;
+            /**
+             * Guide Hidden
+             * @default false
+             */
+            guide_hidden: boolean;
             workspace: components["schemas"]["WorkspaceOut"] | null;
         };
         /**
@@ -2475,6 +2601,17 @@ export interface components {
              * @default
              */
             job_title: string;
+            /**
+             * Welcomed
+             * @default true
+             * @constant
+             */
+            welcomed: true;
+            /**
+             * Guide Hidden
+             * @default false
+             */
+            guide_hidden: boolean;
         };
         /** Overview */
         Overview: {
@@ -2501,7 +2638,8 @@ export interface components {
         };
         /**
          * Personal
-         * @description All optional. Never sent to the AI, never part of a score or a search.
+         * @description Never sent to the AI, never part of a score or a search. Joining needs the first three;
+         *     after that the person can change or clear all of it.
          */
         "Personal-Input": {
             /**
@@ -2531,7 +2669,7 @@ export interface components {
              * @default
              * @enum {string}
              */
-            marital: "" | "single" | "married" | "divorced" | "widowed";
+            marital: "" | "single" | "married" | "divorced" | "widowed" | "prefer_not";
             /**
              * Licence
              * @default
@@ -2541,7 +2679,8 @@ export interface components {
         };
         /**
          * Personal
-         * @description All optional. Never sent to the AI, never part of a score or a search.
+         * @description Never sent to the AI, never part of a score or a search. Joining needs the first three;
+         *     after that the person can change or clear all of it.
          */
         "Personal-Output": {
             /**
@@ -2571,7 +2710,7 @@ export interface components {
              * @default
              * @enum {string}
              */
-            marital: "" | "single" | "married" | "divorced" | "widowed";
+            marital: "" | "single" | "married" | "divorced" | "widowed" | "prefer_not";
             /**
              * Licence
              * @default
@@ -3791,6 +3930,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_about_you_api_me_about_you_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AboutYouIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_guide_api_me_guide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideOut"];
                 };
             };
         };

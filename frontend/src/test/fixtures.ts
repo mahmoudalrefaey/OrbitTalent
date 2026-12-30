@@ -94,6 +94,9 @@ export function makeMe(over: Partial<Me> = {}): Me {
     job_title: "",
     account_type: "hr",
     needs_account_type: false,
+    needs_about_you: false,
+    welcomed: true,
+    guide_hidden: false,
     workspace: { id: 1, name: "Sara's workspace", role: "admin" },
     ...over,
   };

@@ -1,4 +1,5 @@
 import { JOB_SEEKER, expect, newcomer, test } from "./support/backend";
+import { PRIVACY_VERSION } from "../src/lib/privacy";
 import { seriousA11yProblems } from "./support/a11y";
 
 const AGREEMENT = /^I'm 18 or older and agree to the privacy policy[^,]*$/;
@@ -83,7 +84,7 @@ test.describe("agreeing to how a CV is used", () => {
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
     expect(backend.signUps).toEqual([
-      { email: "nour@example.com", data: { name: "Nour Test", account_type: "candidate", cv_consent: "2026-12-30" } },
+      { email: "nour@example.com", data: { name: "Nour Test", account_type: "candidate", cv_consent: PRIVACY_VERSION } },
     ]);
   });
 
@@ -123,8 +124,8 @@ test.describe("agreeing to how a CV is used", () => {
     expect(backend.accountTypeChoices).toEqual([]);
     await page.getByRole("checkbox", { name: AGREEMENT }).check();
     await hunting.click();
-    await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
+    await expect(page.getByRole("heading", { name: "Nice to meet you, Nour" })).toBeVisible();
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: PRIVACY_VERSION }]);
   });
 
   for (const size of ["", " @mobile"]) {
@@ -138,7 +139,7 @@ test.describe("agreeing to how a CV is used", () => {
 
   test("someone who already has an account isn't asked again", async ({ page, signIn }) => {
     await signIn(JOB_SEEKER);
-    await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hello, Omar" })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
   });
 });

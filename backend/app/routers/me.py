@@ -1,6 +1,6 @@
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -13,16 +13,18 @@ from app.core.errors import REJOIN_HEADER, forbidden
 from app.core.security import CONSENT_VERSION, AccountType, Principal
 from app.models import Membership, Profile, Workspace
 from app.schemas.base import Detail, OptionalDetail, Out
-from app.services import export, quotas
+from app.schemas.profile import AboutYouIn, GuideOut
+from app.services import candidate_profile, export, quotas
 from app.services.accounts import (
     claim_account_type,
     delete_account_data,
     ensure_profile,
     refuse_if_deleted,
+    renew_cv_consent,
 )
 from app.services.storage import Storage, StorageUnavailable, get_storage
 from app.services.supabase_admin import AuthAdmin, get_auth_admin
-from app.tenancy import DB, get_principal
+from app.tenancy import DB, Candidate, get_principal
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +49,10 @@ class MeOut(Out):
     account_type: AccountType | None
     # True until the user has chosen "I'm hiring" or "I'm job hunting" (e.g. after Google sign-in).
     needs_account_type: bool
+    # True until a job seeker has finished step 2 of joining.
+    needs_about_you: bool = False
+    welcomed: bool = False
+    guide_hidden: bool = False
     workspace: WorkspaceOut | None
 
 
@@ -55,6 +61,9 @@ class MePatch(BaseModel):
 
     name: Detail = ""
     job_title: OptionalDetail = ""
+    # For job seekers: they've seen the welcome, and whether the guide on Home is hidden.
+    welcomed: Literal[True] = True
+    guide_hidden: bool = False
 
 
 class AccountTypeIn(BaseModel):
@@ -111,6 +120,9 @@ def _me_out(db: Session, principal: Principal, profile: Profile) -> MeOut:
         job_title=profile.job_title or "",
         account_type=principal.account_type,
         needs_account_type=False,
+        needs_about_you=profile.account_type == "candidate" and profile.about_done_at is None,
+        welcomed=profile.welcomed_at is not None,
+        guide_hidden=profile.guide_hidden_at is not None,
         workspace=workspace,
     )
 
@@ -126,7 +138,34 @@ def update_me(
         if profile.account_type != "hr":
             raise forbidden("Only hiring teams have a role here.")
         profile.job_title = body.job_title
+    if body.model_fields_set & {"welcomed", "guide_hidden"} and profile.account_type != "candidate":
+        raise forbidden("Only job seekers have a guide.")
+    if "welcomed" in body.model_fields_set:
+        profile.welcomed_at = profile.welcomed_at or datetime.now(UTC)
+    if "guide_hidden" in body.model_fields_set:
+        profile.guide_hidden_at = datetime.now(UTC) if body.guide_hidden else None
     return _me_out(db, principal, profile)
+
+
+@router.put("/about-you", response_model=MeOut)
+def answer_about_you(body: AboutYouIn, ctx: Candidate, db: DB) -> MeOut:
+    """Step 2 of joining. Each screen is saved on its own, so stopping halfway loses nothing."""
+    answers = body.model_dump(exclude_unset=True, exclude={"cv_consent", "finish"})
+    complete = candidate_profile.answer(db, ctx.user_id, answers)
+    if body.finish and not complete:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Some answers are missing. Go back and add them."
+        )
+    renew_cv_consent(db, ctx.user_id, body.cv_consent)
+    profile = ensure_profile(db, ctx.principal)
+    if body.finish:
+        profile.about_done_at = profile.about_done_at or datetime.now(UTC)
+    return _me_out(db, ctx.principal, profile)
+
+
+@router.get("/guide", response_model=GuideOut)
+def read_guide(ctx: Candidate, db: DB) -> GuideOut:
+    return candidate_profile.guide(db, ctx.user_id)
 
 
 @router.get("/export", response_class=StreamingResponse)

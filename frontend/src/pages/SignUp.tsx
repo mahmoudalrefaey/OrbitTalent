@@ -207,7 +207,7 @@ export default function SignUp() {
         setSentTo(email.trim());
         return;
       }
-      nav(accountType === "candidate" ? "/me" : "/onboarding", { replace: true });
+      nav(accountType === "candidate" ? "/start" : "/onboarding", { replace: true });
     } catch (err) {
       setFormError(
         err instanceof Error
@@ -289,9 +289,9 @@ export default function SignUp() {
             <div className="mb-6">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {accountType === "hr" ? `Step ${step} of 2` : "Job seeker account"}
+                  {`Step ${step} of 2`}
                 </span>
-                <div className={cn("flex gap-1.5", accountType === "candidate" && "hidden")}>
+                <div className="flex gap-1.5" aria-hidden>
                   <span
                     className={cn(
                       "h-1.5 w-8 rounded-full transition-colors",

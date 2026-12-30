@@ -44,17 +44,17 @@ const GROUPS: { title: string; note?: string; parts: [Shown, string, Has][] }[] 
       ["gender", "Gender", (p) => p.personal.gender],
       ["nationality", "Nationality", (p) => p.personal.nationality],
       ["military", "Military service", (p) => p.personal.military],
-      ["marital", "Marital status", (p) => p.personal.marital],
+      ["marital", "Marital status", (p) => p.personal.marital && p.personal.marital !== "prefer_not"],
       ["licence", "Driving licence", (p) => p.personal.licence],
     ],
   },
 ];
 
-/** The switch that makes a profile public, and what to do with the link. */
-export function Sharing({ store, profile, email }: { store: ProfileStore; profile: CandidateProfile; email: string }) {
+/** The switch that makes a profile public, and what to do with the link. `choose` opens the choices. */
+export function Sharing({ store, profile, email, choose = false }: { store: ProfileStore; profile: CandidateProfile; email: string; choose?: boolean }) {
   const toast = useToast();
   const id = useId();
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(choose);
   const [busy, setBusy] = useState(false);
   const { on, slug } = profile.sharing;
   const link = `${window.location.origin}/p/${slug}`;

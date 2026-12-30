@@ -11,6 +11,9 @@ const user = (over: Partial<User>): User => ({
   job_title: "",
   account_type: "hr",
   needs_account_type: false,
+  needs_about_you: false,
+  welcomed: true,
+  guide_hidden: false,
   workspace: null,
   google_only: false,
   ...over,
@@ -22,6 +25,8 @@ describe("homeFor", () => {
     expect(homeFor(user({ needs_account_type: true, account_type: null }))).toBe("/welcome");
     expect(homeFor(user({ account_type: "hr" }))).toBe("/app");
     expect(homeFor(user({ account_type: "candidate" }))).toBe("/me");
+    expect(homeFor(user({ account_type: "candidate", welcomed: false }))).toBe("/ready");
+    expect(homeFor(user({ account_type: "candidate", welcomed: false, needs_about_you: true }))).toBe("/start");
   });
 });
 

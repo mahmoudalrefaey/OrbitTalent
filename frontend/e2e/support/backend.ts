@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { AccountType, Analytics, CV, Candidate, CandidateProfile, CandidateStage, JobDetail, Me, Overview } from "../../src/api/client";
+import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, Guide, JobDetail, Me, Overview } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
 import { GOOGLE_CLIENT_ID, SUPABASE_URL } from "./env";
 import { googleScript } from "./google";
@@ -54,6 +54,12 @@ export const newcomer = (): Account => ({
     needs_account_type: true,
     workspace: null,
   }),
+});
+
+/** Someone who confirmed their email and still has step 2 of joining to do. */
+export const joining = (): Account => ({
+  ...JOB_SEEKER,
+  me: { ...JOB_SEEKER.me, needs_about_you: true, welcomed: false },
 });
 
 export const EMPTY_PROFILE: CandidateProfile = {
@@ -181,6 +187,14 @@ export class MockBackend {
   /** What reading a CV finds. null: it's still reading. */
   fillFinds: CandidateProfile["fill"] = null;
   fillRequests: { cv_id: number; cv_consent: string }[] = [];
+  /** What step 2 of joining sent, one part at a time. */
+  aboutYou: (AboutYou & { cv_consent: string })[] = [];
+  /** Steps of the guide that these mocks can't work out themselves. */
+  guide: Pick<Guide, "check" | "tailor" | "assessment_id"> = { check: false, tailor: false, assessment_id: null };
+  assessments: Assessment[] = [];
+  /** Names of the CV files sent. */
+  uploads: string[] = [];
+  uploadFails = false;
   unhandled: string[] = [];
 
   async install(page: Page) {
@@ -371,6 +385,8 @@ export class MockBackend {
         ...this.signedIn.me,
         account_type: choice.account_type,
         needs_account_type: false,
+        needs_about_you: choice.account_type === "candidate",
+        welcomed: false,
         workspace: choice.account_type === "hr" ? RECRUITER.me.workspace : null,
       };
       return route.fulfill({ json: { account_type: choice.account_type, refresh_session: true } });
@@ -397,15 +413,40 @@ export class MockBackend {
 
     // --- job seeker (CV coach)
     if (method === "GET" && path === "/me/cvs") return route.fulfill({ json: this.cvs });
+    if (method === "POST" && path === "/me/cvs") {
+      if (this.uploadFails) return route.fulfill({ status: 422, json: { detail: "This file has no text we can read." } });
+      this.uploads.push(/filename="([^"]+)"/.exec(req.postDataBuffer()!.toString("latin1"))![1]);
+      this.cvs = [...this.cvs, MY_CV];
+      return route.fulfill({ status: 201, json: MY_CV });
+    }
+    if (method === "PUT" && path === "/me/about-you") return this.aboutYouApi(route);
+    if (method === "GET" && path === "/me/guide") {
+      const { work, education, skills, sharing } = this.profile;
+      return route.fulfill({
+        json: { cv: this.cvs.length > 0, profile: !!(work.length || education.length || skills.skills.length), share: sharing.on, ...this.guide },
+      });
+    }
     if (path.startsWith("/me/profile")) return this.profileApi(route, method, path.slice("/me/profile".length));
     if (method === "GET" && path === "/me/coach/usage") {
       return route.fulfill({
         json: { assessments_used: 0, assessments_limit: 10, tailorings_used: 0, tailorings_limit: 5, period: "2026-12" },
       });
     }
-    if (method === "GET" && path === "/me/assessments") return route.fulfill({ json: [] });
+    if (method === "GET" && path === "/me/assessments") return route.fulfill({ json: this.assessments });
 
     return this.miss(route);
+  }
+
+  /** Which answers the server refuses is tested in backend/tests/test_about_you.py. */
+  private aboutYouApi(route: Route) {
+    if (this.profileSaveFails) return route.fulfill({ status: 503, json: { detail: "We couldn't save this right now. Try again." } });
+    const sent = route.request().postDataJSON() as MockBackend["aboutYou"][number];
+    this.aboutYou.push(sent);
+    const { country, city, phone, finish, cv_consent: _notice, ...personal } = sent;
+    const about = Object.fromEntries(Object.entries({ country, city, phone }).filter(([, v]) => v !== undefined));
+    this.profile = { ...this.profile, about: { ...this.profile.about, ...about }, personal: { ...this.profile.personal, ...personal } };
+    if (finish) this.signedIn = { ...this.signedIn!, me: { ...this.signedIn!.me, needs_about_you: false } };
+    return route.fulfill({ json: this.signedIn!.me });
   }
 
   /** What the server does is tested in backend/tests/test_profile_sharing.py; this hides a few parts. */
@@ -539,7 +580,9 @@ export const test = base.extend<{ backend: MockBackend; signIn: (a?: Account) =>
       await page.getByLabel("Email").fill(a.email);
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await page.waitForURL(a.me.needs_account_type ? "**/welcome" : a.me.account_type === "hr" ? "**/app" : "**/me");
+      const { needs_account_type, account_type, needs_about_you, welcomed } = a.me;
+      const seeker = needs_about_you ? "**/start" : welcomed ? "**/me" : "**/ready";
+      await page.waitForURL(needs_account_type ? "**/welcome" : account_type === "hr" ? "**/app" : seeker);
     });
   },
 });

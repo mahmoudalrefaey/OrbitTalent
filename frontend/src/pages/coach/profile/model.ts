@@ -63,12 +63,23 @@ export const MILITARY = [
   ["serving", "Serving now"],
   ["not_applicable", "Doesn't apply"],
 ] as const satisfies Options<Sections["personal"]["military"]>;
+export const MILITARY_NOTES = {
+  completed: "You finished your service",
+  exempted: "You don't have to serve",
+  postponed: "Delayed, for example while you study",
+  serving: "You're in service today",
+  not_applicable: "Your country doesn't ask for it",
+};
 export const MARITAL = [
   ["single", "Single"],
   ["married", "Married"],
   ["divorced", "Divorced"],
   ["widowed", "Widowed"],
 ] as const satisfies Options<Sections["personal"]["marital"]>;
+/** The choices in a form. "Prefer not to say" isn't in MARITAL, so no page ever shows it. */
+export const MARITAL_ANSWERS = [...MARITAL, ["prefer_not", "Prefer not to say"]] as const satisfies Options<
+  Sections["personal"]["marital"]
+>;
 export const STARTS = ["Right away", "In two weeks", "In one month", "In two months", "Later"];
 export const CURRENCIES = ["EGP", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "JOD", "USD", "EUR", "GBP"];
 
@@ -144,7 +155,7 @@ export function gist(id: SectionId, p: Sections): string {
     case "links":
       return n(linksOf(p).length, "link");
     case "personal":
-      return n(Object.values(p.personal).filter(Boolean).length, "detail");
+      return n(Object.values(p.personal).filter((v) => v && v !== "prefer_not").length, "detail");
   }
 }
 
@@ -164,4 +175,7 @@ export function wishesRows({ wishes: w }: Sections): Rows {
   ]);
 }
 
+/** Nothing from a CV yet: contact and personal details come from joining. */
+export const needsCv = (p: Sections) =>
+  !p.work.length && !p.education.length && !p.projects.length && !Object.values(p.skills).some((x) => x.length);
 export const isNew = (p: Sections) => SECTIONS.every(({ id }) => !gist(id, p));

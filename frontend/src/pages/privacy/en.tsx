@@ -39,12 +39,12 @@ export const en: Notice = {
           rows: [
             ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. Hiring teams can add their role and company. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
-            ["A job seeker's profile", "What they choose to save: a photo, contact details, work, education, skills, projects and the kind of job they want. They can also add personal details, such as birth date, gender, nationality, military service, marital status and driving licence. All of these are optional. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
+            ["A job seeker's profile", "When they join, we ask for their birth date, gender, nationality, country, city and phone number. They can also tell us their military service, marital status and driving licence, but those are optional. The rest is what they choose to save: a photo, other contact details, work, education, skills, projects and the kind of job they want. They can change or clear any of it later. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
           ],
         },
-        { p: "We need your name and an email address to open an account, and a CV to check one. The rest is up to you." },
+        { p: "We need your name and an email address to open an account. Job seekers also need to give the details listed above as part of joining. To check a CV, we need the CV. The rest is up to you." },
         { p: "A CV can hold sensitive details, such as religion or health. We don't need them, and it's better to leave them out." },
       ],
     },
@@ -55,6 +55,7 @@ export const en: Notice = {
         {
           rows: [
             ["To run your account", "We need the data to give you the service you asked for (a contract). That includes account emails, such as the one that confirms your address. We don't send newsletters."],
+            ["To start a job seeker's profile", "Some employers ask for details such as age, nationality or a phone number, so we ask for them when you join and keep them ready in your profile. Your birth date also tells us you're 18 or older. You agree to this when you join (consent). Only you see these details until you make your profile public and choose to show them. They never go to the AI or change a score, and you can clear them at any time."],
             ["To check and tailor a job seeker's CV", "You agree to this when you join (consent). You can take it back at any time by deleting your CVs or your account, or by writing to us. That doesn't undo what was done before."],
             ["To keep the service safe and working", "We have a fair reason to stop misuse and fix faults (legitimate interest). Usage limits and technical logs are there for this."],
           ],

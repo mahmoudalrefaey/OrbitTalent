@@ -16,9 +16,9 @@ test.describe("signing in", () => {
     await expect(page.getByRole("link", { name: "Senior Frontend Engineer" })).toBeVisible();
   });
 
-  test("a job seeker lands in the CV coach", async ({ page, signIn }) => {
+  test("a job seeker lands on Home, greeted by name", async ({ page, signIn }) => {
     await signIn(JOB_SEEKER);
-    await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hello, Omar" })).toBeVisible();
   });
 
   test("a recruiter who opens the CV coach is sent back to their workspace", async ({ page, signIn }) => {

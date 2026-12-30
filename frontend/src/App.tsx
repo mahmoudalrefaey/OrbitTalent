@@ -29,6 +29,9 @@ const Automation = lazy(() => import("@/pages/Automation"));
 const SearchPage = lazy(() => import("@/pages/Search"));
 const Compare = lazy(() => import("@/pages/Compare"));
 const Settings = lazy(() => import("@/pages/Settings"));
+const Start = lazy(() => import("@/pages/coach/Start"));
+const WelcomeTour = lazy(() => import("@/pages/coach/WelcomeTour"));
+const CoachHome = lazy(() => import("@/pages/coach/Home"));
 const MyCVs = lazy(() => import("@/pages/coach/MyCVs"));
 const NewAssessment = lazy(() => import("@/pages/coach/NewAssessment"));
 const Assessments = lazy(() => import("@/pages/coach/Assessments"));
@@ -106,8 +109,26 @@ export default function App() {
 
       {/* Job seekers: the CV coach */}
       <Route element={<RequireAuth type="candidate" />}>
+        {/* The last step of joining, and the welcome after it: no menu */}
+        <Route
+          path="/start"
+          element={
+            <Suspense fallback={<LoadingScreen />}>
+              <Start />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/ready"
+          element={
+            <Suspense fallback={<LoadingScreen />}>
+              <WelcomeTour />
+            </Suspense>
+          }
+        />
         <Route path="/me" element={<CoachLayout />}>
-          <Route index element={<MyCVs />} />
+          <Route index element={<CoachHome />} />
+          <Route path="cvs" element={<MyCVs />} />
           <Route path="assess" element={<NewAssessment />} />
           <Route path="assessments" element={<Assessments />} />
           <Route path="assessments/:assessmentId" element={<AssessmentResult />} />

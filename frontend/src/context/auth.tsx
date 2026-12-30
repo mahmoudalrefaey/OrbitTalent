@@ -24,6 +24,11 @@ export interface User {
   job_title: string;
   account_type: AccountType | null;
   needs_account_type: boolean;
+  /** A job seeker who hasn't finished step 2 of joining. */
+  needs_about_you: boolean;
+  /** A job seeker who has seen the welcome. */
+  welcomed: boolean;
+  guide_hidden: boolean;
   workspace: Me["workspace"];
   /** Signs in with Google and has no Orbit Talent password. */
   google_only: boolean;
@@ -69,6 +74,8 @@ interface AuthCtx {
   changePassword: (current: string, next: string) => Promise<{ othersSignedOut: boolean }>;
   /** Saves the given details; the rest stay as they are. */
   saveDetails: (changes: { name?: string; job_title?: string; company?: string }) => Promise<void>;
+  /** Shows what the API just answered about step 2, the welcome or the guide. */
+  updateMe: (me: Me) => void;
   chooseAccountType: (choice: AccountChoice) => Promise<User>;
   /** Signs out on this device only. */
   logout: () => Promise<void>;
@@ -85,7 +92,9 @@ const AuthContext = createContext<AuthCtx | undefined>(undefined);
 export function homeFor(user: User | null): string {
   if (!user) return "/signin";
   if (user.needs_account_type) return "/welcome";
-  return user.account_type === "candidate" ? "/me" : "/app";
+  if (user.account_type !== "candidate") return "/app";
+  if (user.needs_about_you) return "/start";
+  return user.welcomed ? "/me" : "/ready";
 }
 
 /** Supabase's English error messages, in Orbit Talent's voice. */
@@ -135,6 +144,9 @@ function toUser(me: Me, session: Session): User {
     job_title: me.job_title,
     account_type: me.account_type,
     needs_account_type: me.needs_account_type,
+    needs_about_you: me.needs_about_you,
+    welcomed: me.welcomed,
+    guide_hidden: me.guide_hidden,
     workspace: me.workspace,
     google_only: Array.isArray(providers) && providers.includes("google") && !providers.includes("email"),
   };
@@ -278,6 +290,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const updateMe = useCallback(
+    ({ needs_about_you, welcomed, guide_hidden }: Me) =>
+      setUser((u) => u && { ...u, needs_about_you, welcomed, guide_hidden }),
+    []
+  );
+
   const leaveDeleted = useCallback(
     (rejoinFrom: string | null) => {
       // Pages that need an account send people there themselves (RequireAuth), because this
@@ -363,6 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeEmail,
       changePassword,
       saveDetails,
+      updateMe,
       chooseAccountType,
       logout,
       logoutEverywhere,
@@ -382,6 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeEmail,
       changePassword,
       saveDetails,
+      updateMe,
       chooseAccountType,
       logout,
       logoutEverywhere,
