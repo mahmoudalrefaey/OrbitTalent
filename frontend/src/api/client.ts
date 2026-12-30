@@ -61,6 +61,8 @@ export type ProfileFacts = Omit<CandidateProfile, "wishes" | "personal" | "achie
 export type Suggested = Schemas["Suggested"];
 export type Shown = CandidateProfile["sharing"]["show"][number];
 export type PublicProfile = Schemas["PublicProfileOut"];
+export type Device = Schemas["DeviceOut"];
+export type ContactMessage = Schemas["ContactIn"];
 
 // Display orders. `satisfies` keeps them in step with the generated unions.
 export const CANDIDATE_STAGES = [
@@ -217,6 +219,11 @@ export const api = {
   saveAboutYou: (answers: AboutYou) =>
     req<Me>("/me/about-you", { method: "PUT", body: json({ ...answers, cv_consent: PRIVACY_VERSION }) }),
   guide: () => req<Guide>("/me/guide"),
+  devices: () => req<Device[]>("/me/devices"),
+  signOutDevice: (id: string) => req<void>(`/me/devices/${id}`, { method: "DELETE" }),
+  /** Signed in, the message says which account it came from. */
+  contact: (message: ContactMessage, signedIn: boolean) =>
+    req<void>(signedIn ? "/me/contact" : "/contact", { method: "POST", body: json(message) }),
   renameCompany: (name: string) =>
     req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
   myProfile: () => req<CandidateProfile>("/me/profile"),

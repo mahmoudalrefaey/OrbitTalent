@@ -268,7 +268,7 @@ test("empty pages point to the next step", async ({ page, signIn, backend }) => 
   await page.goto("/me/assessments");
   await page.getByRole("link", { name: "Add my CV" }).click();
   await expect(page).toHaveURL("/me/cvs");
-  await expect(page.getByRole("link", { name: "Check my CV for a job" })).toHaveCount(1); // only the menu's
+  await expect(page.getByRole("link", { name: "Check my CV for a job" })).toHaveCount(0); // nothing to check yet
   await page.getByLabel("CV file").setInputFiles(PDF);
   await expect(page.getByRole("list", { name: "Your CVs" })).toContainText("Backend CV");
   expect(backend.uploads).toEqual(["omar.pdf"]);

@@ -13,8 +13,9 @@ from app.core.errors import REJOIN_HEADER, forbidden
 from app.core.security import CONSENT_VERSION, AccountType, Principal
 from app.models import Membership, Profile, Workspace
 from app.schemas.base import Detail, OptionalDetail, Out
+from app.schemas.me import DeviceOut
 from app.schemas.profile import AboutYouIn, GuideOut
-from app.services import candidate_profile, export, quotas
+from app.services import candidate_profile, devices, export, quotas
 from app.services.accounts import (
     claim_account_type,
     delete_account_data,
@@ -166,6 +167,22 @@ def answer_about_you(body: AboutYouIn, ctx: Candidate, db: DB) -> MeOut:
 @router.get("/guide", response_model=GuideOut)
 def read_guide(ctx: Candidate, db: DB) -> GuideOut:
     return candidate_profile.guide(db, ctx.user_id)
+
+
+@router.get("/devices", response_model=list[DeviceOut])
+def read_devices(
+    principal: Annotated[Principal, Depends(get_principal)], db: DB
+) -> list[DeviceOut]:
+    return devices.signed_in(db, principal)
+
+
+@router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out_device(
+    device_id: UUID, principal: Annotated[Principal, Depends(get_principal)], db: DB
+) -> Response:
+    """The device's next refresh fails; until then its token works for up to an hour."""
+    devices.sign_out(db, principal, device_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/export", response_class=StreamingResponse)

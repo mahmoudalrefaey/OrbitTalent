@@ -14,8 +14,8 @@ async function settled(page: Page) {
 }
 
 for (const [who, account, path] of [
-  ["a job seeker", JOB_SEEKER, "/me/settings"],
-  ["a hiring team", RECRUITER, "/app/settings"],
+  ["a job seeker", JOB_SEEKER, "/me/settings/delete"],
+  ["a hiring team", RECRUITER, "/app/settings/delete"],
 ] as const) {
   test(`${who} deletes their account with the code from their email`, async ({ page, signIn, backend }) => {
     await signIn(account);
@@ -43,13 +43,13 @@ for (const [who, account, path] of [
 
 test("a hiring team sees how much will go", async ({ page, signIn, backend }) => {
   await signIn();
-  await page.goto("/app/settings");
+  await page.goto("/app/settings/delete");
   await expect(page.getByText(`1 role and ${backend.candidates.length} people`)).toBeVisible();
 });
 
 test("a wrong code deletes nothing, and a new one can be sent", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/delete");
   await start(page).click();
   await finish(page).click();
   await expect(page.getByText("Enter the code from the email")).toBeVisible();
@@ -70,7 +70,7 @@ test("a wrong code deletes nothing, and a new one can be sent", async ({ page, s
 
 test("if deleting fails, trying again doesn't need a new code", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/delete");
   backend.deletionFails = true;
   await start(page).click();
   await code(page).fill(EMAILED_CODE);
@@ -84,7 +84,7 @@ test("if deleting fails, trying again doesn't need a new code", async ({ page, s
 
 test("changing their mind keeps the account", async ({ page, signIn, backend }) => {
   await signIn();
-  await page.goto("/app/settings");
+  await page.goto("/app/settings/delete");
   await start(page).click();
   await page.getByRole("button", { name: "Keep my account" }).click();
   await expect(start(page)).toBeFocused();
@@ -143,7 +143,7 @@ test("a tab that was already open is told why too, even on a slow connection", a
 
 test("the code step fits a phone @mobile", async ({ page, signIn, backend: _ }) => {
   await signIn(JOB_SEEKER);
-  await page.goto("/me/settings");
+  await page.goto("/me/settings/delete");
   await start(page).click();
   await expect(finish(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -224,3 +224,29 @@ def export_limit(user_id: str) -> Limit:
         5,
         "You've downloaded your data 5 times today. You can do it again tomorrow.",
     )
+
+
+def contact_limits(user_id: str) -> list[Limit]:
+    # The daily totals keep contact messages from using up the emails that sign-up needs.
+    s = get_settings()
+    return [
+        Limit(
+            "user",
+            user_id,
+            "contact_messages",
+            day(),
+            s.quota_contact_user_per_day,
+            f"You've sent {s.quota_contact_user_per_day} messages today. "
+            "You can write again tomorrow.",
+        ),
+        _contact_total("contact_signed_in", s.quota_contact_signed_in_per_day),
+    ]
+
+
+def contact_signed_out_limit() -> Limit:
+    return _contact_total("contact_signed_out", get_settings().quota_contact_signed_out_per_day)
+
+
+def _contact_total(metric: str, limit: int) -> Limit:
+    message = "We've had a lot of messages today. Please try again tomorrow."
+    return Limit("global", "all", metric, day(), limit, message)

@@ -17,6 +17,7 @@ import AuthCallback from "@/pages/AuthCallback";
 const JobSeekers = lazy(() => import("@/pages/JobSeekers"));
 const HiringTeams = lazy(() => import("@/pages/HiringTeams"));
 const About = lazy(() => import("@/pages/About"));
+const Help = lazy(() => import("@/pages/help/Help"));
 const Privacy = lazy(() => import("@/pages/privacy/Privacy"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/about" element={<About />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/help" element={<Help />} />
       </Route>
 
       {/* A job seeker's profile, for anyone with their link */}
@@ -135,7 +137,7 @@ export default function App() {
           <Route path="tailored/:tailoredId" element={<TailorEditor />} />
           <Route path="profile" element={<CoachProfile />} />
           <Route path="profile/edit/:section?" element={<ProfileEditor />} />
-          <Route path="settings" element={<CoachSettings />} />
+          <Route path="settings/:section?" element={<CoachSettings />} />
           {/* Its name before December 2026. */}
           <Route path="account" element={<Navigate to="/me/settings" replace />} />
         </Route>
@@ -156,7 +158,7 @@ export default function App() {
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="jobs" element={<JobsList />} />
-          <Route path="settings" element={<Settings />} />
+          <Route path="settings/:section?" element={<Settings />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="compare" element={<Compare />} />
 

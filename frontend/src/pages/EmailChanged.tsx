@@ -104,7 +104,7 @@ export default function EmailChanged() {
     <AuthShell title="That link didn't work">
       <div className="space-y-4">
         <InlineAlert tone="error" title="Your email wasn't changed">
-          {outcome.text} Start the change again from your account settings.
+          {outcome.text} Start the change again in Settings, under Account.
         </InlineAlert>
         <Link to="/signin" className="text-sm font-medium text-link underline-offset-4 hover:underline">
           Go to sign in

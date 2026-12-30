@@ -33,7 +33,7 @@ load_env() {
   set +a
   local name
   for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_PUBLISHABLE_KEY DATABASE_URL \
-              GEMINI_API_KEY WORKER_SECRET CORS_ORIGINS; do
+              GEMINI_API_KEY BREVO_API_KEY WORKER_SECRET CORS_ORIGINS; do
     [[ -n "${!name:-}" ]] || { echo "$name is empty in $ENV_FILE" >&2; exit 1; }
   done
   [[ "$CORS_ORIGINS" == \[* ]] || { echo "CORS_ORIGINS must be a JSON list in single quotes." >&2; exit 1; }
@@ -84,6 +84,7 @@ cmd_vars() {
     "SUPABASE_SECRET_KEY=$SUPABASE_SECRET_KEY" \
     "DATABASE_URL=$DATABASE_URL" \
     "GEMINI_API_KEY=$GEMINI_API_KEY" \
+    "BREVO_API_KEY=$BREVO_API_KEY" \
     "WORKER_SECRET=$WORKER_SECRET" \
     "CORS_ORIGINS=$CORS_ORIGINS"
 }

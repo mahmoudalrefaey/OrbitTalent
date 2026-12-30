@@ -24,11 +24,3 @@ function Out({ href, children }: { href: string; children: string }) {
 }
 
 export const MAIL = <Out href="mailto:hello@orbit-talent.com">hello@orbit-talent.com</Out>;
-export const geminiTerms = (text: string) => (
-  <a
-    href="https://ai.google.dev/gemini-api/terms"
-    className="font-medium text-link underline underline-offset-4"
-  >
-    {text}
-  </a>
-);

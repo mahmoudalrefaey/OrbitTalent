@@ -22,6 +22,8 @@ os.environ["SUPABASE_SECRET_KEY"] = "test-secret"
 # Never reach the real Gemini API from tests (a developer .env may hold a real key).
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["WORKER_SECRET"] = "test-worker-secret-0123456789abcdef"
+# Never send real mail from tests.
+os.environ["BREVO_API_KEY"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402
@@ -36,6 +38,7 @@ from app.core.config import get_settings  # noqa: E402
 from app.core.security import TokenVerifier, get_token_verifier  # noqa: E402
 from app.services.ai.gemini import AIResult, AIUnavailable, Embeddings, get_llm  # noqa: E402
 from app.services.cascade.llm_tiers import DeepEvaluation, QuickScore  # noqa: E402
+from app.services.mail import MailUnavailable, get_mailer  # noqa: E402
 from app.services.storage import StorageNotFound, StorageUnavailable, get_storage  # noqa: E402
 from app.services.supabase_admin import get_auth_admin  # noqa: E402
 
@@ -201,6 +204,19 @@ class FakeStorage:
             self.deleted.append(p)
 
 
+class FakeMailer:
+    """Keeps what would have been emailed. Set `.fail = True` to simulate an outage."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, str]] = []
+        self.fail = False
+
+    def send(self, reply_to: str, subject: str, text: str) -> None:
+        if self.fail:
+            raise MailUnavailable("mail is down")
+        self.sent.append({"reply_to": reply_to, "subject": subject, "text": text})
+
+
 def _ensure_database() -> None:
     url = make_url(TEST_DATABASE_URL)
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
@@ -262,8 +278,13 @@ def storage() -> FakeStorage:
 
 
 @pytest.fixture
+def mailer() -> FakeMailer:
+    return FakeMailer()
+
+
+@pytest.fixture
 def app_factory(
-    auth_admin: FakeAuthAdmin, llm: FakeLLM, storage: FakeStorage
+    auth_admin: FakeAuthAdmin, llm: FakeLLM, storage: FakeStorage, mailer: FakeMailer
 ) -> Callable[..., Any]:
     def build(extra_routers: tuple[Any, ...] = ()) -> Any:
         get_settings.cache_clear()
@@ -280,6 +301,7 @@ def app_factory(
         app.dependency_overrides[get_auth_admin] = lambda: auth_admin
         app.dependency_overrides[get_llm] = lambda: llm
         app.dependency_overrides[get_storage] = lambda: storage
+        app.dependency_overrides[get_mailer] = lambda: mailer
         return app
 
     return build

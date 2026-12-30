@@ -159,7 +159,7 @@ export default function Profile() {
           );
         })}
         <p className="max-w-prose text-caption text-muted-foreground">
-          {p.sharing.on ? "Anyone with your link can see what you chose to show." : "Only you can see your profile."} When you tailor a CV, Google&apos;s AI can use your work, education, skills and
+          {p.sharing.on ? "Anyone with your link can see what you chose to show." : "Only you can see your profile."} When you tailor a CV, AI can use your work, education, skills and
           projects, without your name or contact details. It never sees the rest.
         </p>
         {(!isNew(p) || p.photo) && <ClearProfile store={store} />}
@@ -192,7 +192,7 @@ function FillNotice({ fill, onOpen }: { fill: NonNullable<CandidateProfile["fill
       ? ["We've read your CV", "Check what we found. Nothing is saved until you add it.", "Check what we found"]
       : fill.status === "failed"
         ? ["We couldn't read this CV", fill.error, "Try another CV"]
-        : [fill.waiting ? "Google's AI is busy" : "Reading your CV…", fill.waiting ? "We'll try again on our own." : "This usually takes under a minute.", "Show"];
+        : [fill.waiting ? "The AI is busy" : "Reading your CV…", fill.waiting ? "We'll try again on our own." : "This usually takes under a minute.", "Show"];
   return (
     <InlineAlert
       tone={fill.status === "failed" ? "error" : "info"}

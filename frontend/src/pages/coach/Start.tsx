@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Lock, LogOut } from "lucide-react";
 import { api, type CandidateProfile } from "@/api/client";
 import { PrivacyLink } from "@/components/cv-consent";
@@ -8,7 +9,7 @@ import { Field } from "@/components/field";
 import { InlineAlert } from "@/components/feedback";
 import { LoadingScreen } from "@/components/loading-screen";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { RadioCards } from "@/components/ui/choice";
 import { Label } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
@@ -44,7 +45,7 @@ export default function Start() {
       >
         Check your connection and try again.
       </InlineAlert>
-      <SignOut />
+      <Ways />
     </main>
   );
 }
@@ -179,7 +180,7 @@ function Questions({ profile }: { profile: CandidateProfile }) {
       <div className="flex flex-1 flex-col lg:w-1/2">
         <header className="flex h-16 items-center justify-end gap-1 px-4 sm:px-6">
           <ThemeToggle />
-          <SignOut />
+          <Ways />
         </header>
         <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 pb-16 pt-2 sm:px-6">
           {view === "young" ? (
@@ -262,11 +263,17 @@ function Questions({ profile }: { profile: CandidateProfile }) {
 
 const Delete = () => <DeleteAccountCard>This deletes your account and everything saved in it.</DeleteAccountCard>;
 
-function SignOut() {
+function Ways() {
   const { logout } = useAuth();
   return (
-    <Button variant="ghost" onClick={() => void logout()}>
-      <LogOut aria-hidden /> Sign out
-    </Button>
+    <div className="flex items-center gap-1">
+      {/* In a new tab, so the answers on this screen aren't lost. */}
+      <Link to="/help" target="_blank" className={buttonVariants({ variant: "ghost" })}>
+        Help<span className="sr-only"> (opens in a new tab)</span>
+      </Link>
+      <Button variant="ghost" onClick={() => void logout()}>
+        <LogOut aria-hidden /> Sign out
+      </Button>
+    </div>
   );
 }

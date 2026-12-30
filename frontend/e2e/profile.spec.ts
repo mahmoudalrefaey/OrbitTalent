@@ -322,7 +322,7 @@ test("filling from a CV adds only what the person ticks", async ({ page, signIn,
   backend.profile.work = [{ ...job("Backend Engineer", "Nile Pay"), id: "a" }];
   await signIn(JOB_SEEKER);
   const fill = await startFill(page, backend);
-  await expect(fill.getByText("Google's AI reads this CV without your name or contact details.")).toBeVisible();
+  await expect(fill.getByText("AI reads this CV without your name or contact details.")).toBeVisible();
   await expect(fill.getByRole("link", { name: /Privacy policy/ })).toBeVisible();
   await fill.getByRole("button", { name: "Read my CV" }).click();
   await expect(fill.getByText("Reading your CV…")).toBeVisible();
@@ -390,7 +390,7 @@ test("a busy AI is explained, and the person can stop waiting", async ({ page, s
   };
   await signIn(JOB_SEEKER);
   await open(page);
-  await expect(page.getByText("Google's AI is busy")).toBeVisible();
+  await expect(page.getByText("AI is busy")).toBeVisible();
   await page.getByRole("button", { name: "Show", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Stop" }).click();
   await expect(page.getByRole("button", { name: "Start with my CV" })).toBeVisible();

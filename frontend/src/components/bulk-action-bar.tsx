@@ -50,7 +50,7 @@ export function BulkActionBar({
           animate={{ y: 0, opacity: 1 }}
           exit={reduce ? { opacity: 0 } : { y: 24, opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          className="fixed inset-x-3 bottom-[76px] z-40 mx-auto max-w-5xl rounded-lg border border-border bg-card p-3 shadow-modal lg:bottom-6 lg:left-[272px]"
+          className="fixed inset-x-3 bottom-[76px] z-40 mx-auto max-w-5xl rounded-lg border border-border bg-card p-3 shadow-modal lg:bottom-6 lg:left-[calc(var(--menu-w)+24px)]"
         >
           {!closing ? (
             // The close button sits outside the wrapping row so it stays top-right
