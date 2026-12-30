@@ -1,20 +1,33 @@
 """A job seeker's private profile. Every query is scoped to the signed-in person, and no HR
 route reads these tables."""
 
-from fastapi import APIRouter, Response, status
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 
-from app.core.errors import conflict
+from app.core.config import get_settings
+from app.core.errors import conflict, not_found
 from app.models import ProfileFill
-from app.routers.me_coach import get_cv
+from app.routers.me_coach import get_cv, storage_down
 from app.schemas.base import WaitingOut
 from app.schemas.profile import CandidateProfileOut, Facts, FillIn, FillOut, ProfilePatch
 from app.services import candidate_profile, coach, queue
 from app.services.accounts import renew_cv_consent
+from app.services.photo import BadPhoto, tidy_photo
+from app.services.storage import (
+    JPEG_MIME,
+    Storage,
+    StorageNotFound,
+    StorageUnavailable,
+    get_storage,
+)
 from app.tenancy import DB, Candidate, CandidateContext
 
 router = APIRouter(prefix="/me/profile", tags=["profile"])
+Files = Annotated[Storage, Depends(get_storage)]
 
 
 def _out(db: DB, ctx: CandidateContext) -> CandidateProfileOut:
@@ -33,7 +46,9 @@ def _out(db: DB, ctx: CandidateContext) -> CandidateProfileOut:
             else None,
             waiting=WaitingOut.model_validate(waiting, from_attributes=True) if waiting else None,
         )
-    return CandidateProfileOut(**mine.model_dump(), fill=out)
+    path = candidate_profile.photo_path(db, ctx.user_id) or ""
+    photo = path.rsplit("/", 1)[-1].removesuffix(".jpg")
+    return CandidateProfileOut(**mine.model_dump(), photo=photo, fill=out)
 
 
 @router.get("", response_model=CandidateProfileOut)
@@ -51,6 +66,56 @@ def save_profile(body: ProfilePatch, ctx: Candidate, db: DB) -> CandidateProfile
 def clear_profile(ctx: Candidate, db: DB) -> Response:
     candidate_profile.clear(db, ctx.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+NO_PHOTO = "You don't have a photo."
+
+
+@router.get("/photo", response_class=Response, responses={200: {"content": {JPEG_MIME: {}}}})
+def read_photo(ctx: Candidate, db: DB, storage: Files) -> Response:
+    path = candidate_profile.photo_path(db, ctx.user_id)
+    if path is None:
+        raise not_found(NO_PHOTO)
+    try:
+        data = storage.get(path)
+    except StorageNotFound as exc:
+        raise not_found(NO_PHOTO) from exc
+    except StorageUnavailable as exc:
+        raise storage_down(exc) from exc
+    return Response(data, media_type=JPEG_MIME, headers={"Cache-Control": "private, no-store"})
+
+
+@router.put("/photo", response_model=CandidateProfileOut)
+def save_photo(
+    ctx: Candidate,
+    db: DB,
+    storage: Files,
+    file: Annotated[UploadFile, File(description="A JPG or PNG, up to 5 MB")],
+) -> CandidateProfileOut:
+    limit = get_settings().upload_max_file_bytes
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"This photo is over {limit // (1024 * 1024)} MB. Choose a smaller one.",
+        )
+    try:
+        clean = tidy_photo(data)
+    except BadPhoto as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    path = f"u/{ctx.user_id}/{uuid.uuid4().hex}.jpg"
+    try:
+        storage.put(path, clean, JPEG_MIME)
+    except StorageUnavailable as exc:
+        raise storage_down(exc) from exc
+    candidate_profile.set_photo(db, ctx.user_id, path)
+    return _out(db, ctx)
+
+
+@router.delete("/photo", response_model=CandidateProfileOut)
+def remove_photo(ctx: Candidate, db: DB) -> CandidateProfileOut:
+    candidate_profile.set_photo(db, ctx.user_id, None)
+    return _out(db, ctx)
 
 
 @router.post("/fill", response_model=CandidateProfileOut, status_code=status.HTTP_202_ACCEPTED)

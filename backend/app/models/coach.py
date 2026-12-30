@@ -73,7 +73,12 @@ class CandidateProfile(Timestamped, Base):
     projects: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default="[]"
     )
+    achievements: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
     wishes: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    personal: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    photo_path: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

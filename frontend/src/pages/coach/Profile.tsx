@@ -1,288 +1,251 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
+import { CalendarCheck, ChevronRight, FileText, Lock, MapPin, Pencil, Plus } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { api, type CandidateProfile } from "@/api/client";
-import { Field } from "@/components/field";
-import { InlineAlert, PageHeader } from "@/components/feedback";
+import { InlineAlert } from "@/components/feedback";
 import { useToast } from "@/components/toast";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
-import { Label, Skeleton } from "@/components/ui/misc";
-import { Select } from "@/components/ui/select";
-import { pollEvery, resetPolling } from "@/lib/poll";
-import { errorText } from "@/lib/utils";
-import { FillSection, type Chosen } from "./profile/fill";
-import { ItemsSection } from "./profile/items";
-import { FormSection, type SaveSection } from "./profile/section";
-import { TagField } from "./profile/tag-field";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { useAuth } from "@/context/auth";
+import { cn, errorText } from "@/lib/utils";
+import { FillDialog } from "./profile/fill";
+import { useItems } from "./profile/items";
+import { EDIT, isNew, linksOf, type ListKey, type SectionId } from "./profile/model";
+import { Photo } from "./profile/photo";
+import { EMPTY, PrivateFacts, ProfileLinks, partOf, type Part } from "./profile/show";
+import { ProfileState } from "./profile/state";
+import { useProfile } from "./profile/use-profile";
 
-const KEY = ["my-profile"];
-const POLL = "profile-fill";
-const reading = (p?: CandidateProfile) => p?.fill?.status === "pending" || p?.fill?.status === "processing";
+const GROUPS: { title: string; section: SectionId; parts: Part[]; list?: ListKey }[] = [
+  { title: "Work", section: "experience", parts: ["work"], list: "work" },
+  { title: "Education", section: "education", parts: ["education"], list: "degrees" },
+  { title: "Skills and languages", section: "skills", parts: ["skills", "languages", "certificates"] },
+  { title: "Projects and achievements", section: "projects", parts: ["projects", "achievements"] },
+];
 
-const WAYS = [
-  ["remote", "Remote"],
-  ["hybrid", "Hybrid"],
-  ["onsite", "On-site"],
-] as const;
-
+/** The finished profile: the person on the left, their work on the right. Editing has its own page. */
 export default function Profile() {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [fillError, setFillError] = useState<string | null>(null);
-  const { data: profile, isError, refetch } = useQuery({
-    queryKey: KEY,
-    queryFn: api.myProfile,
-    refetchInterval: (q) => pollEvery(POLL, reading(q.state.data)),
-  });
-  const { data: cvs = [] } = useQuery({ queryKey: ["cvs"], queryFn: api.listCVs });
+  const { user } = useAuth();
+  const nav = useNavigate();
+  const store = useProfile();
+  const items = useItems(store);
+  const [filling, setFilling] = useState(false);
+  const { profile: p } = store;
+  if (!p) return <ProfileState failed={store.isError} retry={() => void store.refetch()} />;
 
-  /** An answer to an older request must not overwrite what was just saved. */
-  async function show(now: CandidateProfile) {
-    await qc.cancelQueries({ queryKey: KEY });
-    qc.setQueryData(KEY, now);
-  }
-
-  const save: SaveSection = async (section, message) => {
-    const now = await api.saveProfile(section);
-    await show(now);
-    toast({ tone: "success", message });
-    return now;
+  const name = user?.name || "Your profile";
+  const place = [p.about.city, p.about.country].filter(Boolean).join(", ");
+  const starting = isNew(p) && !p.fill;
+  const add = (part: Part) => {
+    const { list, section } = EMPTY[part];
+    if (list) items.add(list);
+    else nav(`${EDIT}/${section}`);
   };
+  const empty = (part: Part) => (
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <p className="text-body text-muted-foreground">{EMPTY[part].text}</p>
+      <Button variant="ghost" className="-mx-3 px-3 text-link" onClick={() => add(part)}>
+        <Plus aria-hidden /> {EMPTY[part].add}
+      </Button>
+    </div>
+  );
+  const wishes = partOf("wishes", p);
 
-  const fill = useMutation({
-    mutationFn: async (action: { cv: number } | { chosen: Chosen } | "discard") => {
-      setFillError(null);
-      if (action === "discard") {
-        await api.discardProfileFill();
-        return api.myProfile();
-      }
-      if ("cv" in action) {
-        resetPolling(POLL);
-        return api.fillProfile(action.cv);
-      }
-      return api.acceptProfileFill(action.chosen);
-    },
-    onSuccess: async (now, action) => {
-      await show(now);
-      if (action !== "discard" && "chosen" in action) toast({ tone: "success", message: "Added to your profile." });
-    },
-    onError: (e) => {
-      setFillError(errorText(e));
-      void refetch();
-    },
-  });
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-12">
+      <aside aria-label="About me" className="space-y-6">
+        <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-5">
+          <Photo photo={p.photo} name={name} size={88} className="lg:hidden" />
+          <Photo photo={p.photo} name={name} size={148} className="hidden lg:flex" />
+          <div className="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
+            <h1 className="text-title-lg text-foreground">{name}</h1>
+            {p.about.headline && <p className="text-body-lg text-copy">{p.about.headline}</p>}
+            {place && (
+              <p className="flex items-center gap-2 text-body text-muted-foreground">
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+                {place}
+              </p>
+            )}
+            {p.wishes.start && (
+              <p className="flex items-center gap-2 text-body text-muted-foreground">
+                <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden />
+                Can start: {p.wishes.start.charAt(0).toLowerCase() + p.wishes.start.slice(1)}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Link to={EDIT} className={cn(buttonVariants({ variant: starting || p.fill ? "secondary" : "default" }), "w-full")}>
+            <Pencil aria-hidden /> Edit profile
+          </Link>
+          {!starting && !p.fill && (
+            <Button variant="ghost" className="w-full" onClick={() => setFilling(true)}>
+              <FileText aria-hidden /> Fill from my CV
+            </Button>
+          )}
+        </div>
+        {linksOf(p).length > 0 && <ProfileLinks p={p} />}
+        <details open={window.matchMedia("(min-width: 1024px)").matches} className="group rounded-lg bg-secondary">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 text-label font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <Lock className="h-4 w-4" aria-hidden /> Only you
+            <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-base group-open:rotate-90" aria-hidden />
+          </summary>
+          <div className="space-y-3 px-4 pb-4">
+            <PrivateFacts p={p} email={user?.email ?? ""} />
+            <div className="flex flex-wrap gap-x-4">
+              <Link to={`${EDIT}/contact`} className="inline-flex min-h-8 items-center text-label font-semibold text-link underline-offset-4 hover:underline">
+                Edit contact
+              </Link>
+              <Link to={`${EDIT}/personal`} className="inline-flex min-h-8 items-center text-label font-semibold text-link underline-offset-4 hover:underline">
+                Edit personal details
+              </Link>
+            </div>
+          </div>
+        </details>
+      </aside>
 
+      <div className="min-w-0 space-y-5">
+        {starting && (
+          <section aria-labelledby="start" className="rounded-lg bg-primary p-6 text-primary-foreground sm:p-8">
+            <h2 id="start" className="text-title-lg">
+              The quickest way to fill this in
+            </h2>
+            <p className="mb-5 mt-2 max-w-prose text-body-lg">
+              We read your CV and suggest what to fill in. You check it before anything is saved.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFilling(true)}
+              className="inline-flex h-[52px] items-center gap-2 rounded-md bg-[#17153B] px-6 text-body font-semibold text-[#FBF8F4] transition-colors duration-quick hover:bg-[#2E2B45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17153B] focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+            >
+              <FileText className="h-5 w-5" aria-hidden /> Start with my CV
+            </button>
+          </section>
+        )}
+        {p.fill && !filling && <FillNotice fill={p.fill} onOpen={() => setFilling(true)} />}
+        {p.about.summary && (
+          <p className="max-w-prose whitespace-pre-line text-body-lg text-copy [overflow-wrap:anywhere]">{p.about.summary}</p>
+        )}
+        <section aria-labelledby="p-wishes" className="rounded-lg bg-accent p-5 sm:p-6">
+          <Head id="p-wishes" title="What I'm looking for" section={wishes ? "looking-for" : null} />
+          {wishes ?? empty("wishes")}
+        </section>
+        {GROUPS.map(({ title, section, parts, list }) => {
+          const shown = parts.map((part) => [part, partOf(part, p)] as const);
+          const any = shown.some(([, x]) => x);
+          return (
+            <section key={section} aria-labelledby={`p-${section}`} className="rounded-lg border border-border bg-card p-5 sm:p-6">
+              <Head id={`p-${section}`} title={title} section={any ? section : null}>
+                {any && list && (
+                  <Button variant="ghost" className="px-3" aria-label={EMPTY[parts[0]].add} onClick={() => add(parts[0])}>
+                    <Plus aria-hidden /> Add
+                  </Button>
+                )}
+              </Head>
+              <div className="space-y-6">
+                {shown.map(([part, x]) => (
+                  <div key={part} className="space-y-2">
+                    {parts.length > 1 && <h3 className="font-sans text-label text-muted-foreground">{EMPTY[part].title}</h3>}
+                    {x ?? empty(part)}
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        <p className="max-w-prose text-caption text-muted-foreground">
+          Only you can see your profile. When you tailor a CV, Google&apos;s AI can use your work, education, skills and
+          projects, without your name or contact details. It never sees the rest.
+        </p>
+        {(!isNew(p) || p.photo) && <ClearProfile store={store} />}
+      </div>
+      {items.dialog}
+      {filling && <FillDialog store={store} profile={p} onClose={() => setFilling(false)} />}
+    </div>
+  );
+}
+
+function Head({ id, title, section, children }: { id: string; title: string; section: SectionId | null; children?: ReactNode }) {
+  return (
+    <div className="-mt-1.5 mb-3 flex min-h-11 items-center gap-1">
+      <h2 id={id} className="mr-auto text-title-md text-foreground">
+        {title}
+      </h2>
+      {children}
+      {section && (
+        <Link to={`${EDIT}/${section}`} aria-label={`Edit ${title}`} className={cn(buttonVariants({ variant: "ghost" }), "-mr-3 px-3")}>
+          <Pencil aria-hidden /> Edit
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function FillNotice({ fill, onOpen }: { fill: NonNullable<CandidateProfile["fill"]>; onOpen: () => void }) {
+  const [title, text, button] =
+    fill.status === "ready"
+      ? ["We've read your CV", "Check what we found. Nothing is saved until you add it.", "Check what we found"]
+      : fill.status === "failed"
+        ? ["We couldn't read this CV", fill.error, "Try another CV"]
+        : [fill.waiting ? "Google's AI is busy" : "Reading your CV…", fill.waiting ? "We'll try again on our own." : "This usually takes under a minute.", "Show"];
+  return (
+    <InlineAlert
+      tone={fill.status === "failed" ? "error" : "info"}
+      title={title}
+      action={
+        <Button variant={fill.status === "ready" ? "default" : "secondary"} onClick={onOpen}>
+          {button}
+        </Button>
+      }
+    >
+      {text}
+    </InlineAlert>
+  );
+}
+
+function ClearProfile({ store }: { store: ReturnType<typeof useProfile> }) {
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
   const clear = useMutation({
     mutationFn: async () => {
       await api.clearProfile();
       return api.myProfile();
     },
     onSuccess: async (now) => {
-      await show(now);
+      await store.show(now);
+      setAsking(false);
       toast({ tone: "success", message: "Your profile is empty." });
     },
-    onError: (e) => toast({ tone: "error", message: errorText(e) }),
   });
-
   return (
-    <div className="max-w-[720px] space-y-6">
-      <PageHeader
-        title="Profile"
-        description="What's true about you, including what your CV leaves out. Everything is optional, and only you can see it."
-      />
-
-      {!profile ? (
-        isError ? (
-          <InlineAlert
-            tone="error"
-            title="Your profile didn't load"
-            action={
-              <Button size="sm" variant="secondary" onClick={() => refetch()}>
-                Try again
+    <>
+      <Button variant="quiet-danger" className="-ml-3 px-3" onClick={() => setAsking(true)}>
+        Clear my profile
+      </Button>
+      {asking && (
+        <Dialog
+          title="Clear your whole profile?"
+          onClose={() => !clear.isPending && setAsking(false)}
+          footer={
+            <>
+              <Button variant="secondary" disabled={clear.isPending} onClick={() => setAsking(false)}>
+                Keep it
               </Button>
-            }
-          >
-            Check your connection and try again.
-          </InlineAlert>
-        ) : (
-          <div className="space-y-6">
-            <Skeleton className="h-40" />
-            <Skeleton className="h-96" />
-          </div>
-        )
-      ) : (
-        <>
-          <FillSection
-            profile={profile}
-            cvs={cvs}
-            busy={fill.isPending}
-            error={fillError}
-            onFill={(cv) => fill.mutate({ cv })}
-            onAccept={(chosen) => fill.mutate({ chosen })}
-            onDiscard={() => fill.mutate("discard")}
-          />
-
-          <FormSection
-            name="about"
-            title="About you"
-            message="About you is saved."
-            saved={profile.about}
-            save={save}
-          >
-            {(d, set, version) => (
-              <>
-                <Field
-                  id="p-headline"
-                  label="Headline"
-                  placeholder="Backend engineer"
-                  maxLength={200}
-                  value={d.headline}
-                  onChange={(headline) => set({ headline })}
-                />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id="p-city" label="City" maxLength={200} value={d.city} onChange={(city) => set({ city })} />
-                  <Field id="p-country" label="Country" autoComplete="country-name" maxLength={200} value={d.country} onChange={(country) => set({ country })} />
-                  <Field id="p-phone" label="Phone" type="tel" autoComplete="tel" maxLength={40} value={d.phone} onChange={(phone) => set({ phone })} />
-                </div>
-                <TagField
-                  key={`Links-${version}`}
-                  label="Links"
-                  placeholder="github.com/you"
-                  maxLength={300}
-                  hint="Up to 8. Press Enter to add each one."
-                  value={d.links}
-                  onChange={(links) => set({ links })}
-                />
-                <div className="space-y-1.5">
-                  <Label htmlFor="p-summary">Short summary</Label>
-                  <Textarea id="p-summary" rows={4} maxLength={2000} value={d.summary} onChange={(e) => set({ summary: e.target.value })} />
-                </div>
-              </>
-            )}
-          </FormSection>
-
-          <ItemsSection list="work" items={profile.work} save={save} />
-          <ItemsSection list="education" items={profile.education} save={save} />
-
-          <FormSection name="skills" title="Skills" message="Skills are saved." saved={profile.skills} save={save}>
-            {(d, set, version) => (
-              <>
-                <TagField key={`Skills-${version}`} label="Skills" commas hint="Put a comma between them, or press Enter." value={d.skills} onChange={(skills) => set({ skills })} />
-                <TagField key={`Languages-${version}`} label="Languages" placeholder="Arabic (native)" value={d.languages} onChange={(languages) => set({ languages })} />
-                <TagField key={`Certificates-${version}`} label="Certificates" value={d.certificates} onChange={(certificates) => set({ certificates })} />
-              </>
-            )}
-          </FormSection>
-
-          <ItemsSection list="projects" items={profile.projects} save={save} />
-
-          <p className="text-caption text-muted-foreground">
-            When you tailor a CV, Google&apos;s AI can use your work, education, skills and projects, without your name or
-            contact details. It never sees the rest of your profile.
-          </p>
-
-          <FormSection
-            name="wishes"
-            title="What I'm looking for"
-            description="Only for you. It isn't used for checks or tailoring."
-            message="What I'm looking for is saved."
-            saved={profile.wishes}
-            save={save}
-          >
-            {(d, set, version) => (
-              <>
-                <TagField key={`Roles-${version}`} label="Roles" placeholder="Data engineer" value={d.roles} onChange={(roles) => set({ roles })} />
-                <TagField key={`Places-${version}`} label="Places" placeholder="Cairo, Egypt" value={d.places} onChange={(places) => set({ places })} />
-                <fieldset className="space-y-1.5">
-                  <legend className="text-label text-foreground">Ways of working</legend>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    {WAYS.map(([value, label]) => (
-                      <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 text-body text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={d.ways.includes(value)}
-                          onChange={(e) =>
-                            set({ ways: WAYS.map(([w]) => w).filter((w) => (w === value ? e.target.checked : d.ways.includes(w))) })
-                          }
-                          className="h-4 w-4 accent-[hsl(var(--primary-strong))] dark:[color-scheme:dark]"
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="p-relocate">Open to moving</Label>
-                    <Select
-                      id="p-relocate"
-                      className="w-full"
-                      value={d.relocate}
-                      onChange={(e) => set({ relocate: e.target.value as typeof d.relocate })}
-                    >
-                      <option value="">Not set</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </Select>
-                  </div>
-                  <Field id="p-start" label="Can start" placeholder="In one month" maxLength={200} value={d.start} onChange={(start) => set({ start })} />
-                </div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  <div className="col-span-2 sm:col-span-1">
-                    <Field
-                      id="p-salary"
-                      label="Expected salary"
-                      inputMode="numeric"
-                      maxLength={9}
-                      value={d.salary === null ? "" : String(d.salary)}
-                      onChange={(v) => {
-                        const digits = v.replace(/\D/g, "");
-                        set({ salary: digits ? Number(digits) : null });
-                      }}
-                    />
-                  </div>
-                  <Field
-                    id="p-currency"
-                    label="Currency"
-                    placeholder="EGP"
-                    maxLength={3}
-                    value={d.currency}
-                    onChange={(v) => set({ currency: v.toUpperCase().replace(/[^A-Z]/g, "") })}
-                  />
-                  <div className="space-y-1.5">
-                    <Label htmlFor="p-per">Per</Label>
-                    <Select id="p-per" className="w-full" value={d.per} onChange={(e) => set({ per: e.target.value as typeof d.per })}>
-                      <option value="month">Month</option>
-                      <option value="year">Year</option>
-                    </Select>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="p-visa">Visa or work permit</Label>
-                  <Textarea
-                    id="p-visa"
-                    rows={2}
-                    maxLength={500}
-                    className="min-h-[72px]"
-                    value={d.visa}
-                    onChange={(e) => set({ visa: e.target.value })}
-                  />
-                </div>
-              </>
-            )}
-          </FormSection>
-
-          <Button
-            variant="quiet-danger"
-            loading={clear.isPending}
-            onClick={() => {
-              if (window.confirm("Clear your whole profile? This can't be undone. Your CVs stay.")) clear.mutate();
-            }}
-          >
-            Clear my profile
-          </Button>
-        </>
+              <Button variant="danger" loading={clear.isPending} onClick={() => clear.mutate()}>
+                Clear my profile
+              </Button>
+            </>
+          }
+        >
+          <p className="text-body text-copy">Everything in it goes, including your photo. This can&apos;t be undone. Your CVs stay.</p>
+          {clear.isError && (
+            <p role="alert" className="text-body text-danger">
+              {errorText(clear.error)}
+            </p>
+          )}
+        </Dialog>
       )}
-    </div>
+    </>
   );
 }

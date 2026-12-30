@@ -1,4 +1,4 @@
-"""Private CV file storage in Supabase Storage.
+"""Private file storage (CVs and profile photos) in Supabase Storage.
 
 Only the API talks to Storage, with the server-side secret key. Files live in one private
 bucket under an owner prefix: `ws/<workspace id>/...` for HR uploads and `u/<user id>/...` for
@@ -15,6 +15,7 @@ from app.core.config import get_settings
 
 PDF_MIME = "application/pdf"
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+JPEG_MIME = "image/jpeg"
 MIME_BY_KIND = {"pdf": PDF_MIME, "docx": DOCX_MIME}
 
 

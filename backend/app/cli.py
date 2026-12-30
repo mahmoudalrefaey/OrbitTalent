@@ -20,7 +20,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 
 from app.core.config import get_settings
-from app.services.storage import MIME_BY_KIND, get_supabase_storage
+from app.services.storage import JPEG_MIME, MIME_BY_KIND, get_supabase_storage
 
 CRON_JOB = "orbittalent-worker"
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
@@ -44,7 +44,7 @@ def setup_storage() -> None:
         sys.exit("SUPABASE_SECRET_KEY is not set.")
     result = get_supabase_storage().ensure_bucket(
         file_size_limit=s.upload_max_file_bytes,
-        allowed_mime_types=sorted(set(MIME_BY_KIND.values())),
+        allowed_mime_types=sorted({*MIME_BY_KIND.values(), JPEG_MIME}),
     )
     print(f"bucket '{s.storage_bucket}': {result}")
 

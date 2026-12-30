@@ -145,7 +145,7 @@ def test_real_profile_fill(llm):
         ("Backend Engineer", "Nile Pay"),
         ("Junior Developer", "Delta Soft"),
     ]
-    assert found.work[0].details.count("\n") == 1 and found.work[0].start == "Mar 2021"
+    assert found.work[0].details.count("\n") == 1 and found.work[0].start == "2021-03"
     assert found.education[0].school == "Cairo University"
     assert {"Python", "Docker"} <= set(found.skills.skills)
     assert found.about.phone.endswith("0177") and found.about.links

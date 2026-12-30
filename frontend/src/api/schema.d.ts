@@ -423,6 +423,25 @@ export interface paths {
         patch: operations["save_profile_api_me_profile_patch"];
         trace?: never;
     };
+    "/api/me/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Photo */
+        get: operations["read_photo_api_me_profile_photo_get"];
+        /** Save Photo */
+        put: operations["save_photo_api_me_profile_photo_put"];
+        post?: never;
+        /** Remove Photo */
+        delete: operations["remove_photo_api_me_profile_photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/profile/fill": {
         parameters: {
             query?: never;
@@ -848,6 +867,16 @@ export interface components {
              */
             phone: string;
             /**
+             * Phone2
+             * @default
+             */
+            phone2: string;
+            /**
+             * Portfolio
+             * @default
+             */
+            portfolio: string;
+            /**
              * Links
              * @default []
              */
@@ -857,6 +886,14 @@ export interface components {
              * @default
              */
             summary: string;
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "student" | "entry" | "experienced" | "manager" | "senior";
+            /** Years */
+            years?: number | null;
         };
         /** About */
         "About-Output": {
@@ -881,6 +918,16 @@ export interface components {
              */
             phone: string;
             /**
+             * Phone2
+             * @default
+             */
+            phone2: string;
+            /**
+             * Portfolio
+             * @default
+             */
+            portfolio: string;
+            /**
              * Links
              * @default []
              */
@@ -890,6 +937,14 @@ export interface components {
              * @default
              */
             summary: string;
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "student" | "entry" | "experienced" | "manager" | "senior";
+            /** Years */
+            years: number | null;
         };
         /** AccountTypeIn */
         AccountTypeIn: {
@@ -913,6 +968,64 @@ export interface components {
              * @default true
              */
             refresh_session: boolean;
+        };
+        /** Achievement */
+        "Achievement-Input": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default award
+             * @enum {string}
+             */
+            kind: "award" | "publication" | "volunteering" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Org
+             * @default
+             */
+            org: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
+        /** Achievement */
+        "Achievement-Output": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default award
+             * @enum {string}
+             */
+            kind: "award" | "publication" | "volunteering" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Org
+             * @default
+             */
+            org: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
         };
         /** Action */
         Action: {
@@ -1101,6 +1214,15 @@ export interface components {
             /** Completed At */
             completed_at: string | null;
             waiting: components["schemas"]["WaitingOut"] | null;
+        };
+        /** Body_save_photo_api_me_profile_photo_put */
+        Body_save_photo_api_me_profile_photo_put: {
+            /**
+             * File
+             * Format: binary
+             * @description A JPG or PNG, up to 5 MB
+             */
+            file: string;
         };
         /** Body_upload_cv_api_me_cvs_post */
         Body_upload_cv_api_me_cvs_post: {
@@ -1458,8 +1580,11 @@ export interface components {
              *       "city": "",
              *       "country": "",
              *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
              *       "links": [],
-             *       "summary": ""
+             *       "summary": "",
+             *       "level": ""
              *     }
              */
             about: components["schemas"]["About-Output"];
@@ -1486,8 +1611,75 @@ export interface components {
              * @default []
              */
             projects: components["schemas"]["Project-Output"][];
+            /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Output"][];
+            /**
+             * @default {
+             *       "search": "",
+             *       "types": [],
+             *       "roles": [],
+             *       "places": [],
+             *       "ways": [],
+             *       "relocate": "",
+             *       "start": "",
+             *       "currency": "",
+             *       "visa": ""
+             *     }
+             */
             wishes: components["schemas"]["Wishes-Output"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Output"];
+            /** Photo */
+            photo: string;
             fill: components["schemas"]["FillOut"] | null;
+        };
+        /** Certificate */
+        "Certificate-Input": {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Issuer
+             * @default
+             */
+            issuer: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
+        /** Certificate */
+        "Certificate-Output": {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Issuer
+             * @default
+             */
+            issuer: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
         };
         /** CompareItem */
         CompareItem: {
@@ -1814,7 +2006,10 @@ export interface components {
              */
             from_profile: string[];
         };
-        /** Education */
+        /**
+         * Education
+         * @description A degree, or a course or training (its name is in `degree`).
+         */
         "Education-Input": {
             /**
              * Id
@@ -1822,6 +2017,18 @@ export interface components {
              */
             id: string;
             /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
              * Degree
              * @default
              */
@@ -1842,12 +2049,20 @@ export interface components {
              */
             end: string;
             /**
+             * Grade
+             * @default
+             */
+            grade: string;
+            /**
              * Details
              * @default
              */
             details: string;
         };
-        /** Education */
+        /**
+         * Education
+         * @description A degree, or a course or training (its name is in `degree`).
+         */
         "Education-Output": {
             /**
              * Id
@@ -1855,6 +2070,18 @@ export interface components {
              */
             id: string;
             /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
              * Degree
              * @default
              */
@@ -1874,6 +2101,11 @@ export interface components {
              * @default
              */
             end: string;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
             /**
              * Details
              * @default
@@ -1926,8 +2158,11 @@ export interface components {
              *       "city": "",
              *       "country": "",
              *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
              *       "links": [],
-             *       "summary": ""
+             *       "summary": "",
+             *       "level": ""
              *     }
              */
             about: components["schemas"]["About-Input"];
@@ -2209,6 +2444,86 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobSummary"][];
         };
+        /**
+         * Personal
+         * @description All optional. Never sent to the AI, never part of a score or a search.
+         */
+        "Personal-Input": {
+            /**
+             * Birth
+             * @default
+             */
+            birth: string;
+            /**
+             * Gender
+             * @default
+             * @enum {string}
+             */
+            gender: "" | "female" | "male";
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Military
+             * @default
+             * @enum {string}
+             */
+            military: "" | "completed" | "exempted" | "postponed" | "serving" | "not_applicable";
+            /**
+             * Marital
+             * @default
+             * @enum {string}
+             */
+            marital: "" | "single" | "married" | "divorced" | "widowed";
+            /**
+             * Licence
+             * @default
+             * @enum {string}
+             */
+            licence: "" | "yes" | "no";
+        };
+        /**
+         * Personal
+         * @description All optional. Never sent to the AI, never part of a score or a search.
+         */
+        "Personal-Output": {
+            /**
+             * Birth
+             * @default
+             */
+            birth: string;
+            /**
+             * Gender
+             * @default
+             * @enum {string}
+             */
+            gender: "" | "female" | "male";
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Military
+             * @default
+             * @enum {string}
+             */
+            military: "" | "completed" | "exempted" | "postponed" | "serving" | "not_applicable";
+            /**
+             * Marital
+             * @default
+             * @enum {string}
+             */
+            marital: "" | "single" | "married" | "divorced" | "widowed";
+            /**
+             * Licence
+             * @default
+             * @enum {string}
+             */
+            licence: "" | "yes" | "no";
+        };
         /** PreviewOut */
         PreviewOut: {
             /**
@@ -2241,8 +2556,11 @@ export interface components {
              *       "city": "",
              *       "country": "",
              *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
              *       "links": [],
-             *       "summary": ""
+             *       "summary": "",
+             *       "level": ""
              *     }
              */
             about: components["schemas"]["About-Input"];
@@ -2270,18 +2588,35 @@ export interface components {
              */
             projects: components["schemas"]["Project-Input"][];
             /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Input"][];
+            /**
              * @default {
+             *       "search": "",
+             *       "types": [],
              *       "roles": [],
              *       "places": [],
              *       "ways": [],
              *       "relocate": "",
              *       "start": "",
              *       "currency": "",
-             *       "per": "month",
              *       "visa": ""
              *     }
              */
             wishes: components["schemas"]["Wishes-Input"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Input"];
         };
         /** Project */
         "Project-Input": {
@@ -2648,7 +2983,7 @@ export interface components {
              * Certificates
              * @default []
              */
-            certificates: string[];
+            certificates: components["schemas"]["Certificate-Input"][];
         };
         /** Skills */
         "Skills-Output": {
@@ -2666,7 +3001,7 @@ export interface components {
              * Certificates
              * @default []
              */
-            certificates: string[];
+            certificates: components["schemas"]["Certificate-Output"][];
         };
         /** StageChange */
         StageChange: {
@@ -2719,8 +3054,11 @@ export interface components {
              *       "city": "",
              *       "country": "",
              *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
              *       "links": [],
-             *       "summary": ""
+             *       "summary": "",
+             *       "level": ""
              *     }
              */
             about: components["schemas"]["About-Output"];
@@ -2756,6 +3094,18 @@ export interface components {
              */
             id: string;
             /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
              * Degree
              * @default
              */
@@ -2775,6 +3125,11 @@ export interface components {
              * @default
              */
             end: string;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
             /**
              * Details
              * @default
@@ -2822,6 +3177,11 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
              * Title
              * @default
              */
@@ -2832,6 +3192,11 @@ export interface components {
              */
             company: string;
             /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
              * Start
              * @default
              */
@@ -2841,6 +3206,11 @@ export interface components {
              * @default
              */
             end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
             /**
              * Details
              * @default
@@ -2957,6 +3327,17 @@ export interface components {
          */
         "Wishes-Input": {
             /**
+             * Search
+             * @default
+             * @enum {string}
+             */
+            search: "" | "looking" | "open" | "not_looking";
+            /**
+             * Types
+             * @default []
+             */
+            types: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering")[];
+            /**
              * Roles
              * @default []
              */
@@ -2990,12 +3371,6 @@ export interface components {
              */
             currency: string;
             /**
-             * Per
-             * @default month
-             * @enum {string}
-             */
-            per: "month" | "year";
-            /**
              * Visa
              * @default
              */
@@ -3006,6 +3381,17 @@ export interface components {
          * @description Only for the person: never sent to the AI and never shown to anyone.
          */
         "Wishes-Output": {
+            /**
+             * Search
+             * @default
+             * @enum {string}
+             */
+            search: "" | "looking" | "open" | "not_looking";
+            /**
+             * Types
+             * @default []
+             */
+            types: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering")[];
             /**
              * Roles
              * @default []
@@ -3040,12 +3426,6 @@ export interface components {
              */
             currency: string;
             /**
-             * Per
-             * @default month
-             * @enum {string}
-             */
-            per: "month" | "year";
-            /**
              * Visa
              * @default
              */
@@ -3059,6 +3439,11 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
              * Title
              * @default
              */
@@ -3069,6 +3454,11 @@ export interface components {
              */
             company: string;
             /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
              * Start
              * @default
              */
@@ -3078,6 +3468,11 @@ export interface components {
              * @default
              */
             end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
             /**
              * Details
              * @default
@@ -3092,6 +3487,11 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
              * Title
              * @default
              */
@@ -3102,6 +3502,11 @@ export interface components {
              */
             company: string;
             /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
              * Start
              * @default
              */
@@ -3111,6 +3516,11 @@ export interface components {
              * @default
              */
             end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
             /**
              * Details
              * @default
@@ -4014,6 +4424,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_photo_api_me_profile_photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+        };
+    };
+    save_photo_api_me_profile_photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_save_photo_api_me_profile_photo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_api_me_profile_photo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
                 };
             };
         };

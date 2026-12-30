@@ -70,7 +70,6 @@ function Letter() {
 }
 
 const PREVIEW: Record<string, () => ReactNode> = {
-  profile: () => <Lines rows={[["React and TypeScript, 6 years", "From your CV, confirmed by you"], ["Led a team of four", "Confirmed by you"], ["Accessible booking flow", "From your CV, confirmed by you"]]} />,
   jobs: () => (
     <div className="w-full space-y-3">
       {[["Frontend Engineer", "Dubai, on site"], ["React Developer", "Remote, open to Egypt"], ["Product Engineer", "Riyadh, hybrid"]].map(([a, b], i) => (

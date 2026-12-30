@@ -14,15 +14,17 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.dates import in_words, to_month
 from app.core.errors import conflict
 from app.models import CandidateProfile, Profile, ProfileFill
 from app.schemas.profile import (
     MAX_ITEMS,
     About,
+    Certificate,
     Education,
     Facts,
     Item,
@@ -33,11 +35,14 @@ from app.schemas.profile import (
     Work,
 )
 from app.services import privacy
+from app.services.candidates import enqueue_object_deletion
 from app.services.cascade.llm_tiers import UNTRUSTED
 from app.services.profile import basics
 
 FILL_VERSION = "2026-12-30.1"
-SECTIONS = ("about", "work", "education", "skills", "projects", "wishes")
+SECTIONS = (
+    "about", "work", "education", "skills", "projects", "achievements", "wishes", "personal",
+)  # fmt: skip
 
 # ============================================================================ reading a CV
 
@@ -228,14 +233,23 @@ def read(db: Session, user_id: UUID, *, lock: bool = False) -> ProfilePatch:
     row = db.get(CandidateProfile, user_id, with_for_update=lock)
     if row is None:
         return ProfilePatch()
-    return ProfilePatch.model_validate({s: getattr(row, s) for s in SECTIONS})
+    p = ProfilePatch.model_validate({s: getattr(row, s) for s in SECTIONS})
+    p.work.sort(key=_recent, reverse=True)
+    p.education.sort(key=_recent, reverse=True)
+    return p
+
+
+def _recent(x: Work | Education) -> tuple[bool, str, str]:
+    """Newest first; dates we can't read go last."""
+    start, end = to_month(x.start) or "", to_month(x.end) or ""
+    return (isinstance(x, Work) and x.now, end or start, start)
 
 
 def _write(db: Session, user_id: UUID, p: ProfilePatch, sections: Iterable[str]) -> None:
     db.execute(insert(CandidateProfile).values(user_id=user_id).on_conflict_do_nothing())
     row = db.get(CandidateProfile, user_id, with_for_update=True)
     assert row is not None
-    dumped = p.model_dump()
+    dumped = p.model_dump(mode="json")
     for s in sections:
         setattr(row, s, dumped[s])
     db.flush()
@@ -251,13 +265,18 @@ def _with_ids[T: Item](items: list[T]) -> list[T]:
 
 
 def save(db: Session, user_id: UUID, patch: ProfilePatch) -> None:
-    for items in (patch.work, patch.education, patch.projects):
+    for items in (patch.work, patch.education, patch.projects, patch.achievements):
         _with_ids(items)
     _write(db, user_id, patch, patch.model_fields_set)
 
 
 def clear(db: Session, user_id: UUID) -> None:
-    db.execute(delete(CandidateProfile).where(CandidateProfile.user_id == user_id))
+    photo = db.scalar(
+        delete(CandidateProfile)
+        .where(CandidateProfile.user_id == user_id)
+        .returning(CandidateProfile.photo_path)
+    )
+    enqueue_object_deletion(db, [photo] if photo else [])
     db.execute(delete(ProfileFill).where(ProfileFill.user_id == user_id))
 
 
@@ -277,6 +296,20 @@ def _same(a: Item, b: Item) -> bool:
     return key(a) == key(b) and (not (year(a) and year(b)) or year(a) == year(b))
 
 
+def photo_path(db: Session, user_id: UUID) -> str | None:
+    return db.scalar(select(CandidateProfile.photo_path).where(CandidateProfile.user_id == user_id))
+
+
+def set_photo(db: Session, user_id: UUID, path: str | None) -> None:
+    """Use this file as the photo, or none. The old file is deleted by the worker."""
+    db.execute(insert(CandidateProfile).values(user_id=user_id).on_conflict_do_nothing())
+    row = db.get(CandidateProfile, user_id, with_for_update=True, populate_existing=True)
+    assert row is not None
+    enqueue_object_deletion(db, [row.photo_path] if row.photo_path else [])
+    row.photo_path = path
+    db.flush()
+
+
 def compare(suggested: dict[str, Any], mine: ProfilePatch) -> Suggested:
     """The suggestions, with what the profile already has marked or left out."""
     out = Suggested.model_validate(suggested)
@@ -288,10 +321,14 @@ def compare(suggested: dict[str, Any], mine: ProfilePatch) -> Suggested:
         for item in new:
             item.already = any(_same(item, o) for o in old)
     for field in Skills.model_fields:
-        have = {s.casefold() for s in getattr(mine.skills, field)}
-        rest = [s for s in getattr(out.skills, field) if s.casefold() not in have]
+        have = {_said(s) for s in getattr(mine.skills, field)}
+        rest = [s for s in getattr(out.skills, field) if _said(s) not in have]
         setattr(out.skills, field, rest)
     return out
+
+
+def _said(skill: str | Certificate) -> str:
+    return (skill if isinstance(skill, str) else skill.name).casefold()
 
 
 def accept(db: Session, user_id: UUID, chosen: Facts) -> None:
@@ -343,7 +380,8 @@ def facts_for_ai(db: Session, user_id: UUID, redactor: privacy.Redactor) -> list
     found: list[tuple[str, str]] = []
 
     def dates(x: Work | Education) -> str:
-        return " - ".join(d for d in (x.start, x.end) if d)
+        end = "Present" if isinstance(x, Work) and x.now else in_words(x.end)
+        return " - ".join(d for d in (in_words(x.start), end) if d)
 
     for w in p.work:
         label = ", ".join(x for x in (w.title, w.company) if x)
@@ -352,14 +390,21 @@ def facts_for_ai(db: Session, user_id: UUID, redactor: privacy.Redactor) -> list
         found.append((pr.name, f"Project: {pr.name}\n{pr.details}".strip()))
     for e in p.education:
         label = ", ".join(x for x in (e.degree, e.school) if x)
-        text = "\n".join(x for x in (f"Education: {label}", dates(e), e.details) if x)
+        kind = "Course" if e.kind == "course" else "Education"
+        level = e.level.replace("_", " ").capitalize()
+        grade = f"Grade: {e.grade}" if e.grade else ""
+        rows = (f"{kind}: {label}", level, dates(e), grade, e.details)
+        text = "\n".join(x for x in rows if x)
         found.append((label, text))
     for kind, values in (
         ("Skill", p.skills.skills),
-        ("Certificate", p.skills.certificates),
         ("Language", p.skills.languages),
     ):
         found += [(v, f"{kind}: {v}") for v in values]
+
+    for c in p.skills.certificates:
+        said = ", ".join(x for x in (c.name, c.issuer, c.year) if x)
+        found.append((c.name, f"Certificate: {said}"))
 
     account = db.get(Profile, user_id)
     named = privacy.Redactor(f"Name: {account.name}") if account and account.name else None

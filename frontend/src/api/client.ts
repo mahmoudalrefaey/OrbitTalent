@@ -54,7 +54,7 @@ export type EditStatus = TailorEdit["status"];
 export type Preview = Schemas["PreviewOut"];
 export type CoachUsage = Schemas["UsageOut"];
 export type CandidateProfile = Schemas["CandidateProfileOut"];
-export type ProfileFacts = Omit<CandidateProfile, "wishes" | "fill">;
+export type ProfileFacts = Omit<CandidateProfile, "wishes" | "personal" | "achievements" | "photo" | "fill">;
 export type Suggested = Schemas["Suggested"];
 
 // Display orders. `satisfies` keeps them in step with the generated unions.
@@ -211,8 +211,16 @@ export const api = {
   renameCompany: (name: string) =>
     req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
   myProfile: () => req<CandidateProfile>("/me/profile"),
+  /** The photo itself. `CandidateProfile.photo` changes whenever this does. */
+  profilePhoto: async () => (await blob("/me/profile/photo")).blob,
+  saveProfilePhoto: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return req<CandidateProfile>("/me/profile/photo", { method: "PUT", body: form });
+  },
+  removeProfilePhoto: () => req<CandidateProfile>("/me/profile/photo", { method: "DELETE" }),
   /** Each section sent replaces what was saved; the others stay as they are. */
-  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill">>) =>
+  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill" | "photo">>) =>
     req<CandidateProfile>("/me/profile", { method: "PATCH", body: json(sections) }),
   clearProfile: () => req<void>("/me/profile", { method: "DELETE" }),
   /** Pressing the button is the agreement to the notice next to it. */

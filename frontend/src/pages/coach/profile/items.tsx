@@ -1,261 +1,439 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import type { CandidateProfile } from "@/api/client";
 import { Field } from "@/components/field";
-import { InlineAlert } from "@/components/feedback";
+import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
+import { ChooseOne } from "@/components/ui/choice";
+import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
+import { Select } from "@/components/ui/select";
 import { tidy } from "@/lib/details";
 import { errorText } from "@/lib/utils";
-import { SectionCard, type SaveSection } from "./section";
+import { endsBeforeStart, inWords, lengthOf, needsYear, spanInWords } from "./dates";
+import { AWARDS, DEGREES, JOB_TYPES, entriesOf, textOf, withEntries, type Entry, type ListKey } from "./model";
+import { MonthPick, yearsFrom } from "./month-pick";
+import type { ProfileStore } from "./use-profile";
 
-export type ListKey = "work" | "education" | "projects";
-export type Item = CandidateProfile[ListKey][number];
-/** Every field of a work, education or project entry is text. */
-export type Values = Record<string, string>;
+/** One entry of any list while it's shown or edited. */
+export type Values = Record<string, string | boolean>;
+export const valuesOf = (entry: object) => entry as Values;
+const say = (v: Values, key: string) => String(v[key] ?? "");
+const spanOf = (v: Values) => ({ start: say(v, "start"), end: say(v, "end"), now: v.now === true });
 
+interface FormProps {
+  v: Values;
+  set: (change: Values) => void;
+  errors: Record<string, string>;
+}
 interface Kind {
-  title: string;
-  description: string;
+  one: string;
   add: string;
+  title: string;
   empty: string;
-  /** The first two name the entry; one of them is needed. */
-  fields: { key: string; label: string; placeholder?: string; half?: boolean; max?: number }[];
-  names: string[];
-  details: string;
+  /** The first two name the entry; one of `needs` must be filled in. */
+  names: [string, string];
+  needs: string[];
   missing: string;
+  line: (v: Values) => string;
+  blank: Values;
+  Form: (p: FormProps) => ReactNode;
 }
 
-const DATES = [
-  { key: "start", label: "From", placeholder: "Jan 2022", half: true, max: 40 },
-  { key: "end", label: "To", placeholder: "Present", half: true, max: 40 },
-];
+function Text({ v, set, errors, k, ...rest }: FormProps & { k: string; label: string; placeholder?: string; maxLength?: number }) {
+  const id = useId();
+  return <Field id={id} maxLength={200} value={say(v, k)} onChange={(x) => set({ [k]: x })} error={errors[k]} {...rest} />;
+}
+function Details({ v, set, label, hint }: FormProps & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea id={id} rows={5} maxLength={3000} value={say(v, "details")} onChange={(e) => set({ details: e.target.value })} aria-describedby={hint ? `${id}-help` : undefined} />
+      {hint && (
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+function Year({ v, set }: FormProps) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Year</Label>
+      <Select id={id} className="w-full" value={say(v, "year")} onChange={(e) => set({ year: e.target.value })}>
+        <option value="">Choose</option>
+        {yearsFrom(new Date().getFullYear(), 65, say(v, "year")).map((y) => (
+          <option key={y}>{y}</option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+const Two = ({ children }: { children: ReactNode }) => <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
 
 export const KINDS: Record<ListKey, Kind> = {
   work: {
-    title: "Work experience",
-    description: "Include what your CV leaves out. Tailoring can use it when a job asks for it.",
+    one: "job",
     add: "Add a job",
+    title: "Jobs, newest first",
     empty: "No jobs yet.",
-    fields: [{ key: "title", label: "Job title" }, { key: "company", label: "Company" }, ...DATES],
     names: ["title", "company"],
-    details: "What you did",
+    needs: ["title", "company"],
     missing: "Add a job title or a company.",
+    line: (v) => [spanInWords(spanOf(v)), lengthOf(spanOf(v))].filter(Boolean).join(", "),
+    blank: { type: "", title: "", company: "", place: "", start: "", end: "", now: false, details: "" },
+    Form: (p) => (
+      <>
+        <Two>
+          <Text {...p} k="title" label="Job title" />
+          <Text {...p} k="company" label="Company" />
+        </Two>
+        <ChooseOne label="Type" options={JOB_TYPES} value={say(p.v, "type") as (typeof JOB_TYPES)[number][0]} onChange={(type) => p.set({ type })} />
+        <Text {...p} k="place" label="Place" placeholder="Cairo, Egypt, or Remote" />
+        <Two>
+          <MonthPick label="From" value={say(p.v, "start")} onChange={(start) => p.set({ start })} error={p.errors.start} />
+          {p.v.now ? (
+            <div>
+              <p className="mb-1.5 text-label text-foreground">To</p>
+              <p className="flex h-11 items-center text-body text-muted-foreground">Now</p>
+            </div>
+          ) : (
+            <MonthPick label="To" value={say(p.v, "end")} onChange={(end) => p.set({ end })} error={p.errors.end} />
+          )}
+        </Two>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-body text-foreground">
+          <input
+            type="checkbox"
+            checked={p.v.now === true}
+            onChange={(e) => p.set({ now: e.target.checked, end: "" })}
+            className="h-5 w-5 accent-[hsl(var(--primary-strong))] dark:[color-scheme:dark]"
+          />
+          I work here now
+        </label>
+        <Details {...p} label="What you did" hint="One result per line reads best." />
+      </>
+    ),
   },
-  education: {
-    title: "Education",
-    description: "Degrees, courses and training.",
-    add: "Add education",
-    empty: "No education yet.",
-    fields: [{ key: "degree", label: "Degree or course" }, { key: "school", label: "School" }, ...DATES],
+  degrees: {
+    one: "degree",
+    add: "Add a degree",
+    title: "Degrees",
+    empty: "No degrees yet.",
     names: ["degree", "school"],
-    details: "Details",
-    missing: "Add a degree or a school.",
+    needs: ["degree", "school"],
+    missing: "Add a field or a school.",
+    line: (v) => [textOf(DEGREES, say(v, "level")), spanInWords(spanOf(v)), say(v, "grade")].filter(Boolean).join(", "),
+    blank: { kind: "degree", level: "", degree: "", school: "", start: "", end: "", grade: "", details: "" },
+    Form: (p) => (
+      <>
+        <ChooseOne label="Level" options={DEGREES} value={say(p.v, "level") as (typeof DEGREES)[number][0]} onChange={(level) => p.set({ level })} />
+        <Two>
+          <Text {...p} k="degree" label="Field" placeholder="Computer Science" />
+          <Text {...p} k="school" label="University or school" />
+        </Two>
+        <Two>
+          <MonthPick label="From" value={say(p.v, "start")} onChange={(start) => p.set({ start })} error={p.errors.start} />
+          <MonthPick label="To" ahead={8} value={say(p.v, "end")} onChange={(end) => p.set({ end })} error={p.errors.end} />
+        </Two>
+        <Text {...p} k="grade" label="Grade" />
+        <Details {...p} label="Details" />
+      </>
+    ),
+  },
+  courses: {
+    one: "course",
+    add: "Add a course",
+    title: "Courses and training",
+    empty: "No courses or training yet.",
+    names: ["degree", "school"],
+    needs: ["degree"],
+    missing: "Give the course a name.",
+    line: (v) => inWords(say(v, "end")),
+    blank: { kind: "course", level: "", degree: "", school: "", start: "", end: "", grade: "", details: "" },
+    Form: (p) => (
+      <>
+        <Text {...p} k="degree" label="Course or training" />
+        <Text {...p} k="school" label="Where" />
+        <MonthPick label="Finished" ahead={3} value={say(p.v, "end")} onChange={(end) => p.set({ end })} error={p.errors.end} />
+      </>
+    ),
+  },
+  certificates: {
+    one: "certificate",
+    add: "Add a certificate",
+    title: "Certificates",
+    empty: "No certificates yet.",
+    names: ["name", "issuer"],
+    needs: ["name"],
+    missing: "Give the certificate a name.",
+    line: (v) => say(v, "year"),
+    blank: { name: "", issuer: "", year: "" },
+    Form: (p) => (
+      <>
+        <Text {...p} k="name" label="Certificate" />
+        <Two>
+          <Text {...p} k="issuer" label="Given by" />
+          <Year {...p} />
+        </Two>
+      </>
+    ),
   },
   projects: {
-    title: "Projects",
-    description: "Things you built or led, at work or on your own.",
+    one: "project",
     add: "Add a project",
+    title: "Projects",
     empty: "No projects yet.",
-    fields: [
-      { key: "name", label: "Project name" },
-      { key: "link", label: "Link", placeholder: "https://", max: 300 },
-    ],
-    names: ["name"],
-    details: "What it is, and what you did",
+    names: ["name", "link"],
+    needs: ["name"],
     missing: "Give the project a name.",
+    line: () => "",
+    blank: { name: "", link: "", details: "" },
+    Form: (p) => (
+      <>
+        <Text {...p} k="name" label="Project name" />
+        <Text {...p} k="link" label="Link" placeholder="https://" maxLength={300} />
+        <Details {...p} label="What it is, and what you did" />
+      </>
+    ),
+  },
+  achievements: {
+    one: "achievement",
+    add: "Add an achievement",
+    title: "Awards, publications and volunteering",
+    empty: "No achievements yet.",
+    names: ["title", "org"],
+    needs: ["title"],
+    missing: "Give the achievement a title.",
+    line: (v) => [textOf(AWARDS, say(v, "kind")), say(v, "year")].filter(Boolean).join(", "),
+    blank: { kind: "award", title: "", org: "", year: "" },
+    Form: (p) => (
+      <>
+        <ChooseOne label="Kind" options={AWARDS} value={say(p.v, "kind") as (typeof AWARDS)[number][0]} onChange={(kind) => p.set({ kind: kind || "other" })} />
+        <Text {...p} k="title" label="Title" />
+        <Two>
+          <Text {...p} k="org" label="Where" />
+          <Year {...p} />
+        </Two>
+      </>
+    ),
   },
 };
 
-export const valuesOf = (item: Item) => item as unknown as Values;
 export const nameOf = (list: ListKey, v: Values) =>
   KINDS[list].names
-    .map((k) => v[k])
+    .filter((k) => k !== "link")
+    .map((k) => say(v, k))
     .filter(Boolean)
     .join(", ");
 
-export function ItemFields({ list, values, onChange }: { list: ListKey; values: Values; onChange: (v: Values) => void }) {
-  const id = useId();
-  const kind = KINDS[list];
-  return (
-    <div className="grid grid-cols-2 gap-4">
-      {kind.fields.map((f) => (
-        <div key={f.key} className={f.half ? "" : "col-span-2 sm:col-span-1"}>
-          <Field
-            id={`${id}-${f.key}`}
-            label={f.label}
-            placeholder={f.placeholder}
-            maxLength={f.max ?? 200}
-            value={values[f.key] ?? ""}
-            onChange={(v) => onChange({ ...values, [f.key]: v })}
-          />
-        </div>
-      ))}
-      <div className="col-span-2 space-y-1.5">
-        <Label htmlFor={`${id}-details`}>{kind.details}</Label>
-        <Textarea
-          id={`${id}-details`}
-          rows={4}
-          maxLength={3000}
-          value={values.details ?? ""}
-          onChange={(e) => onChange({ ...values, details: e.target.value })}
-        />
-      </div>
-    </div>
-  );
-}
-
 export function ItemSummary({ list, values }: { list: ListKey; values: Values }) {
-  const [first, second] = KINDS[list].names.map((k) => values[k]).filter(Boolean);
-  const dates = [values.start, values.end].filter(Boolean).join(" to ");
+  const kind = KINDS[list];
+  const [first, second] = kind.names.map((k) => say(values, k)).filter(Boolean);
+  const meta = [second, kind.line(values)].filter(Boolean).join(" · ");
   return (
-    <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
       <p className="text-label font-semibold text-foreground">{first}</p>
-      {(second || dates || values.link) && (
-        <p className="flex flex-wrap gap-x-2 text-caption text-muted-foreground">
-          {second && <span>{second}</span>}
-          {dates && <span>{dates}</span>}
-          {values.link && <span>{values.link}</span>}
-        </p>
-      )}
-      {values.details && <p className="line-clamp-3 whitespace-pre-line text-body text-copy">{values.details}</p>}
+      {meta && <p className="text-caption text-muted-foreground">{meta}</p>}
     </div>
   );
 }
 
-/** Work, education or projects: a list where each entry is added, changed or removed on its own. */
-export function ItemsSection({ list, items, save }: { list: ListKey; items: Item[]; save: SaveSection }) {
-  const kind = KINDS[list];
-  /** An entry's id, "new", or null when nothing is open. */
-  const [open, setOpen] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function errorsIn(list: ListKey, v: Values): Record<string, string> {
+  const { needs, missing } = KINDS[list];
+  const errors: Record<string, string> = {};
+  if (needs.every((k) => !tidy(say(v, k)))) errors[needs[0]] = missing;
+  for (const k of ["start", "end"]) if (needsYear(say(v, k))) errors[k] = "Choose the year too.";
+  if (!errors.start && !errors.end && !v.now && endsBeforeStart(spanOf(v))) errors.end = "This is before the start date.";
+  return errors;
+}
 
-  async function store(next: Values[]) {
+function ItemDialog({
+  list,
+  entry,
+  onSave,
+  onClose,
+}: {
+  list: ListKey;
+  entry: Values | null;
+  onSave: (v: Values) => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const kind = KINDS[list];
+  const formId = useId();
+  const [was] = useState<Values>(entry ?? kind.blank);
+  const [v, setV] = useState(was);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const changed = JSON.stringify(v) !== JSON.stringify(was);
+
+  async function submit() {
+    const found = errorsIn(list, v);
+    setErrors(found);
+    if (Object.keys(found).length) return;
     setBusy(true);
-    setError(null);
+    setFailed(null);
     try {
-      await save({ [list]: next }, `${kind.title} is saved.`);
-      setOpen(null);
+      await onSave(v);
+      onClose();
     } catch (e) {
-      setError(errorText(e));
-    } finally {
+      setFailed(errorText(e));
       setBusy(false);
     }
   }
-
-  const form = (item: Values | null) => (
-    <ItemForm
-      list={list}
-      initial={item ?? {}}
-      busy={busy}
-      onCancel={() => {
-        setOpen(null);
-        setError(null);
-      }}
-      onSave={(v) => {
-        const all = items.map(valuesOf);
-        return store(item ? all.map((x) => (x.id === item.id ? v : x)) : [v, ...all]);
-      }}
-    />
-  );
+  const close = () => {
+    if (busy) return;
+    if (changed && !asking) setAsking(true);
+    else onClose();
+  };
 
   return (
-    <SectionCard title={kind.title} description={kind.description}>
-      {error && (
-        <InlineAlert tone="error" title="That wasn't saved">
-          {error}
-        </InlineAlert>
+    <Dialog
+      title={entry ? `Edit ${kind.one}` : kind.add}
+      onClose={close}
+      footer={
+        asking ? (
+          <>
+            <p role="alert" className="mr-auto text-body text-foreground">
+              Close without saving?
+            </p>
+            <Button type="button" variant="quiet-danger" onClick={onClose}>
+              Don&apos;t save
+            </Button>
+            <Button type="button" onClick={() => setAsking(false)}>
+              Keep editing
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="secondary" onClick={close} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" form={formId} loading={busy}>
+              Save {kind.one}
+            </Button>
+          </>
+        )
+      }
+    >
+      <form
+        id={formId}
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <kind.Form
+          v={v}
+          errors={errors}
+          set={(change) => {
+            setV((old) => ({ ...old, ...change }));
+            setErrors({});
+          }}
+        />
+      </form>
+      {failed && (
+        <p role="alert" className="text-body text-danger">
+          {failed}
+        </p>
       )}
-      {open === "new" && form(null)}
-      {items.length === 0 && open !== "new" && <p className="text-body text-muted-foreground">{kind.empty}</p>}
-      {items.length > 0 && (
-        <ul className="divide-y divide-border" aria-label={kind.title}>
-          {items.map(valuesOf).map((v) => (
-            <li key={v.id} className="py-4 first:pt-0 last:pb-0">
-              {open === v.id ? (
-                form(v)
-              ) : (
-                <div className="flex items-start justify-between gap-3">
-                  <ItemSummary list={list} values={v} />
-                  <div className="flex shrink-0">
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Edit ${nameOf(list, v)}`}
-                      disabled={busy}
-                      onClick={() => setOpen(v.id)}
-                    >
-                      <Pencil aria-hidden />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="quiet-danger"
-                      aria-label={`Remove ${nameOf(list, v)}`}
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(`Remove ${nameOf(list, v)} from your profile?`))
-                          void store(items.map(valuesOf).filter((x) => x.id !== v.id));
-                      }}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
-                  </div>
-                </div>
-              )}
+    </Dialog>
+  );
+}
+
+/** Adding, changing and removing entries. Each one opens in a window and is saved from there. */
+export function useItems(store: ProfileStore) {
+  const toast = useToast();
+  const [open, setOpen] = useState<{ list: ListKey; at: number | null; entry: Values | null } | null>(null);
+
+  /** Certificates have no id, so they're found by their place in the list. */
+  const find = (now: Entry[], entry: Values, at: number) => {
+    const byId = now.findIndex((x) => !!entry.id && valuesOf(x).id === entry.id);
+    return byId >= 0 ? byId : entry.id ? -1 : at;
+  };
+
+  async function put(v: Values) {
+    const { list, at, entry } = open!;
+    await store.save((p) => {
+      const now = entriesOf(p, list);
+      const i = entry && at !== null ? find(now, entry, at) : -1;
+      const next = v as unknown as Entry;
+      return withEntries(p, list, i >= 0 ? now.map((x, j) => (j === i ? next : x)) : [next, ...now]);
+    });
+    toast({ tone: "success", message: `The ${KINDS[list].one} is saved.` });
+  }
+
+  async function remove(list: ListKey, entry: Values, at: number) {
+    try {
+      await store.save((p) => {
+        const now = entriesOf(p, list);
+        const i = find(now, entry, at);
+        return withEntries(p, list, now.filter((_, j) => j !== i));
+      });
+      toast({
+        tone: "success",
+        message: `The ${KINDS[list].one} is removed.`,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const back = (now: Entry[]) => [...now.slice(0, at), entry as unknown as Entry, ...now.slice(at)];
+            store
+              .save((p) => withEntries(p, list, back(entriesOf(p, list))))
+              .catch((e: unknown) => toast({ tone: "error", message: errorText(e) }));
+          },
+        },
+      });
+    } catch (e) {
+      toast({ tone: "error", message: errorText(e) });
+    }
+  }
+
+  return {
+    add: (list: ListKey) => setOpen({ list, at: null, entry: null }),
+    edit: (list: ListKey, entry: Values, at: number) => setOpen({ list, at, entry }),
+    remove,
+    dialog: open && <ItemDialog list={open.list} entry={open.entry} onSave={put} onClose={() => setOpen(null)} />,
+  };
+}
+export type ItemActions = ReturnType<typeof useItems>;
+
+/** A list inside the editor. */
+export function ItemList({ list, entries, items }: { list: ListKey; entries: Entry[]; items: ItemActions }) {
+  const kind = KINDS[list];
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 id={id} className="font-sans text-label font-semibold text-foreground">
+          {kind.title}
+        </h3>
+        <Button type="button" variant="secondary" onClick={() => items.add(list)}>
+          <Plus aria-hidden /> {kind.add}
+        </Button>
+      </div>
+      {entries.length === 0 ? (
+        <p className="text-body text-muted-foreground">{kind.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border border-y border-border">
+          {entries.map(valuesOf).map((v, i) => (
+            <li key={say(v, "id") || i} className="flex items-center gap-1 py-3">
+              <ItemSummary list={list} values={v} />
+              <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${nameOf(list, v)}`} onClick={() => items.edit(list, v, i)}>
+                <Pencil aria-hidden />
+              </Button>
+              <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${nameOf(list, v)}`} onClick={() => void items.remove(list, v, i)}>
+                <Trash2 aria-hidden />
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      {open === null && (
-        <Button variant="secondary" onClick={() => setOpen("new")} disabled={busy}>
-          <Plus aria-hidden /> {kind.add}
-        </Button>
-      )}
-    </SectionCard>
-  );
-}
-
-function ItemForm({
-  list,
-  initial,
-  busy,
-  onSave,
-  onCancel,
-}: {
-  list: ListKey;
-  initial: Values;
-  busy: boolean;
-  onSave: (v: Values) => void;
-  onCancel: () => void;
-}) {
-  const [values, setValues] = useState(initial);
-  const [missing, setMissing] = useState(false);
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const unnamed = KINDS[list].names.every((k) => !tidy(values[k] ?? ""));
-    setMissing(unnamed);
-    if (!unnamed) onSave(values);
-  }
-
-  return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <ItemFields list={list} values={values} onChange={setValues} />
-      {missing && (
-        <p role="alert" className="text-caption text-danger">
-          {KINDS[list].missing}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" loading={busy}>
-          Save
-        </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    </section>
   );
 }

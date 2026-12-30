@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { api, setDeletedHandler, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
 import type { AccountChoice } from "@/lib/privacy";
@@ -144,9 +145,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [deleted, setDeleted] = useState<Deleted | null>(null);
   const nav = useNavigate();
+  const qc = useQueryClient();
   // While signInWithGoogle saves a new person's side, the "signed in" event must not show them
   // as someone who still has to choose.
   const settling = useRef(false);
+
+  // Someone else may sign in on this tab next: forget what was loaded for this person.
+  const userId = user?.id;
+  useEffect(() => (userId ? () => qc.clear() : undefined), [userId, qc]);
 
   const load = useCallback(async (session: Session | null): Promise<User | null> => {
     if (!session) {

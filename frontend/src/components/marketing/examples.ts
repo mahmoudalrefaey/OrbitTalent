@@ -67,7 +67,6 @@ export const PEOPLE: Person[] = [
 export type Next = { id: string; title: string; text: string; paid?: boolean };
 
 export const NEXT_SEEKER: Next[] = [
-  { id: "profile", title: "A private career profile", text: "Your experience in one place, built from your CV and confirmed by you." },
   { id: "jobs", title: "Tech jobs, collected", text: "Openings from many sources in one list, with duplicates and closed jobs removed." },
   { id: "open", title: "Is this job really open to me?", text: "Location, visa and time zone rules checked before you spend an evening applying." },
   { id: "letters", title: "Cover letters and screening answers", text: "First drafts built from facts you've confirmed." },

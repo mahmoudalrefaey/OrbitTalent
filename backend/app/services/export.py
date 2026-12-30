@@ -90,6 +90,7 @@ def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipF
             for t in tailored
         ],
     )
+    photo = candidate_profile.photo_path(db, mine)
     notes = [
         "profile.json - what you saved in your profile",
         "cvs/ - your CV files, as you uploaded or saved them",
@@ -97,6 +98,12 @@ def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipF
         "assessments.json - the jobs you compared them with, and the results",
         "tailored.json - the changes we suggested and what you decided",
     ]
+    if photo:
+        try:
+            z.writestr("photo.jpg", storage.get(photo), zipfile.ZIP_STORED)
+            notes.append("photo.jpg - your profile photo")
+        except StorageNotFound:
+            notes.append("Not included, because the file is missing: your profile photo")
     for d in docs:
         try:
             # PDF and DOCX files are compressed already.

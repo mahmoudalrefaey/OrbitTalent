@@ -57,12 +57,15 @@ export const newcomer = (): Account => ({
 });
 
 export const EMPTY_PROFILE: CandidateProfile = {
-  about: { headline: "", city: "", country: "", phone: "", links: [], summary: "" },
+  about: { headline: "", city: "", country: "", phone: "", phone2: "", portfolio: "", links: [], summary: "", level: "", years: null },
   work: [],
   education: [],
   skills: { skills: [], languages: [], certificates: [] },
   projects: [],
-  wishes: { roles: [], places: [], ways: [], relocate: "", start: "", salary: null, currency: "", per: "month", visa: "" },
+  achievements: [],
+  wishes: { search: "", types: [], roles: [], places: [], ways: [], relocate: "", start: "", salary: null, currency: "", visa: "" },
+  personal: { birth: "", gender: "", nationality: "", military: "", marital: "", licence: "" },
+  photo: "",
   fill: null,
 };
 
@@ -79,6 +82,12 @@ export const MY_CV: CV = {
   created_at: "2026-12-28T09:00:00Z",
   waiting: null,
 };
+
+/** One orange dot, as a photo. */
+export const PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+);
 
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -165,6 +174,8 @@ export class MockBackend {
   profile: CandidateProfile = structuredClone(EMPTY_PROFILE);
   /** What was sent to the profile, in order. */
   profileSaves: Record<string, unknown>[] = [];
+  /** Saving the profile doesn't work, as when the connection drops. */
+  profileSaveFails = false;
   /** What reading a CV finds. null: it's still reading. */
   fillFinds: CandidateProfile["fill"] = null;
   fillRequests: { cv_id: number; cv_consent: string }[] = [];
@@ -395,16 +406,22 @@ export class MockBackend {
   }
 
   private profileApi(route: Route, method: string, path: string) {
+    if (path === "/photo") {
+      if (method === "GET") return route.fulfill({ contentType: "image/png", body: PHOTO });
+      this.profile = { ...this.profile, photo: method === "PUT" ? "a1b2" : "" };
+      return route.fulfill({ json: this.profile });
+    }
     const body = route.request().postDataJSON() as unknown;
     if (method === "GET" && !path) {
       if (this.profile.fill?.status === "pending" && this.fillFinds) this.profile.fill = this.fillFinds;
       return route.fulfill({ json: this.profile });
     }
     if (method === "PATCH" && !path) {
+      if (this.profileSaveFails) return route.fulfill({ status: 503, json: { detail: "We couldn't save this right now. Try again." } });
       this.profileSaves.push(body as Record<string, unknown>);
       this.profile = { ...this.profile, ...(body as Partial<CandidateProfile>) };
       let n = 0;
-      for (const list of [this.profile.work, this.profile.education, this.profile.projects])
+      for (const list of [this.profile.work, this.profile.education, this.profile.projects, this.profile.achievements])
         for (const item of list) item.id ||= `item-${this.profileSaves.length}-${n++}`;
       return route.fulfill({ json: this.profile });
     }
@@ -426,6 +443,7 @@ export class MockBackend {
         ...p,
         about: { ...p.about, ...chosen.about },
         work: [...p.work, ...(chosen.work ?? []).map((w, i) => ({ ...w, id: `from-cv-${i}` }))],
+        education: [...p.education, ...(chosen.education ?? []).map((e, i) => ({ ...e, id: `from-cv-e${i}` }))],
         skills: { ...p.skills, skills: [...p.skills.skills, ...(chosen.skills?.skills ?? [])] },
         fill: null,
       };

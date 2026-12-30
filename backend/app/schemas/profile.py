@@ -1,10 +1,12 @@
 """A job seeker's private profile. The same shapes are saved, returned and suggested."""
 
 import re
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
+from app.core.dates import is_now, to_month
 from app.core.security import CONSENT_VERSION, tidy
 from app.schemas.base import Out, WaitingOut
 from app.schemas.jobs import CleanList
@@ -28,18 +30,61 @@ def _web_address(url: str) -> str:
 
 
 Line = Annotated[str, AfterValidator(tidy), Field(max_length=200)]
-When = Annotated[str, AfterValidator(tidy), Field(max_length=40)]
+# A month ("2022-01"), a year, or the person's own words when we can't read them as either.
+When = Annotated[str, AfterValidator(lambda s: to_month(s) or tidy(s)), Field(max_length=40)]
+Phone = Annotated[str, AfterValidator(tidy), Field(max_length=40)]
 Paragraphs = Annotated[str, AfterValidator(_lines), Field(max_length=3000)]
 WebAddress = Annotated[str, Field(min_length=1, max_length=300), AfterValidator(_web_address)]
+
+
+def _optional_address(url: str) -> str:
+    return _web_address(url) if url.strip() else ""
+
+
+OptionalAddress = Annotated[str, Field(max_length=300), AfterValidator(_optional_address)]
+JobType = Literal["full_time", "part_time", "freelance", "internship", "shifts", "volunteering"]
 
 
 class About(Out):
     headline: Line = ""
     city: Line = ""
     country: Line = ""
-    phone: Annotated[str, AfterValidator(tidy), Field(max_length=40)] = ""
+    phone: Phone = ""
+    phone2: Phone = ""
+    portfolio: OptionalAddress = ""
     links: Annotated[list[WebAddress], Field(max_length=8)] = []
     summary: Annotated[str, AfterValidator(_lines), Field(max_length=2000)] = ""
+    level: Literal["", "student", "entry", "experienced", "manager", "senior"] = ""
+    # Whole years of work; 0 is under a year and 30 is 30 or more.
+    years: Annotated[int, Field(ge=0, le=30)] | None = None
+
+
+class Personal(Out):
+    """All optional. Never sent to the AI, never part of a score or a search."""
+
+    birth: str = ""
+    gender: Literal["", "female", "male"] = ""
+    nationality: Line = ""
+    military: Literal["", "completed", "exempted", "postponed", "serving", "not_applicable"] = ""
+    marital: Literal["", "single", "married", "divorced", "widowed"] = ""
+    licence: Literal["", "yes", "no"] = ""
+
+    @field_validator("birth")
+    @classmethod
+    def _adult(cls, value: str) -> str:
+        if not value:
+            return ""
+        try:
+            born = date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Choose a real birth date.") from exc
+        today = date.today()
+        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        if age < 18:
+            raise ValueError("Orbit Talent is for people aged 18 or older.")
+        if age > 110:
+            raise ValueError("Check the year of your birth date.")
+        return born.isoformat()
 
 
 class Item(Out):
@@ -49,24 +94,35 @@ class Item(Out):
 
 
 class Work(Item):
+    type: JobType | Literal[""] = ""
     title: Line = ""
     company: Line = ""
+    place: Line = ""
     start: When = ""
     end: When = ""
+    now: bool = False
     details: Paragraphs = ""
 
     @model_validator(mode="after")
     def _named(self) -> "Work":
         if not (self.title or self.company):
             raise ValueError("Add a job title or a company.")
+        self.now = self.now or is_now(self.end)
+        if self.now:
+            self.end = ""
         return self
 
 
 class Education(Item):
+    """A degree, or a course or training (its name is in `degree`)."""
+
+    kind: Literal["degree", "course"] = "degree"
+    level: Literal["", "high_school", "diploma", "bachelor", "master", "doctorate"] = ""
     degree: Line = ""
     school: Line = ""
     start: When = ""
     end: When = ""
+    grade: Line = ""
     details: Paragraphs = ""
 
     @model_validator(mode="after")
@@ -78,34 +134,68 @@ class Education(Item):
 
 class Project(Item):
     name: Line = ""
-    link: Annotated[str, Field(max_length=300)] = ""
+    link: OptionalAddress = ""
     details: Paragraphs = ""
 
     @model_validator(mode="after")
     def _named(self) -> "Project":
         if not self.name:
             raise ValueError("Give the project a name.")
-        self.link = _web_address(self.link) if self.link.strip() else ""
         return self
+
+
+class Achievement(Item):
+    kind: Literal["award", "publication", "volunteering", "other"] = "award"
+    title: Line = ""
+    org: Line = ""
+    year: Annotated[str, Field(pattern=r"^(\d{4})?$")] = ""
+
+    @model_validator(mode="after")
+    def _named(self) -> "Achievement":
+        if not self.title:
+            raise ValueError("Give the achievement a title.")
+        return self
+
+
+class Certificate(Out):
+    name: Line = ""
+    issuer: Line = ""
+    year: Annotated[str, Field(pattern=r"^(\d{4})?$")] = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_name(cls, value: Any) -> Any:
+        """A CV gives only the name, and so did profiles before December 2026."""
+        return {"name": value} if isinstance(value, str) else value
+
+
+def _once(certificates: list[Certificate]) -> list[Certificate]:
+    first: dict[str, Certificate] = {}
+    for c in certificates:
+        if c.name:
+            first.setdefault(c.name.casefold(), c)
+    return list(first.values())
 
 
 class Skills(Out):
     skills: CleanList = []
     languages: CleanList = []
-    certificates: CleanList = []
+    certificates: Annotated[list[Certificate], Field(max_length=200), AfterValidator(_once)] = []
 
 
 class Wishes(Out):
     """Only for the person: never sent to the AI and never shown to anyone."""
 
+    search: Literal["", "looking", "open", "not_looking"] = ""
+    types: Annotated[list[JobType], Field(max_length=6)] = []
     roles: CleanList = []
     places: CleanList = []
     ways: Annotated[list[Literal["remote", "hybrid", "onsite"]], Field(max_length=3)] = []
     relocate: Literal["", "yes", "no"] = ""
     start: Line = ""
+    # A month, after tax and insurance.
     salary: Annotated[int, Field(ge=0, le=1_000_000_000)] | None = None
     currency: Annotated[str, Field(pattern=r"^([A-Z]{3})?$")] = ""
-    per: Literal["month", "year"] = "month"
     visa: Annotated[str, AfterValidator(_lines), Field(max_length=500)] = ""
 
 
@@ -122,7 +212,9 @@ class Facts(Out):
 class ProfilePatch(Facts):
     """Send only the sections to change; each one replaces what was there."""
 
+    achievements: Annotated[list[Achievement], Field(max_length=MAX_ITEMS)] = []
     wishes: Wishes = Wishes()
+    personal: Personal = Personal()
 
 
 class SuggestedWork(Work):
@@ -159,6 +251,7 @@ class FillOut(Out):
     waiting: WaitingOut | None
 
 
-class CandidateProfileOut(Facts):
-    wishes: Wishes
+class CandidateProfileOut(ProfilePatch):
+    # Changes with each new photo; empty when there is none.
+    photo: str
     fill: FillOut | None

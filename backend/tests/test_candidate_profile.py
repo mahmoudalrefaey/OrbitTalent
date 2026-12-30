@@ -48,7 +48,6 @@ WISHES = {
     "start": "In 2 months",
     "salary": 98765,
     "currency": "EGP",
-    "per": "month",
     "visa": "Needs sponsorship xyzvisa",
 }
 # What a good AI answer looks like for cvfiles.CV_LINES, plus things the CV never says.
@@ -111,7 +110,7 @@ def test_starts_empty_and_saves_one_section_at_a_time(client, me):
     client.patch("/api/me/profile", json={"skills": {"skills": [" Go ", "go", ""]}}, headers=me)
     p = client.get("/api/me/profile", headers=me).json()
     assert {k: p["work"][0][k] for k in WORK} == WORK and p["work"][0]["id"]
-    assert p["wishes"] == WISHES
+    assert {k: p["wishes"][k] for k in WISHES} == WISHES
     assert p["skills"]["skills"] == ["Go"]
 
 
@@ -225,8 +224,8 @@ def test_accepting_adds_only_what_was_chosen_and_finishes(client, me, storage, l
     res = client.post("/api/me/profile/fill/accept", json=chosen, headers=me)
     assert res.status_code == 200, res.text
     p = res.json()
-    assert [w["company"] for w in p["work"]] == ["Gamma Ltd", "Acme GmbH"]
-    assert p["work"][1]["title"] == "Lead"
+    assert [w["company"] for w in p["work"]] == ["Acme GmbH", "Gamma Ltd"]  # newest first
+    assert p["work"][0]["title"] == "Lead"
     assert len({w["id"] for w in p["work"]}) == 2
     assert p["about"]["summary"] == "My own words." and p["skills"]["skills"] == ["Python"]
     assert p["fill"] is None

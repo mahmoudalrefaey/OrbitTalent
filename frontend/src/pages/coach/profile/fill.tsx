@@ -1,19 +1,24 @@
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Pencil } from "lucide-react";
-import type { CV, CandidateProfile, ProfileFacts, Suggested } from "@/api/client";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { api, type CandidateProfile, type ProfileFacts, type Suggested } from "@/api/client";
 import { PrivacyLink } from "@/components/cv-consent";
 import { Field } from "@/components/field";
 import { InlineAlert } from "@/components/feedback";
+import { useToast } from "@/components/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
-import { Label } from "@/components/ui/misc";
+import { Label, Skeleton } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { resetPolling } from "@/lib/poll";
+import { cn, errorText } from "@/lib/utils";
 import { cvName } from "../shared";
-import { ItemFields, ItemSummary, KINDS, nameOf, valuesOf, type ListKey, type Values } from "./items";
-import { SectionCard } from "./section";
+import { ItemSummary, KINDS, errorsIn, nameOf, valuesOf, type Values } from "./items";
+import { MAX_LINKS } from "./links";
 import { TagField } from "./tag-field";
+import { POLL, type ProfileStore } from "./use-profile";
 
 /** What the person ticked; "about" carries only the ticked fields. */
 export type Chosen = Partial<Omit<ProfileFacts, "about" | "skills">> & {
@@ -21,36 +26,68 @@ export type Chosen = Partial<Omit<ProfileFacts, "about" | "skills">> & {
   skills?: Partial<ProfileFacts["skills"]>;
 };
 
-interface Props {
-  profile: CandidateProfile;
-  cvs: CV[];
-  busy: boolean;
-  error: string | null;
-  onFill: (cvId: number) => void;
-  onAccept: (chosen: Chosen) => void;
-  onDiscard: () => void;
-}
-
-export function FillSection({ profile, cvs, busy, error, onFill, onAccept, onDiscard }: Props) {
+/** Reading a CV for suggestions, and checking them before anything is saved. */
+export function FillDialog({ store, profile, onClose }: { store: ProfileStore; profile: CandidateProfile; onClose: () => void }) {
+  const toast = useToast();
+  const { data: cvs, isPending: loading } = useQuery({ queryKey: ["cvs"], queryFn: api.listCVs });
   const { fill } = profile;
-  const readable = cvs.filter((c) => c.parse_status !== "failed");
-  const [chosen, setChosen] = useState<number | null>(null);
-  const cvId = chosen ?? fill?.cv_id ?? readable[0]?.id;
+  const readable = (cvs ?? []).filter((c) => c.parse_status !== "failed");
+  const [picked, setPicked] = useState<number | null>(null);
+  const cvId = picked ?? (readable.some((c) => c.id === fill?.cv_id) ? fill?.cv_id : readable[0]?.id);
   const id = useId();
   const reading = fill?.status === "pending" || fill?.status === "processing";
+  const review = fill?.status === "ready" && fill.suggested;
+  const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  const act = useMutation({
+    mutationFn: async (action: { cv: number } | { chosen: Chosen } | "discard") => {
+      if (action === "discard") {
+        await api.discardProfileFill();
+        return api.myProfile();
+      }
+      if ("cv" in action) {
+        resetPolling(POLL);
+        return api.fillProfile(action.cv);
+      }
+      return api.acceptProfileFill(action.chosen);
+    },
+    onSuccess: async (now, action) => {
+      await store.show(now);
+      setTouched(false);
+      setAsking(false);
+      if (action !== "discard" && "chosen" in action) toast({ tone: "success", message: "Added to your profile." });
+      if (action === "discard" || "chosen" in action) onClose();
+    },
+    onError: () => void store.refetch(),
+  });
+  const busy = act.isPending;
+  const discard = () => act.mutate("discard");
 
   return (
-    <SectionCard
-      title="Fill from my CV"
-      description={
-        fill?.status === "ready"
-          ? "Tick what's right and change anything you like. Nothing is saved until you add it."
-          : "We suggest details from your CV, and you choose what to keep."
+    <Dialog
+      title={review ? "Check what we found" : "Fill from my CV"}
+      onClose={() => {
+        if (review && touched && !asking) setAsking(true);
+        else onClose();
+      }}
+      footer={
+        asking ? (
+          <>
+            <p role="alert" className="mr-auto text-body text-foreground">
+              Close and lose your changes here?
+            </p>
+            <Button variant="quiet-danger" onClick={onClose}>
+              Close
+            </Button>
+            <Button onClick={() => setAsking(false)}>Keep checking</Button>
+          </>
+        ) : undefined
       }
     >
-      {error && (
+      {act.isError && (
         <InlineAlert tone="error" title="That didn't work">
-          {error}
+          {errorText(act.error)}
         </InlineAlert>
       )}
       {fill?.status === "failed" && (
@@ -63,45 +100,52 @@ export function FillSection({ profile, cvs, busy, error, onFill, onAccept, onDis
           tone="info"
           title={fill.waiting ? "Google's AI is busy" : "Reading your CV…"}
           action={
-            <Button size="sm" variant="secondary" onClick={onDiscard} disabled={busy}>
+            <Button size="sm" variant="secondary" onClick={discard} disabled={busy}>
               Stop
             </Button>
           }
         >
           {fill.waiting
             ? "We'll try again on our own. You can leave this page and come back."
-            : "This usually takes under a minute."}
+            : "This usually takes under a minute. You can close this and come back."}
         </InlineAlert>
-      ) : fill?.status === "ready" && fill.suggested ? (
-        <Review key={fill.cv_id} found={fill.suggested} mine={profile} busy={busy} onAccept={onAccept} onDiscard={onDiscard} />
+      ) : review ? (
+        <>
+          <p className="text-body text-copy">Tick what&apos;s right and change anything you like. Nothing is saved until you add it.</p>
+          <div onChange={() => setTouched(true)}>
+            <Review onTouch={() => setTouched(true)} key={fill.cv_id} found={review} mine={profile} busy={busy} onAccept={(chosen) => act.mutate({ chosen })} onDiscard={discard} />
+          </div>
+        </>
+      ) : loading ? (
+        <Skeleton className="h-24" />
       ) : readable.length === 0 ? (
-        <Link to="/me" className={buttonVariants({ variant: "secondary" })}>
-          Upload a CV
-        </Link>
+        <>
+          <p className="text-body text-copy">Upload a CV first. Then come back here and we&apos;ll read it for you.</p>
+          <Link to="/me" className={buttonVariants()}>
+            Upload a CV
+          </Link>
+        </>
       ) : (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <Label htmlFor={id}>CV</Label>
-              <Select id={id} className="w-full" value={cvId} onChange={(e) => setChosen(Number(e.target.value))}>
-                {readable.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {cvName(c)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button loading={busy} onClick={() => cvId !== undefined && onFill(cvId)}>
-              Fill from my CV
-            </Button>
+          <div className="space-y-1.5">
+            <Label htmlFor={id}>CV</Label>
+            <Select id={id} className="w-full" value={cvId} onChange={(e) => setPicked(Number(e.target.value))}>
+              {readable.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {cvName(c)}
+                </option>
+              ))}
+            </Select>
           </div>
+          <Button className="w-full sm:w-auto" loading={busy} onClick={() => cvId !== undefined && act.mutate({ cv: cvId })}>
+            Read my CV
+          </Button>
           <p className="text-caption text-muted-foreground">
-            Google&apos;s AI reads this CV without your name or contact details.{" "}
-            <PrivacyLink>Privacy policy</PrivacyLink>.
+            Google&apos;s AI reads this CV without your name or contact details. <PrivacyLink>Privacy policy</PrivacyLink>.
           </p>
         </>
       )}
-    </SectionCard>
+    </Dialog>
   );
 }
 
@@ -121,19 +165,25 @@ const SKILLS = [
   ["languages", "Languages"],
   ["certificates", "Certificates"],
 ] as const;
-const LISTS: ListKey[] = ["work", "education", "projects"];
-const MAX_LINKS = 8;
+const LISTS = ["work", "education", "projects"] as const;
+type Found = (typeof LISTS)[number];
+/** Which form each suggested list uses. */
+const FORM = { work: "work", education: "degrees", projects: "projects" } as const;
+const TITLES: Record<Found, string> = { work: "Work", education: "Education", projects: "Projects" };
+const nameIn = (skill: string | { name: string }) => (typeof skill === "string" ? skill : skill.name);
 
 function Review({
   found,
   mine,
   busy,
+  onTouch,
   onAccept,
   onDiscard,
 }: {
   found: Suggested;
   mine: CandidateProfile;
   busy: boolean;
+  onTouch: () => void;
   onAccept: (chosen: Chosen) => void;
   onDiscard: () => void;
 }) {
@@ -144,12 +194,21 @@ function Review({
     k === "links" ? newLinks.length > 0 : found.about[k] && found.about[k] !== mine.about[k]
   );
   const [about, setAbout] = useState({ ...found.about, links: newLinks });
-  const [lists, setLists] = useState<Record<ListKey, Values[]>>(() => ({
+  const [lists, setLists] = useState<Record<Found, Values[]>>(() => ({
     work: found.work.map(valuesOf),
     education: found.education.map(valuesOf),
     projects: found.projects.map(valuesOf),
   }));
   const [editing, setEditing] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  /** False, with the reason shown, while the open entry has a mistake. */
+  function closeEntry() {
+    if (!editing || off.has(editing)) return true;
+    const [list, i] = editing.split("-") as [Found, string];
+    const wrong = errorsIn(FORM[list], lists[list][Number(i)]);
+    setErrors(wrong);
+    return Object.keys(wrong).length === 0;
+  }
   // Ticked to start with, unless it would replace something the person wrote.
   const [off, setOff] = useState<Set<string>>(
     () => new Set(details.filter(([k]) => k !== "links" && mine.about[k]).map(([k]) => k))
@@ -161,7 +220,7 @@ function Review({
       return next;
     });
 
-  const already = (list: ListKey, i: number) => found[list][i]?.already;
+  const already = (list: Found, i: number) => found[list][i]?.already;
   const nothing =
     details.length === 0 &&
     LISTS.every((l) => found[l].every((x) => x.already)) &&
@@ -180,7 +239,7 @@ function Review({
         .map((v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== "already")));
       if (picked.length) out[list] = picked;
     }
-    const skills = SKILLS.map(([k]) => [k, found.skills[k].filter((s) => !off.has(`${k}-${s}`))] as const).filter(
+    const skills = SKILLS.map(([k]) => [k, found.skills[k].filter((s) => !off.has(`${k}-${nameIn(s)}`))] as const).filter(
       ([, picked]) => picked.length
     );
     if (skills.length) out.skills = Object.fromEntries(skills);
@@ -245,14 +304,15 @@ function Review({
       )}
 
       {LISTS.filter((l) => lists[l].length > 0).map((list) => (
-        <Group key={list} title={KINDS[list].title}>
+        <Group key={list} title={TITLES[list]}>
           {lists[list].map((v, i) => {
             const key = `${list}-${i}`;
-            const name = nameOf(list, v) || `${KINDS[list].title} ${i + 1}`;
+            const EntryForm = KINDS[FORM[list]].Form;
+            const name = nameOf(FORM[list], v) || `${TITLES[list]} ${i + 1}`;
             if (already(list, i))
               return (
                 <li key={key} className="ps-7">
-                  <ItemSummary list={list} values={{ ...v, details: "" }} />
+                  <ItemSummary list={FORM[list]} values={v} />
                   <p className="text-caption text-muted-foreground">Already in your profile</p>
                 </li>
               );
@@ -260,19 +320,26 @@ function Review({
               <Row key={key} label={`Add ${name}`} on={!off.has(key)} onToggle={() => toggle(key)}>
                 {editing === key ? (
                   <div className="space-y-3">
-                    <ItemFields
-                      list={list}
-                      values={v}
-                      onChange={(next) => setLists({ ...lists, [list]: lists[list].map((x, j) => (j === i ? next : x)) })}
+                    <EntryForm
+                      v={v}
+                      errors={errors}
+                      set={(change) => {
+                        onTouch();
+                        setErrors({});
+                        setLists((all) => ({ ...all, [list]: all[list].map((x, j) => (j === i ? { ...x, ...change } : x)) }));
+                      }}
                     />
-                    <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>
+                    <Button size="sm" variant="secondary" onClick={() => closeEntry() && setEditing(null)}>
                       Done
                     </Button>
                   </div>
                 ) : (
                   <div className="flex items-start justify-between gap-3">
-                    <ItemSummary list={list} values={v} />
-                    <Button size="icon-sm" variant="ghost" aria-label={`Edit ${name}`} onClick={() => setEditing(key)}>
+                    <div className="min-w-0 flex-1">
+                      <ItemSummary list={FORM[list]} values={v} />
+                      {v.details && <p className="mt-1 line-clamp-3 whitespace-pre-line text-body text-copy [overflow-wrap:anywhere]">{v.details}</p>}
+                    </div>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Edit ${name}`} onClick={() => closeEntry() && setEditing(key)}>
                       <Pencil aria-hidden />
                     </Button>
                   </div>
@@ -285,7 +352,7 @@ function Review({
 
       {SKILLS.filter(([k]) => found.skills[k].length > 0).map(([k, label]) => (
         <Group key={k} title={label} chips>
-          {found.skills[k].map((s) => (
+          {found.skills[k].map(nameIn).map((s) => (
             <li key={s}>
               <label
                 className={cn(
@@ -304,7 +371,7 @@ function Review({
       ))}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => onAccept(picks)} loading={busy} disabled={Object.keys(picks).length === 0}>
+        <Button onClick={() => closeEntry() && onAccept(picks)} loading={busy} disabled={Object.keys(picks).length === 0}>
           Add to my profile
         </Button>
         <Button variant="ghost" onClick={onDiscard} disabled={busy}>
