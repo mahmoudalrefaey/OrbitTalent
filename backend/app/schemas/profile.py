@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, Field, field_validator, model_va
 
 from app.core.dates import is_now, to_month
 from app.core.security import CONSENT_VERSION, tidy
+from app.core.social import is_code, is_social
 from app.schemas.base import Out, WaitingOut
 from app.schemas.jobs import CleanList
 
@@ -51,8 +52,14 @@ class About(Out):
     country: Line = ""
     phone: Phone = ""
     phone2: Phone = ""
-    portfolio: OptionalAddress = ""
-    links: Annotated[list[WebAddress], Field(max_length=8)] = []
+    # Repositories belong under projects. Profiles saved before this rule may still have some, so
+    # they're left out instead of refused; the website explains it before anything is sent.
+    portfolio: Annotated[OptionalAddress, AfterValidator(lambda u: "" if is_code(u) else u)] = ""
+    links: Annotated[
+        list[WebAddress],
+        Field(max_length=8),
+        AfterValidator(lambda urls: [u for u in urls if is_social(u)]),
+    ] = []
     summary: Annotated[str, AfterValidator(_lines), Field(max_length=2000)] = ""
     level: Literal["", "student", "entry", "experienced", "manager", "senior"] = ""
     # Whole years of work; 0 is under a year and 30 is 30 or more.
@@ -251,7 +258,38 @@ class FillOut(Out):
     waiting: WaitingOut | None
 
 
+# What the person can show on a public profile. Name, headline and summary are always there.
+Shown = Literal[
+    "photo", "place", "links", "work", "education", "skills", "projects", "achievements",
+    "wishes", "salary", "visa", "email", "phone",
+    "birth", "gender", "nationality", "military", "marital", "licence",
+]  # fmt: skip
+
+
+class SharingIn(BaseModel):
+    on: bool
+    # Left out: keep the last choice.
+    show: Annotated[list[Shown], Field(max_length=30)] | None = None
+    # The notice the person agreed to. Needed when a private profile becomes public.
+    consent: str | None = Field(None, pattern=f"^{CONSENT_VERSION}$")
+
+
+class SharingOut(Out):
+    on: bool
+    slug: str
+    show: list[Shown]
+
+
 class CandidateProfileOut(ProfilePatch):
     # Changes with each new photo; empty when there is none.
     photo: str
+    sharing: SharingOut
     fill: FillOut | None
+
+
+class PublicProfileOut(ProfilePatch):
+    """What the person chose to show; everything else is empty."""
+
+    name: str
+    email: str
+    photo: str

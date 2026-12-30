@@ -66,6 +66,7 @@ export const EMPTY_PROFILE: CandidateProfile = {
   wishes: { search: "", types: [], roles: [], places: [], ways: [], relocate: "", start: "", salary: null, currency: "", visa: "" },
   personal: { birth: "", gender: "", nationality: "", military: "", marital: "", licence: "" },
   photo: "",
+  sharing: { on: false, slug: "", show: ["photo", "place", "links", "work", "education", "skills", "projects", "achievements", "wishes"] },
   fill: null,
 };
 
@@ -174,6 +175,7 @@ export class MockBackend {
   profile: CandidateProfile = structuredClone(EMPTY_PROFILE);
   /** What was sent to the profile, in order. */
   profileSaves: Record<string, unknown>[] = [];
+  shareRequests: { on: boolean; show?: string[]; consent?: string }[] = [];
   /** Saving the profile doesn't work, as when the connection drops. */
   profileSaveFails = false;
   /** What reading a CV finds. null: it's still reading. */
@@ -308,6 +310,7 @@ export class MockBackend {
     if (method === "GET" && path === "/health") {
       return route.fulfill({ json: { status: "ok", environment: "test", llm_enabled: true } });
     }
+    if (method === "GET" && path.startsWith("/public/profiles/")) return this.publicApi(route, path);
     const bearer = req.headers()["authorization"];
     if (!this.signedIn || !bearer?.startsWith("Bearer ")) {
       return route.fulfill({ status: 401, json: { detail: "Not signed in" } });
@@ -405,6 +408,26 @@ export class MockBackend {
     return this.miss(route);
   }
 
+  /** What the server does is tested in backend/tests/test_profile_sharing.py; this hides a few parts. */
+  private publicApi(route: Route, path: string) {
+    const { sharing, fill: _fill, ...p } = this.profile;
+    const [slug, photo] = path.slice("/public/profiles/".length).split("/");
+    if (!sharing.on || slug !== sharing.slug) return route.fulfill({ status: 404, json: { detail: "This profile isn't public." } });
+    if (photo) return route.fulfill({ contentType: "image/png", body: PHOTO });
+    const has = (part: (typeof sharing.show)[number]) => sharing.show.includes(part);
+    return route.fulfill({
+      json: {
+        ...p,
+        name: JOB_SEEKER.name,
+        email: has("email") ? JOB_SEEKER.email : "",
+        about: has("phone") ? p.about : { ...p.about, phone: "", phone2: "" },
+        wishes: has("salary") ? p.wishes : { ...p.wishes, salary: null, currency: "" },
+        projects: has("projects") ? p.projects : [],
+        personal: EMPTY_PROFILE.personal,
+      },
+    });
+  }
+
   private profileApi(route: Route, method: string, path: string) {
     if (path === "/photo") {
       if (method === "GET") return route.fulfill({ contentType: "image/png", body: PHOTO });
@@ -423,6 +446,14 @@ export class MockBackend {
       let n = 0;
       for (const list of [this.profile.work, this.profile.education, this.profile.projects, this.profile.achievements])
         for (const item of list) item.id ||= `item-${this.profileSaves.length}-${n++}`;
+      return route.fulfill({ json: this.profile });
+    }
+    if (method === "PUT" && path === "/sharing") {
+      const asked = body as MockBackend["shareRequests"][number];
+      this.shareRequests.push(asked);
+      const was = this.profile.sharing;
+      if (asked.on && !was.on && !asked.consent) return route.fulfill({ status: 422, json: { detail: "Agree to make your profile public first." } });
+      this.profile = { ...this.profile, sharing: { on: asked.on, slug: was.slug || "abc123", show: (asked.show as typeof was.show | undefined) ?? was.show } };
       return route.fulfill({ json: this.profile });
     }
     if (method === "DELETE" && !path) {

@@ -1,18 +1,21 @@
-"""A job seeker's private profile: what they confirmed about themselves, suggestions read from
-a CV, and the facts tailoring may use.
+"""A job seeker's profile: what they confirmed about themselves, what they share, suggestions
+read from a CV, and the facts tailoring may use. Private unless the person switches sharing on.
 
 Nothing gets into a profile without the person saving it. Suggestions are always the CV's own
 words: whatever the AI says that isn't in the CV is dropped.
 """
 
 import re
+import secrets
 import unicodedata
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, get_args
 from uuid import UUID
 
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -28,8 +31,13 @@ from app.schemas.profile import (
     Education,
     Facts,
     Item,
+    Personal,
     ProfilePatch,
     Project,
+    PublicProfileOut,
+    SharingIn,
+    SharingOut,
+    Shown,
     Skills,
     Suggested,
     Work,
@@ -178,7 +186,7 @@ def suggest(draft: Draft, cv_text: str) -> Facts:
         return [v for v in (keep(s, 120) for s in values) if v]
 
     where = basics(cv_text)
-    phone, links = privacy.contacts(cv_text)
+    phone, links, website = privacy.contacts(cv_text)
     work = [
         Work(
             title=keep(w.title),
@@ -213,6 +221,7 @@ def suggest(draft: Draft, cv_text: str) -> Facts:
             country=where.country or "",
             phone=phone,
             links=links,
+            portfolio=website,
             summary=paragraphs(draft.summary, 2000),
         ),
         work=work[:MAX_ITEMS],
@@ -308,6 +317,103 @@ def set_photo(db: Session, user_id: UUID, path: str | None) -> None:
     enqueue_object_deletion(db, [row.photo_path] if row.photo_path else [])
     row.photo_path = path
     db.flush()
+
+
+def photo_name(path: str | None) -> str:
+    return (path or "").rsplit("/", 1)[-1].removesuffix(".jpg")
+
+
+# ============================================================================ sharing
+
+CAN_SHOW: tuple[Shown, ...] = get_args(Shown)
+PERSONAL = tuple(Personal.model_fields)
+# Money, permits, contact and personal details stay hidden until the person shows them.
+_HIDDEN_AT_FIRST = {"salary", "visa", "email", "phone", *PERSONAL}
+
+
+def sharing(db: Session, user_id: UUID) -> SharingOut:
+    row = db.get(CandidateProfile, user_id, populate_existing=True)
+    if row is None:
+        return SharingOut(on=False, slug="", show=_shown(None))
+    return SharingOut(on=row.shared, slug=row.share_slug or "", show=_shown(row.share_show))
+
+
+def _shown(saved: list[str] | None) -> list[Shown]:
+    if saved is None:
+        return [s for s in CAN_SHOW if s not in _HIDDEN_AT_FIRST]
+    return [s for s in CAN_SHOW if s in saved]
+
+
+def share(db: Session, user_id: UUID, wanted: SharingIn) -> None:
+    db.execute(insert(CandidateProfile).values(user_id=user_id).on_conflict_do_nothing())
+    row = db.get(CandidateProfile, user_id, with_for_update=True, populate_existing=True)
+    assert row is not None
+    if wanted.on and not row.shared:
+        if wanted.consent is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Agree to make your profile public first.",
+            )
+        row.share_consent_at = datetime.now(UTC)
+        row.share_consent_version = wanted.consent
+        row.share_slug = row.share_slug or secrets.token_urlsafe(12)
+    row.shared = wanted.on
+    if wanted.show is not None:
+        row.share_show = _shown(list(wanted.show))
+    db.flush()
+
+
+def _public_row(db: Session, slug: str) -> CandidateProfile | None:
+    return db.scalar(
+        select(CandidateProfile).where(CandidateProfile.share_slug == slug, CandidateProfile.shared)
+    )
+
+
+def public(db: Session, slug: str) -> PublicProfileOut | None:
+    """Built up from an empty profile, so a detail nobody listed here can't slip out."""
+    row = _public_row(db, slug)
+    if row is None:
+        return None
+    account = db.get(Profile, row.user_id)
+    if account is None:
+        return None
+    mine = read(db, row.user_id)
+    show = set(_shown(row.share_show))
+    out = PublicProfileOut(
+        name=account.name or "",
+        email=account.email if "email" in show else "",
+        photo=photo_name(row.photo_path) if "photo" in show else "",
+        about=About(headline=mine.about.headline, summary=mine.about.summary),
+    )
+    for part, fields in (
+        ("place", ("city", "country")),
+        ("links", ("portfolio", "links")),
+        ("work", ("level", "years")),
+        ("phone", ("phone", "phone2")),
+    ):
+        if part in show:
+            for f in fields:
+                setattr(out.about, f, getattr(mine.about, f))
+    for section in ("work", "education", "skills", "projects", "achievements"):
+        if section in show:
+            setattr(out, section, getattr(mine, section))
+    for part, fields in (
+        ("wishes", ("search", "types", "roles", "places", "ways", "relocate", "start")),
+        ("salary", ("salary", "currency")),
+        ("visa", ("visa",)),
+    ):
+        if part in show:
+            for f in fields:
+                setattr(out.wishes, f, getattr(mine.wishes, f))
+    for f in PERSONAL:
+        if f in show:
+            setattr(out.personal, f, getattr(mine.personal, f))
+    return out
+
+
+def public_photo(db: Session, slug: str) -> str | None:
+    row = _public_row(db, slug)
+    return row.photo_path if row is not None and "photo" in _shown(row.share_show) else None
 
 
 def compare(suggested: dict[str, Any], mine: ProfilePatch) -> Suggested:

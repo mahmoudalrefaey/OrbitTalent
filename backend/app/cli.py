@@ -4,6 +4,9 @@
   uv run python -m app.cli configure-worker --url URL
                                                     point Supabase's wake-up hook at the API
   uv run python -m app.cli drain                    run queued work now (no wake-up needed)
+  uv run python -m app.cli repair-symbols [--apply]
+                                                    correct saved text that shows empty boxes;
+                                                    without --apply it only counts the rows
   uv run python -m app.cli export-openapi           write openapi.json, the contract the
                                                     frontend's types are generated from
 
@@ -93,6 +96,17 @@ def drain() -> None:
     print(f"ran {total} job(s)")
 
 
+def repair_symbols(apply: bool) -> None:
+    from app.core.db import get_sessionmaker
+    from app.services.glyph_repair import repair
+    from app.services.storage import get_storage
+
+    with get_sessionmaker()() as db:
+        rows = repair(db, get_storage(), apply=apply)
+        db.commit()
+    print(f"{'corrected' if apply else 'would correct'} {rows} row(s)")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -100,6 +114,8 @@ def main(argv: list[str] | None = None) -> None:
     cw = sub.add_parser("configure-worker")
     cw.add_argument("--url", required=True, help="Public URL of POST /internal/worker")
     sub.add_parser("drain")
+    rs = sub.add_parser("repair-symbols")
+    rs.add_argument("--apply", action="store_true", help="Save the corrections")
     eo = sub.add_parser("export-openapi")
     eo.add_argument("--out", type=Path, default=OPENAPI_PATH)
     args = parser.parse_args(argv)
@@ -109,6 +125,8 @@ def main(argv: list[str] | None = None) -> None:
         configure_worker(args.url)
     elif args.cmd == "export-openapi":
         export_openapi(args.out)
+    elif args.cmd == "repair-symbols":
+        repair_symbols(args.apply)
     else:
         drain()
 

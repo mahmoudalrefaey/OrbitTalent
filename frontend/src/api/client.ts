@@ -54,8 +54,10 @@ export type EditStatus = TailorEdit["status"];
 export type Preview = Schemas["PreviewOut"];
 export type CoachUsage = Schemas["UsageOut"];
 export type CandidateProfile = Schemas["CandidateProfileOut"];
-export type ProfileFacts = Omit<CandidateProfile, "wishes" | "personal" | "achievements" | "photo" | "fill">;
+export type ProfileFacts = Omit<CandidateProfile, "wishes" | "personal" | "achievements" | "photo" | "sharing" | "fill">;
 export type Suggested = Schemas["Suggested"];
+export type Shown = CandidateProfile["sharing"]["show"][number];
+export type PublicProfile = Schemas["PublicProfileOut"];
 
 // Display orders. `satisfies` keeps them in step with the generated unions.
 export const CANDIDATE_STAGES = [
@@ -220,8 +222,17 @@ export const api = {
   },
   removeProfilePhoto: () => req<CandidateProfile>("/me/profile/photo", { method: "DELETE" }),
   /** Each section sent replaces what was saved; the others stay as they are. */
-  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill" | "photo">>) =>
+  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill" | "photo" | "sharing">>) =>
     req<CandidateProfile>("/me/profile", { method: "PATCH", body: json(sections) }),
+  /** `agreed` only when the person pressed "Make it public". Without it the server refuses to make
+   *  a private profile public, so another open tab can't do it by accident. */
+  shareProfile: ({ on, show, agreed }: { on: boolean; show?: Shown[]; agreed?: true }) =>
+    req<CandidateProfile>("/me/profile/sharing", {
+      method: "PUT",
+      body: json({ on, ...(show && { show }), ...(agreed && { consent: PRIVACY_VERSION }) }),
+    }),
+  publicProfile: (slug: string) => req<PublicProfile>(`/public/profiles/${encodeURIComponent(slug)}`),
+  publicPhoto: async (slug: string) => (await blob(`/public/profiles/${encodeURIComponent(slug)}/photo`)).blob,
   clearProfile: () => req<void>("/me/profile", { method: "DELETE" }),
   /** Pressing the button is the agreement to the notice next to it. */
   fillProfile: (cvId: number) =>

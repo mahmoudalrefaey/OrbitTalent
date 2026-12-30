@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { Field } from "@/components/field";
+import { LinkIcon } from "@/components/link-icon";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { ChooseMany, ChooseOne } from "@/components/ui/choice";
@@ -12,7 +13,7 @@ import { DETAIL_MAX, tidy } from "@/lib/details";
 import { cn, errorText } from "@/lib/utils";
 import { MONTHS } from "./dates";
 import { ItemList, useItems } from "./items";
-import { MAX_LINKS, isGitHub, isLinkedIn, join, split } from "./links";
+import { join, linkProblems, split } from "./links";
 import * as M from "./model";
 import { yearsFrom } from "./month-pick";
 import { PhotoField } from "./photo";
@@ -85,11 +86,7 @@ export function SectionForm({
   function problems(): Record<string, string> {
     const found: Record<string, string> = {};
     if (id === "about" && !tidy(name)) found.name = "Enter your name";
-    if (id === "links") {
-      if (links.linkedin.trim() && !isLinkedIn(links.linkedin)) found.linkedin = "Enter your linkedin.com address, or add this under other links.";
-      if (links.github.trim() && !isGitHub(links.github)) found.github = "Enter your github.com address, or add this under other links.";
-      if (join(links).length > MAX_LINKS) found.form = `You can keep up to ${MAX_LINKS} links here. Remove some first.`;
-    }
+    if (id === "links") Object.assign(found, linkProblems(links, p.about.portfolio));
     if (id === "personal" && p.personal.birth) {
       const [y, m, d] = p.personal.birth.split("-").map(Number);
       const day = new Date(y, m - 1, d);
@@ -232,10 +229,10 @@ export function SectionForm({
       };
       return (
         <>
-          <Field {...field("linkedin")} label="LinkedIn" placeholder="linkedin.com/in/you" maxLength={300} value={links.linkedin} onChange={(linkedin) => change({ linkedin })} />
-          <Field {...field("github")} label="GitHub" placeholder="github.com/you" maxLength={300} value={links.github} onChange={(github) => change({ github })} />
-          <Field {...field("portfolio")} label="Portfolio or website" maxLength={300} value={about.portfolio} onChange={(portfolio) => set("about", { portfolio })} />
-          <TagField key={`o-${version}`} label="Other links" maxLength={300} value={links.other} onChange={(other) => change({ other })} />
+          <Field {...field("linkedin")} label="LinkedIn" icon={<LinkIcon link="linkedin.com" />} placeholder="linkedin.com/in/you" maxLength={300} value={links.linkedin} onChange={(linkedin) => change({ linkedin })} />
+          <Field {...field("github")} label="GitHub" icon={<LinkIcon link="github.com" />} placeholder="github.com/you" maxLength={300} value={links.github} onChange={(github) => change({ github })} />
+          <Field {...field("portfolio")} label="Portfolio or website" icon={<LinkIcon link={about.portfolio} />} maxLength={300} value={about.portfolio} onChange={(portfolio) => set("about", { portfolio })} />
+          <TagField key={`o-${version}`} label="Other social links" error={errors.other} icon={(l) => <LinkIcon link={l} />} hint="Your page on X, Behance, Medium, YouTube and others. Press Enter to add each one." maxLength={300} value={links.other} onChange={(other) => change({ other })} />
         </>
       );
     },
@@ -243,7 +240,7 @@ export function SectionForm({
       <>
         <p className="flex gap-2.5 rounded-md bg-accent px-4 py-3 text-body text-accent-foreground">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          All of this is optional. It never goes to the AI and never changes a score.
+          All of this is optional. It never goes to the AI, never changes a score, and stays off your public profile unless you switch it on there.
         </p>
         <BirthDate value={personal.birth} error={errors.birth} onChange={(birth) => set("personal", { birth })} />
         <ChooseOne label="Gender" options={M.GENDERS} value={personal.gender} onChange={(gender) => set("personal", { gender })} />

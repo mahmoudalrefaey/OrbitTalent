@@ -1,4 +1,4 @@
-"""A job seeker's private profile. Every query is scoped to the signed-in person, and no HR
+"""A job seeker's own profile. Every query is scoped to the signed-in person, and no HR
 route reads these tables."""
 
 import uuid
@@ -13,7 +13,14 @@ from app.core.errors import conflict, not_found
 from app.models import ProfileFill
 from app.routers.me_coach import get_cv, storage_down
 from app.schemas.base import WaitingOut
-from app.schemas.profile import CandidateProfileOut, Facts, FillIn, FillOut, ProfilePatch
+from app.schemas.profile import (
+    CandidateProfileOut,
+    Facts,
+    FillIn,
+    FillOut,
+    ProfilePatch,
+    SharingIn,
+)
 from app.services import candidate_profile, coach, queue
 from app.services.accounts import renew_cv_consent
 from app.services.photo import BadPhoto, tidy_photo
@@ -46,9 +53,12 @@ def _out(db: DB, ctx: CandidateContext) -> CandidateProfileOut:
             else None,
             waiting=WaitingOut.model_validate(waiting, from_attributes=True) if waiting else None,
         )
-    path = candidate_profile.photo_path(db, ctx.user_id) or ""
-    photo = path.rsplit("/", 1)[-1].removesuffix(".jpg")
-    return CandidateProfileOut(**mine.model_dump(), photo=photo, fill=out)
+    return CandidateProfileOut(
+        **mine.model_dump(),
+        photo=candidate_profile.photo_name(candidate_profile.photo_path(db, ctx.user_id)),
+        sharing=candidate_profile.sharing(db, ctx.user_id),
+        fill=out,
+    )
 
 
 @router.get("", response_model=CandidateProfileOut)
@@ -66,6 +76,13 @@ def save_profile(body: ProfilePatch, ctx: Candidate, db: DB) -> CandidateProfile
 def clear_profile(ctx: Candidate, db: DB) -> Response:
     candidate_profile.clear(db, ctx.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/sharing", response_model=CandidateProfileOut)
+def change_sharing(body: SharingIn, ctx: Candidate, db: DB) -> CandidateProfileOut:
+    """Make the profile public or private, and choose what others see."""
+    candidate_profile.share(db, ctx.user_id, body)
+    return _out(db, ctx)
 
 
 NO_PHOTO = "You don't have a photo."

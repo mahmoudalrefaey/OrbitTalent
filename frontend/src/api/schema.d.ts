@@ -423,6 +423,26 @@ export interface paths {
         patch: operations["save_profile_api_me_profile_patch"];
         trace?: never;
     };
+    "/api/me/profile/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Sharing
+         * @description Make the profile public or private, and choose what others see.
+         */
+        put: operations["change_sharing_api_me_profile_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/profile/photo": {
         parameters: {
             query?: never;
@@ -474,6 +494,40 @@ export interface paths {
         put?: never;
         /** Accept Suggestions */
         post: operations["accept_suggestions_api_me_profile_fill_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/profiles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Public Profile */
+        get: operations["read_public_profile_api_public_profiles__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/profiles/{slug}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Public Photo */
+        get: operations["read_public_photo_api_public_profiles__slug__photo_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1643,6 +1697,7 @@ export interface components {
             personal: components["schemas"]["Personal-Output"];
             /** Photo */
             photo: string;
+            sharing: components["schemas"]["SharingOut"];
             fill: components["schemas"]["FillOut"] | null;
         };
         /** Certificate */
@@ -2664,6 +2719,85 @@ export interface components {
              */
             details: string;
         };
+        /**
+         * PublicProfileOut
+         * @description What the person chose to show; everything else is empty.
+         */
+        PublicProfileOut: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Output"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["Work-Output"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["Education-Output"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Output"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["Project-Output"][];
+            /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Output"][];
+            /**
+             * @default {
+             *       "search": "",
+             *       "types": [],
+             *       "roles": [],
+             *       "places": [],
+             *       "ways": [],
+             *       "relocate": "",
+             *       "start": "",
+             *       "currency": "",
+             *       "visa": ""
+             *     }
+             */
+            wishes: components["schemas"]["Wishes-Output"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Output"];
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Photo */
+            photo: string;
+        };
         /** QuickOut */
         QuickOut: {
             /** Score */
@@ -2950,6 +3084,24 @@ export interface components {
              * @enum {string}
              */
             mode: "semantic" | "keyword" | "filters";
+        };
+        /** SharingIn */
+        SharingIn: {
+            /** On */
+            on: boolean;
+            /** Show */
+            show?: ("photo" | "place" | "links" | "work" | "education" | "skills" | "projects" | "achievements" | "wishes" | "salary" | "visa" | "email" | "phone" | "birth" | "gender" | "nationality" | "military" | "marital" | "licence")[] | null;
+            /** Consent */
+            consent?: string | null;
+        };
+        /** SharingOut */
+        SharingOut: {
+            /** On */
+            on: boolean;
+            /** Slug */
+            slug: string;
+            /** Show */
+            show: ("photo" | "place" | "links" | "work" | "education" | "skills" | "projects" | "achievements" | "wishes" | "salary" | "visa" | "email" | "phone" | "birth" | "gender" | "nationality" | "military" | "marital" | "licence")[];
         };
         /** SkillGap */
         SkillGap: {
@@ -4428,6 +4580,39 @@ export interface operations {
             };
         };
     };
+    change_sharing_api_me_profile_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_photo_api_me_profile_photo_get: {
         parameters: {
             query?: never;
@@ -4572,6 +4757,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_public_profile_api_public_profiles__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_public_photo_api_public_profiles__slug__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

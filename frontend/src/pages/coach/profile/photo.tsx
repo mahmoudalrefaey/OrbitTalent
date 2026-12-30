@@ -8,8 +8,7 @@ import { cn, errorText } from "@/lib/utils";
 import type { ProfileStore } from "./use-profile";
 
 /** The photo as an address an <img> can show. Unlike a blob: address, it never has to be cleaned up. */
-async function loadPhoto() {
-  const file = await api.profilePhoto();
+async function asAddress(file: Blob) {
   return new Promise<string>((done, failed) => {
     const reader = new FileReader();
     reader.onload = () => done(reader.result as string);
@@ -18,11 +17,21 @@ async function loadPhoto() {
   });
 }
 
-/** The person's photo, or their initials. */
-export function Photo({ photo, name, size, className }: { photo: string; name: string; size: number; className?: string }) {
+interface PhotoProps {
+  /** Changes with each new photo; empty when there is none. */
+  photo: string;
+  name: string;
+  size: number;
+  className?: string;
+}
+
+/** The signed-in person's photo, or their initials. */
+export const Photo = (props: PhotoProps) => <PhotoView {...props} load={api.profilePhoto} />;
+
+export function PhotoView({ photo, name, size, className, load }: PhotoProps & { load: () => Promise<Blob> }) {
   const { data: url, isPending } = useQuery({
-    queryKey: ["my-photo", photo],
-    queryFn: loadPhoto,
+    queryKey: ["photo", photo],
+    queryFn: async () => asAddress(await load()),
     enabled: !!photo,
     staleTime: Infinity,
   });

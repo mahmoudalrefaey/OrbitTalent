@@ -35,6 +35,7 @@ const Assessments = lazy(() => import("@/pages/coach/Assessments"));
 const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
 const TailorEditor = lazy(() => import("@/pages/coach/TailorEditor"));
 const CoachProfile = lazy(() => import("@/pages/coach/Profile"));
+const PublicProfile = lazy(() => import("@/pages/PublicProfile"));
 const ProfileEditor = lazy(() => import("@/pages/coach/ProfileEditor"));
 const CoachSettings = lazy(() => import("@/pages/coach/Settings"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
@@ -54,6 +55,16 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/privacy" element={<Privacy />} />
       </Route>
+
+      {/* A job seeker's profile, for anyone with their link */}
+      <Route
+        path="/p/:slug"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <PublicProfile />
+          </Suspense>
+        }
+      />
 
       {/* Public auth */}
       <Route path="/signin" element={<SignIn />} />

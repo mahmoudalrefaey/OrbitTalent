@@ -70,7 +70,8 @@ def _account(db: Session, profile: Profile) -> dict[str, Any]:
 def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipFile) -> list[str]:
     mine = profile.user_id
     _add(z, "account.json", _account(db, profile))
-    _add(z, "profile.json", candidate_profile.read(db, mine).model_dump())
+    saved = candidate_profile.read(db, mine).model_dump()
+    _add(z, "profile.json", {**saved, "sharing": candidate_profile.sharing(db, mine).model_dump()})
     docs = db.scalars(
         select(CVDocument).where(CVDocument.user_id == mine).order_by(CVDocument.id)
     ).all()

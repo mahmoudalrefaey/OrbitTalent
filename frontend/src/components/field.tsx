@@ -9,14 +9,23 @@ interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" |
   onChange: (value: string) => void;
   error?: string | null;
   hint?: ReactNode;
+  /** Shown before the label. */
+  icon?: ReactNode;
 }
 
 /** A labelled text field with its hint and error tied to it for screen readers. */
-export function Field({ id, label, value, onChange, error, hint, ...input }: Props) {
+export function Field({ id, label, value, onChange, error, hint, icon, ...input }: Props) {
   const help = error || hint;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      {icon ? (
+        <div className="flex items-center gap-2 text-foreground">
+          {icon}
+          <Label htmlFor={id}>{label}</Label>
+        </div>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       <Input
         id={id}
         value={value}

@@ -1,7 +1,7 @@
 import type { CandidateProfile } from "@/api/client";
 import type { Options } from "@/components/ui/choice";
 
-export type Sections = Omit<CandidateProfile, "fill" | "photo">;
+export type Sections = Omit<CandidateProfile, "fill" | "photo" | "sharing">;
 export type Work = Sections["work"][number];
 export type Education = Sections["education"][number];
 export type Project = Sections["projects"][number];
@@ -113,7 +113,7 @@ export const SECTIONS = [
   { id: "projects", title: "Projects and achievements" },
   { id: "looking-for", title: "What I'm looking for" },
   { id: "contact", title: "Contact and place" },
-  { id: "links", title: "Links" },
+  { id: "links", title: "Social links" },
   { id: "personal", title: "Personal details" },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];

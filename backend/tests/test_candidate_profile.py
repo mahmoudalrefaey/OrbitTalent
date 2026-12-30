@@ -382,7 +382,8 @@ def test_tailoring_never_sends_contact_details_or_job_wishes(client, storage, co
     about = {
         "headline": "Reach me",
         "phone": "+20 100 777 8899",
-        "links": ["https://omniaz.example"],
+        "links": ["https://linkedin.com/in/omniaz"],
+        "portfolio": "https://omniaz.example",
         "city": "Giza",
     }
     work = {

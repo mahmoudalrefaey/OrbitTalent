@@ -14,6 +14,7 @@ import { useItems } from "./profile/items";
 import { EDIT, isNew, linksOf, type ListKey, type SectionId } from "./profile/model";
 import { Photo } from "./profile/photo";
 import { EMPTY, PrivateFacts, ProfileLinks, partOf, type Part } from "./profile/show";
+import { Sharing } from "./profile/sharing";
 import { ProfileState } from "./profile/state";
 import { useProfile } from "./profile/use-profile";
 
@@ -85,14 +86,15 @@ export default function Profile() {
             </Button>
           )}
         </div>
+        <Sharing store={store} profile={p} email={user?.email ?? ""} />
         {linksOf(p).length > 0 && <ProfileLinks p={p} />}
         <details open={window.matchMedia("(min-width: 1024px)").matches} className="group rounded-lg bg-secondary">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 text-label font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <Lock className="h-4 w-4" aria-hidden /> Only you
+            <Lock className="h-4 w-4" aria-hidden /> Contact and personal
             <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-base group-open:rotate-90" aria-hidden />
           </summary>
           <div className="space-y-3 px-4 pb-4">
-            <PrivateFacts p={p} email={user?.email ?? ""} />
+            <PrivateFacts p={p} email={user?.email ?? ""} shown={p.sharing.on ? p.sharing.show : undefined} />
             <div className="flex flex-wrap gap-x-4">
               <Link to={`${EDIT}/contact`} className="inline-flex min-h-8 items-center text-label font-semibold text-link underline-offset-4 hover:underline">
                 Edit contact
@@ -155,7 +157,7 @@ export default function Profile() {
           );
         })}
         <p className="max-w-prose text-caption text-muted-foreground">
-          Only you can see your profile. When you tailor a CV, Google&apos;s AI can use your work, education, skills and
+          {p.sharing.on ? "Anyone with your link can see what you chose to show." : "Only you can see your profile."} When you tailor a CV, Google&apos;s AI can use your work, education, skills and
           projects, without your name or contact details. It never sees the rest.
         </p>
         {(!isNew(p) || p.photo) && <ClearProfile store={store} />}
@@ -238,7 +240,7 @@ function ClearProfile({ store }: { store: ReturnType<typeof useProfile> }) {
             </>
           }
         >
-          <p className="text-body text-copy">Everything in it goes, including your photo. This can&apos;t be undone. Your CVs stay.</p>
+          <p className="text-body text-copy">Everything in it goes, including your photo, and your public link stops working. This can&apos;t be undone. Your CVs stay.</p>
           {clear.isError && (
             <p role="alert" className="text-body text-danger">
               {errorText(clear.error)}

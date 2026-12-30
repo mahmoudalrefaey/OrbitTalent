@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/misc";
@@ -13,13 +13,16 @@ interface Props {
   maxLength?: number;
   /** Several can be typed at once, with commas between them. */
   commas?: boolean;
+  error?: string;
+  /** Shown before each entry. */
+  icon?: (value: string) => ReactNode;
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** A short list the person builds by typing. What's typed counts straight away, so saving never
  *  loses it; Enter turns it into a chip and makes room for the next one. */
-export function TagField({ label, value, onChange, hint, placeholder, maxLength = 120, commas }: Props) {
+export function TagField({ label, value, onChange, hint, placeholder, maxLength = 120, commas, icon, error }: Props) {
   const id = useId();
   const [chips, setChips] = useState(value);
   const [text, setText] = useState("");
@@ -52,6 +55,7 @@ export function TagField({ label, value, onChange, hint, placeholder, maxLength 
               key={v}
               className="inline-flex max-w-full items-center gap-1 rounded-sm bg-secondary py-0.5 pl-2 pr-0.5 text-caption font-medium text-foreground"
             >
+              {icon?.(v)}
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">{v}</span>
               <button
                 type="button"
@@ -71,6 +75,7 @@ export function TagField({ label, value, onChange, hint, placeholder, maxLength 
         placeholder={placeholder}
         maxLength={commas ? undefined : maxLength}
         aria-describedby={`${id}-help`}
+        aria-invalid={!!error}
         onChange={(e) => update(chips, e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && text.trim()) {
@@ -80,8 +85,8 @@ export function TagField({ label, value, onChange, hint, placeholder, maxLength 
           }
         }}
       />
-      <p id={`${id}-help`} className="text-xs text-muted-foreground">
-        {hint ?? "Press Enter to add each one."}
+      <p id={`${id}-help`} role={error ? "alert" : undefined} className={`text-xs [overflow-wrap:anywhere] ${error ? "text-danger" : "text-muted-foreground"}`}>
+        {error || (hint ?? "Press Enter to add each one.")}
       </p>
     </div>
   );

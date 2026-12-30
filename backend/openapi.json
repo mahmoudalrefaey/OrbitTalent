@@ -1304,6 +1304,53 @@
         ]
       }
     },
+    "/api/me/profile/sharing": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Change Sharing",
+        "description": "Make the profile public or private, and choose what others see.",
+        "operationId": "change_sharing_api_me_profile_sharing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/me/profile/photo": {
       "get": {
         "tags": [
@@ -1502,6 +1549,88 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/public/profiles/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Read Public Profile",
+        "operationId": "read_public_profile_api_public_profiles__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/profiles/{slug}/photo": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Read Public Photo",
+        "operationId": "read_public_photo_api_public_profiles__slug__photo_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/hr/workspace": {
@@ -5088,6 +5217,9 @@
             "type": "string",
             "title": "Photo"
           },
+          "sharing": {
+            "$ref": "#/components/schemas/SharingOut"
+          },
           "fill": {
             "anyOf": [
               {
@@ -5110,6 +5242,7 @@
           "wishes",
           "personal",
           "photo",
+          "sharing",
           "fill"
         ],
         "title": "CandidateProfileOut"
@@ -7293,6 +7426,121 @@
         ],
         "title": "Project"
       },
+      "PublicProfileOut": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Output",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/Work-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/Education-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Output",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Projects",
+            "default": []
+          },
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/Achievement-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Achievements",
+            "default": []
+          },
+          "wishes": {
+            "$ref": "#/components/schemas/Wishes-Output",
+            "default": {
+              "search": "",
+              "types": [],
+              "roles": [],
+              "places": [],
+              "ways": [],
+              "relocate": "",
+              "start": "",
+              "currency": "",
+              "visa": ""
+            }
+          },
+          "personal": {
+            "$ref": "#/components/schemas/Personal-Output",
+            "default": {
+              "birth": "",
+              "gender": "",
+              "nationality": "",
+              "military": "",
+              "marital": "",
+              "licence": ""
+            }
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "photo": {
+            "type": "string",
+            "title": "Photo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "about",
+          "work",
+          "education",
+          "skills",
+          "projects",
+          "achievements",
+          "wishes",
+          "personal",
+          "name",
+          "email",
+          "photo"
+        ],
+        "title": "PublicProfileOut",
+        "description": "What the person chose to show; everything else is empty."
+      },
       "QuickOut": {
         "properties": {
           "score": {
@@ -8167,6 +8415,114 @@
           "mode"
         ],
         "title": "SearchResult"
+      },
+      "SharingIn": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "show": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "place",
+                    "links",
+                    "work",
+                    "education",
+                    "skills",
+                    "projects",
+                    "achievements",
+                    "wishes",
+                    "salary",
+                    "visa",
+                    "email",
+                    "phone",
+                    "birth",
+                    "gender",
+                    "nationality",
+                    "military",
+                    "marital",
+                    "licence"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show"
+          },
+          "consent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "SharingIn"
+      },
+      "SharingOut": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "show": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "photo",
+                "place",
+                "links",
+                "work",
+                "education",
+                "skills",
+                "projects",
+                "achievements",
+                "wishes",
+                "salary",
+                "visa",
+                "email",
+                "phone",
+                "birth",
+                "gender",
+                "nationality",
+                "military",
+                "marital",
+                "licence"
+              ]
+            },
+            "type": "array",
+            "title": "Show"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "slug",
+          "show"
+        ],
+        "title": "SharingOut"
       },
       "SkillGap": {
         "properties": {

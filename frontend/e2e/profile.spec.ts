@@ -41,7 +41,7 @@ const FULL: CandidateProfile = {
     country: "Egypt",
     phone: "+20 100 555 0101",
     portfolio: "https://omar.example.com",
-    links: ["https://www.linkedin.com/in/omar-test", "https://github.com/omar-test"],
+    links: ["https://www.linkedin.com/in/omar-test", "https://github.com/omar-test", "https://x.com/omar-test"],
     level: "experienced",
     years: 7,
   },
@@ -100,7 +100,7 @@ for (const size of ["", " @mobile"]) {
   for (const titles of [
     ["About you", "Experience", "Education"],
     ["Skills and languages", "Projects and achievements", "What I'm looking for"],
-    ["Contact and place", "Links", "Personal details"],
+    ["Contact and place", "Social links", "Personal details"],
   ]) {
     test(`editing is accessible and fits the screen: ${titles.join(", ")}${size}`, async ({ page, signIn, backend }) => {
       test.setTimeout(60_000); // two full accessibility checks for every section
@@ -237,7 +237,7 @@ test("leaving a section with changes asks first", async ({ page, signIn, backend
   await signIn(JOB_SEEKER);
   await open(page, "contact");
   await page.getByLabel("City").fill("Giza");
-  await page.getByRole("link", { name: "Links" }).click();
+  await page.getByRole("link", { name: "Social links" }).click();
   const box = page.getByRole("dialog", { name: "Leave without saving?" });
   await box.getByRole("button", { name: "Keep editing" }).click();
   await expect(page.getByLabel("City")).toHaveValue("Giza");
@@ -245,7 +245,7 @@ test("leaving a section with changes asks first", async ({ page, signIn, backend
   await expect(page.getByLabel("City")).toHaveValue("");
 
   await page.getByLabel("City").fill("Giza");
-  await page.getByRole("link", { name: "Links" }).click();
+  await page.getByRole("link", { name: "Social links" }).click();
   await box.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page).toHaveURL("/me/profile/edit/links");
   expect(backend.profileSaves).toEqual([]);
@@ -254,7 +254,7 @@ test("leaving a section with changes asks first", async ({ page, signIn, backend
 test("personal details are optional, and for people aged 18 or older", async ({ page, signIn, backend }) => {
   await signIn(JOB_SEEKER);
   await open(page, "personal");
-  await expect(page.getByText("It never goes to the AI and never changes a score.")).toBeVisible();
+  await expect(page.getByText("It never goes to the AI, never changes a score, and stays off your public profile")).toBeVisible();
   const year = page.getByLabel("Year", { exact: true });
   await page.getByLabel("Day", { exact: true }).selectOption("31");
   await page.getByLabel("Month", { exact: true }).selectOption("Dec");
@@ -272,18 +272,26 @@ test("personal details are optional, and for people aged 18 or older", async ({ 
   await expect(region(page, "Only you see this").getByText("3 Feb 1995")).toBeVisible();
 });
 
-test("links have boxes of their own, and the others are kept", async ({ page, signIn, backend }) => {
-  backend.profile.about.links = ["https://github.com/omar-test", "https://omar.example.com/blog"];
+test("links are for social pages: a repository or a website is sent to its own place", async ({ page, signIn, backend }) => {
+  backend.profile.about.links = ["https://github.com/omar-test", "https://x.com/omar-test"];
   await signIn(JOB_SEEKER);
   await open(page, "links");
   await expect(page.getByLabel("GitHub")).toHaveValue("https://github.com/omar-test");
+  await page.getByLabel("GitHub").fill("https://github.com/omar-test/ledger");
   await page.getByLabel("LinkedIn").fill("example.com/omar");
   await save(page);
-  await expect(page.getByText(/Enter your linkedin.com address/)).toBeVisible();
+  await expect(page.getByText("This is a repository. Add it under Projects instead.")).toBeVisible();
+  await expect(page.getByText("Enter the address of your page, such as linkedin.com/in/you.")).toBeVisible();
+  await page.getByLabel("GitHub").fill("github.com/omar-test");
   await page.getByLabel("LinkedIn").fill("linkedin.com/in/omar-test");
+  await page.getByRole("textbox", { name: "Other social links" }).fill("https://omar.example.com");
   await save(page);
-  await expect(page.getByText("Links: saved.")).toBeVisible();
-  expect(backend.profile.about.links).toEqual(["linkedin.com/in/omar-test", "https://github.com/omar-test", "https://omar.example.com/blog"]);
+  await expect(page.getByText(/omar.example.com isn't your page on a social site/)).toBeVisible();
+  expect(backend.profileSaves).toEqual([]);
+  await page.getByRole("textbox", { name: "Other social links" }).fill("https://behance.net/omar");
+  await save(page);
+  await expect(page.getByText("Social links: saved.")).toBeVisible();
+  expect(backend.profile.about.links).toEqual(["linkedin.com/in/omar-test", "github.com/omar-test", "https://x.com/omar-test", "https://behance.net/omar"]);
 });
 
 test("a photo is saved as soon as it's chosen, and can be removed", async ({ page, signIn, backend }) => {
@@ -399,6 +407,88 @@ test("clearing the profile empties it, after asking", async ({ page, signIn, bac
   await box.getByRole("button", { name: "Clear my profile" }).click();
   await expect(page.getByText("Your profile is empty.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start with my CV" })).toBeVisible();
+});
+
+for (const size of ["", " @mobile"]) {
+  test(`a profile is private until its switch is on, and shows only what was chosen${size}`, async ({ page, signIn, backend, context, browser }) => {
+    test.setTimeout(60_000);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    backend.profile = { ...structuredClone(FULL), photo: "a1b2" };
+    await signIn(JOB_SEEKER);
+    await open(page);
+    const card = region(page, "Public profile");
+    const toggle = card.getByRole("switch", { name: "Public profile" });
+    await expect(card.getByText("Off. Only you can see your profile.")).toBeVisible();
+    await toggle.click();
+    const box = page.getByRole("dialog");
+    await expect(box.getByRole("switch", { name: "Work and experience" })).toBeChecked();
+    for (const hidden of ["Email", "Phone", "Lowest salary", "Birth date", "Gender", "Nationality", "Marital status"])
+      await expect(box.getByRole("switch", { name: hidden })).not.toBeChecked();
+    await looksRight(page);
+
+    // Closing without agreeing changes nothing.
+    await box.getByRole("button", { name: "Keep it private" }).click();
+    await expect(toggle).not.toBeChecked();
+    expect(backend.shareRequests).toEqual([]);
+
+    await toggle.click();
+    await box.getByRole("switch", { name: "Projects" }).click();
+    await box.getByRole("switch", { name: "Email" }).click();
+    await box.getByRole("button", { name: "Make it public" }).click();
+    await expect(toggle).toBeChecked();
+    expect(backend.shareRequests).toMatchObject([{ on: false }, { on: false }, { on: true, consent: "2026-12-30" }]);
+    expect(backend.shareRequests[0].consent).toBeUndefined();
+    await looksRight(page);
+
+    await card.getByRole("button", { name: "Copy link" }).click();
+    await expect(page.getByText("Link copied.")).toBeVisible();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URL(link).pathname).toBe("/p/abc123");
+
+    // Someone else, without an account.
+    const elsewhere = await browser.newContext({ viewport: page.viewportSize() });
+    const guest = await elsewhere.newPage();
+    await backend.install(guest);
+    await guest.goto(link);
+    await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Omar Test");
+    await expect(guest).toHaveTitle("Omar Test | Orbit Talent");
+    await expect(guest.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    await expect(guest.getByText("omar@example.com")).toBeVisible();
+    await expect(guest.getByText("Ledger")).toBeHidden();
+    await expect(guest.getByText("60,000")).toBeHidden();
+    await expect(guest.getByText("+20 100 555 0101")).toBeHidden();
+    await expect(guest.getByRole("button", { name: /edit|add/i })).toHaveCount(0);
+    await looksRight(guest);
+
+    await toggle.click();
+    await expect(page.getByText("Your profile is private again. The link stopped working.")).toBeVisible();
+    await guest.reload();
+    await expect(guest.getByRole("heading", { level: 1 })).toHaveText("This profile isn't public");
+    await looksRight(guest);
+    await elsewhere.close();
+  });
+}
+
+test("a change made here can't make a profile public that was made private in another tab", async ({ page, signIn, backend }) => {
+  backend.profile = structuredClone(FULL);
+  backend.profile.sharing = { ...backend.profile.sharing, on: true, slug: "abc123" };
+  await signIn(JOB_SEEKER);
+  await open(page);
+  await page.getByRole("button", { name: "Choose what people see" }).click();
+  backend.profile = { ...backend.profile, sharing: { ...backend.profile.sharing, on: false } };
+  await page.getByRole("dialog").getByRole("switch", { name: "Phone" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Your last change isn't saved.");
+  await expect(page.getByRole("dialog").getByRole("switch", { name: "Phone" })).not.toBeChecked();
+  expect(backend.profile.sharing.on).toBe(false);
+});
+
+test("links show the icon and name of their site", async ({ page, signIn, backend }) => {
+  backend.profile = structuredClone(FULL);
+  await signIn(JOB_SEEKER);
+  await open(page);
+  const links = page.getByRole("list", { name: "Social links and website" }).getByRole("link");
+  await expect(links).toHaveText(["omar.example.com", "LinkedIn omar-test", "GitHub omar-test", "X omar-test"]);
+  await expect(links.locator("svg")).toHaveCount(4);
 });
 
 test("skills are added with Enter, and removed one by one", async ({ page, signIn, backend }) => {

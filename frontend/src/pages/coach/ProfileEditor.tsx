@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useBlocker, useParams } from "react-router";
 import { ArrowLeft, ChevronRight } from "lucide-react";
+import type { CandidateProfile } from "@/api/client";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/context/auth";
@@ -100,7 +101,7 @@ export default function ProfileEditor() {
               <SectionForm key={id} id={id} store={store} profile={profile} onDraft={setDraft} onDirty={onDirty} />
             </div>
             <div className="mt-6 md:col-start-2 xl:col-start-3 xl:mt-0">
-              <Preview id={id} draft={draft ?? { profile, name: user?.name ?? "" }} photo={profile.photo} email={user?.email ?? ""} />
+              <Preview id={id} draft={draft ?? { profile, name: user?.name ?? "" }} profile={profile} email={user?.email ?? ""} />
             </div>
           </div>
         </>
@@ -137,14 +138,14 @@ const PARTS: Partial<Record<SectionId, Part[]>> = {
 };
 
 /** The section as it looks on the profile, following what's typed. */
-function Preview({ id, draft: { profile: p, name }, photo, email }: { id: SectionId; draft: Draft; photo: string; email: string }) {
+function Preview({ id, draft: { profile: p, name }, profile, email }: { id: SectionId; draft: Draft; profile: CandidateProfile; email: string }) {
   const secret = id === "contact" || id === "personal";
   const parts = (PARTS[id] ?? []).map((part) => [part, partOf(part, p)] as const).filter(([, shown]) => shown);
   const empty = <p className="text-body text-muted-foreground">It appears here as you fill it in.</p>;
   return (
     <section aria-labelledby="preview" className="xl:sticky xl:top-24">
       <h2 id="preview" className="mb-3 font-sans text-label font-semibold text-foreground">
-        {secret ? "Only you see this" : "How it looks"}
+        {secret ? (profile.sharing.on ? "Contact and personal" : "Only you see this") : "How it looks"}
       </h2>
       <div
         // A long preview scrolls inside its box, so it has to be reachable with the keyboard.
@@ -157,7 +158,7 @@ function Preview({ id, draft: { profile: p, name }, photo, email }: { id: Sectio
         {id === "about" ? (
           <div className="space-y-4 [overflow-wrap:anywhere]">
             <div className="flex items-center gap-4">
-              <Photo photo={photo} name={name} size={72} />
+              <Photo photo={profile.photo} name={name} size={72} />
               <div className="min-w-0">
                 <p className="font-display text-title-md text-foreground">{name}</p>
                 <p className="text-body text-copy">{p.about.headline}</p>
@@ -168,7 +169,7 @@ function Preview({ id, draft: { profile: p, name }, photo, email }: { id: Sectio
         ) : id === "links" ? (
           linksOf(p).length ? <ProfileLinks p={p} /> : empty
         ) : secret ? (
-          <PrivateFacts p={p} email={email} />
+          <PrivateFacts p={p} email={email} shown={profile.sharing.on ? profile.sharing.show : undefined} />
         ) : parts.length ? (
           <div className="space-y-5 [&_dl>div]:!block [&_dl]:!grid-cols-1">
             {parts.map(([part, shown]) => (

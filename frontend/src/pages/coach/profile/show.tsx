@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { ExternalLink, Link2 } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import type { Shown } from "@/api/client";
+import { siteOf } from "@/components/link-icon";
 import { cn } from "@/lib/utils";
 import { dayInWords, lengthOf, spanInWords } from "./dates";
 import { short } from "./links";
@@ -175,44 +177,56 @@ export function partOf(part: Part, p: Sections): ReactNode {
 
 export function ProfileLinks({ p }: { p: Sections }) {
   return (
-    <ul className="space-y-1" aria-label="Links">
-      {linksOf(p).map((l) => (
-        <li key={l}>
-          <a
-            href={/^https?:\/\//i.test(l) ? l : `https://${l}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-8 items-center gap-2 text-body text-link underline-offset-4 [overflow-wrap:anywhere] hover:underline"
-          >
-            <Link2 className="h-4 w-4 shrink-0" aria-hidden />
-            {short(l)}
-          </a>
-        </li>
-      ))}
+    <ul className="space-y-1" aria-label="Social links and website">
+      {linksOf(p).map((l) => {
+        const { name, Icon } = siteOf(l);
+        // "linkedin.com/in/omar" says it twice next to the name, so only the last part stays.
+        const rest = name ? (short(l).split("/").filter(Boolean).slice(1).pop() ?? "") : short(l);
+        return (
+          <li key={l}>
+            <a
+              href={/^https?:\/\//i.test(l) ? l : `https://${l}`}
+              target="_blank"
+              rel="noreferrer nofollow"
+              className="flex min-h-9 items-center gap-2.5 rounded-sm text-body text-foreground underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+              <span className="min-w-0">
+                {name && <span className="font-semibold">{name}</span>}
+                {name && rest && " "}
+                <span className={name ? "text-muted-foreground" : ""}>{rest}</span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Contact and personal details: only the person sees these. */
-export function PrivateFacts({ p, email }: { p: Sections; email: string }) {
+/** Contact and personal details. `shown` marks the ones that are on the public page. */
+export function PrivateFacts({ p, email, shown }: { p: Sections; email: string; shown?: readonly Shown[] }) {
   const { about, personal: me } = p;
-  const rows: [string, string][] = [
-    ["Phone", comma(about.phone, about.phone2)],
-    ["Email", email],
-    ["Born", dayInWords(me.birth)],
-    ["Gender", textOf(GENDERS, me.gender)],
-    ["Nationality", me.nationality],
-    ["Military service", textOf(MILITARY, me.military)],
-    ["Marital status", textOf(MARITAL, me.marital)],
-    ["Driving licence", textOf(YES_NO, me.licence)],
+  const rows: [Shown, string, string][] = [
+    ["phone", "Phone", comma(about.phone, about.phone2)],
+    ["email", "Email", email],
+    ["birth", "Born", dayInWords(me.birth)],
+    ["gender", "Gender", textOf(GENDERS, me.gender)],
+    ["nationality", "Nationality", me.nationality],
+    ["military", "Military service", textOf(MILITARY, me.military)],
+    ["marital", "Marital status", textOf(MARITAL, me.marital)],
+    ["licence", "Driving licence", textOf(YES_NO, me.licence)],
   ];
   return (
     <dl className="space-y-2">
       {rows
-        .filter(([, v]) => v)
-        .map(([k, v]) => (
+        .filter(([, , v]) => v)
+        .map(([part, k, v]) => (
           <div key={k}>
-            <dt className="text-caption text-muted-foreground">{k}</dt>
+            <dt className="text-caption text-muted-foreground">
+              {k}
+              {shown?.includes(part) && <span className="font-semibold text-foreground"> · Public</span>}
+            </dt>
             <dd className="text-body text-foreground [overflow-wrap:anywhere]">{v}</dd>
           </div>
         ))}

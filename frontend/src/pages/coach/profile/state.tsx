@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 
 /** While the profile loads, or when it couldn't. */
-export function ProfileState({ failed, retry }: { failed: boolean; retry: () => void }) {
+export function ProfileState({ failed, retry, what = "Your profile" }: { failed: boolean; retry: () => void; what?: string }) {
   if (!failed)
     return (
       <div role="status" aria-label="Loading" className="space-y-6">
@@ -14,7 +14,7 @@ export function ProfileState({ failed, retry }: { failed: boolean; retry: () => 
   return (
     <InlineAlert
       tone="error"
-      title="Your profile didn't load"
+      title={`${what} didn't load`}
       action={
         <Button size="sm" variant="secondary" onClick={retry}>
           Try again

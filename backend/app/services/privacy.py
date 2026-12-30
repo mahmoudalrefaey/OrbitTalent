@@ -15,6 +15,7 @@ import unicodedata
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from app.core.social import SITES, is_social, site_of
 from app.services.parsing import heading_key, in_reading_order
 from app.services.profile import COUNTRIES, US_STATES
 
@@ -620,18 +621,23 @@ class Redactor:
         return re.sub(r"\[name\](?:[\s,.\-]*\[name\])+", NAME, line)
 
 
-def contacts(cv_text: str) -> tuple[str, list[str]]:
-    """The person's own phone number and links, to suggest for their profile. Uses the same
-    rules that hide them, and nothing leaves the server."""
+def contacts(cv_text: str) -> tuple[str, list[str], str]:
+    """The person's own phone number, social links and website, to suggest for their profile.
+    Uses the same rules that hide them, and nothing leaves the server."""
     lines = [ln for ln in _without_references(cv_text).split("\n") if ln.strip()]
-    phone, links = "", []
+    phone = ""
+    links: list[str] = []
+    at_top: list[str] = []  # addresses beside the contact details, not an employer's
     seen_heading = False
     for i, line in enumerate(lines):
         if _PERSONAL_HEADING.match(line):
             seen_heading = False
         elif heading_key(line):
             seen_heading = True
-        links += [m.group(0).rstrip(".:/") for m in _URL.finditer(_EMAIL.sub(" ", line))]
+        here = [m.group(0).rstrip(".:/") for m in _URL.finditer(_EMAIL.sub(" ", line))]
+        links += here
+        if not seen_heading and i <= 40:
+            at_top += here
         if phone or seen_heading or i > 40:
             continue
         for m in _NUMBER.finditer(_URL.sub(" ", _EMAIL.sub(" ", line))):
@@ -639,12 +645,16 @@ def contacts(cv_text: str) -> tuple[str, list[str]]:
             if _numbers(m.group(0), contact=True).endswith(PHONE) and len(number) <= 40:
                 phone = number
                 break
-    return phone, _different([ln for ln in links if len(ln) <= 290])[:8]
+    social = [ln for ln in _different(links) if is_social(ln)][:8]
+    sites = (ln for ln in _different(at_top) if site_of(ln) not in SITES)
+    return phone, social, next(sites, "")
 
 
 def _different(links: list[str]) -> list[str]:
     seen: dict[str, str] = {}
     for link in links:
+        if len(link) > 290:
+            continue
         if not re.match(r"https?://", link, re.I):
             link = f"https://{link}"
         if re.fullmatch(r"https?://[^\s/.]+\.[^\s]+", link, re.I):

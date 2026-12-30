@@ -30,6 +30,8 @@ export function useProfile() {
     return show(await api.saveProfile(change(now)));
   }
 
-  return { profile, isError, refetch, show, save };
+  const latest = () => qc.getQueryData<CandidateProfile>(KEY);
+
+  return { profile, isError, refetch, show, save, latest };
 }
 export type ProfileStore = ReturnType<typeof useProfile>;

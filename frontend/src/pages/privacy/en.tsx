@@ -39,7 +39,7 @@ export const en: Notice = {
           rows: [
             ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. Hiring teams can add their role and company. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
             ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
-            ["A job seeker's profile", "What they choose to save: a photo, contact details, work, education, skills, projects and the kind of job they want. They can also add personal details, such as birth date, gender, nationality, military service, marital status and driving licence. All of these are optional. Employers can't see the profile."],
+            ["A job seeker's profile", "What they choose to save: a photo, contact details, work, education, skills, projects and the kind of job they want. They can also add personal details, such as birth date, gender, nationality, military service, marital status and driving licence. All of these are optional. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used."],
           ],
@@ -113,7 +113,7 @@ export const en: Notice = {
         {
           rows: [
             ["A job seeker deletes a CV", "Its file, text and results go. Answers we saved from the AI stay until you delete your account. What you added to your profile stays too."],
-            ["A job seeker clears their profile", "Everything saved in it goes, including the photo. You can do this on the Profile page."],
+            ["A job seeker clears their profile", "Everything saved in it goes, including the photo, and a public link stops working. You can do this on the Profile page."],
             ["A job seeker deletes their account", "Everything goes: your profile, CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
             ["A hiring team deletes a person or a job", "The CV's file, text and results go. Answers we saved from the AI stay until the hiring account is deleted."],
             ["A hiring team deletes its account", "Everything goes: jobs, uploaded CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],

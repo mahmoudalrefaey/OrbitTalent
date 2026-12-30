@@ -6,6 +6,7 @@ import { api, type CandidateProfile, type ProfileFacts, type Suggested } from "@
 import { PrivacyLink } from "@/components/cv-consent";
 import { Field } from "@/components/field";
 import { InlineAlert } from "@/components/feedback";
+import { LinkIcon } from "@/components/link-icon";
 import { useToast } from "@/components/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -16,7 +17,7 @@ import { resetPolling } from "@/lib/poll";
 import { cn, errorText } from "@/lib/utils";
 import { cvName } from "../shared";
 import { ItemSummary, KINDS, errorsIn, nameOf, valuesOf, type Values } from "./items";
-import { MAX_LINKS } from "./links";
+import { MAX_LINKS, otherProblem } from "./links";
 import { TagField } from "./tag-field";
 import { POLL, type ProfileStore } from "./use-profile";
 
@@ -156,7 +157,8 @@ const ABOUT = [
   ["city", "City"],
   ["country", "Country"],
   ["phone", "Phone"],
-  ["links", "Links"],
+  ["links", "Social links"],
+  ["portfolio", "Portfolio or website"],
   ["summary", "Summary"],
 ] as const;
 type AboutKey = (typeof ABOUT)[number][0];
@@ -203,6 +205,11 @@ function Review({
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** False, with the reason shown, while the open entry has a mistake. */
   function closeEntry() {
+    const link = details.some(([k]) => k === "links") && !off.has("links") ? otherProblem(about.links) : "";
+    if (link) {
+      setErrors({ links: link });
+      return false;
+    }
     if (!editing || off.has(editing)) return true;
     const [list, i] = editing.split("-") as [Found, string];
     const wrong = errorsIn(FORM[list], lists[list][Number(i)]);
@@ -262,7 +269,7 @@ function Review({
   const field = (k: AboutKey, label: string) => {
     if (k === "links")
       return (
-        <TagField label={label} value={about.links} maxLength={300} onChange={(links) => setAbout({ ...about, links })} />
+        <TagField label={label} error={errors.links} icon={(l) => <LinkIcon link={l} />} value={about.links} maxLength={300} onChange={(links) => { setErrors({}); setAbout({ ...about, links }); }} />
       );
     if (k === "summary")
       return (
