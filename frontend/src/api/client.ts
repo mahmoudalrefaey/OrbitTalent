@@ -1,6 +1,6 @@
 // Typed client for the Orbit Talent API. Sends the Supabase access token as a Bearer token.
 
-import type { AccountChoice } from "@/lib/privacy";
+import { PRIVACY_VERSION, type AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
 import type { components } from "./schema";
 
@@ -53,6 +53,11 @@ export type TailorStatus = Tailored["status"];
 export type EditStatus = TailorEdit["status"];
 export type Preview = Schemas["PreviewOut"];
 export type CoachUsage = Schemas["UsageOut"];
+export type CandidateProfile = Schemas["CandidateProfileOut"];
+export type ProfileFacts = Omit<CandidateProfile, "wishes" | "personal" | "achievements" | "photo" | "sharing" | "fill">;
+export type Suggested = Schemas["Suggested"];
+export type Shown = CandidateProfile["sharing"]["show"][number];
+export type PublicProfile = Schemas["PublicProfileOut"];
 
 // Display orders. `satisfies` keeps them in step with the generated unions.
 export const CANDIDATE_STAGES = [
@@ -203,6 +208,46 @@ export const api = {
 
   // --- Account ---
   me: () => req<Me>("/me"),
+  updateMe: (patch: { name?: string; job_title?: string }) =>
+    req<Me>("/me", { method: "PATCH", body: json(patch) }),
+  renameCompany: (name: string) =>
+    req<NonNullable<Me["workspace"]>>("/hr/workspace", { method: "PATCH", body: json({ name }) }),
+  myProfile: () => req<CandidateProfile>("/me/profile"),
+  /** The photo itself. `CandidateProfile.photo` changes whenever this does. */
+  profilePhoto: async () => (await blob("/me/profile/photo")).blob,
+  saveProfilePhoto: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return req<CandidateProfile>("/me/profile/photo", { method: "PUT", body: form });
+  },
+  removeProfilePhoto: () => req<CandidateProfile>("/me/profile/photo", { method: "DELETE" }),
+  /** Each section sent replaces what was saved; the others stay as they are. */
+  saveProfile: (sections: Partial<Omit<CandidateProfile, "fill" | "photo" | "sharing">>) =>
+    req<CandidateProfile>("/me/profile", { method: "PATCH", body: json(sections) }),
+  /** `agreed` only when the person pressed "Make it public". Without it the server refuses to make
+   *  a private profile public, so another open tab can't do it by accident. */
+  shareProfile: ({ on, show, agreed }: { on: boolean; show?: Shown[]; agreed?: true }) =>
+    req<CandidateProfile>("/me/profile/sharing", {
+      method: "PUT",
+      body: json({ on, ...(show && { show }), ...(agreed && { consent: PRIVACY_VERSION }) }),
+    }),
+  publicProfile: (slug: string) => req<PublicProfile>(`/public/profiles/${encodeURIComponent(slug)}`),
+  publicPhoto: async (slug: string) => (await blob(`/public/profiles/${encodeURIComponent(slug)}/photo`)).blob,
+  clearProfile: () => req<void>("/me/profile", { method: "DELETE" }),
+  /** Pressing the button is the agreement to the notice next to it. */
+  fillProfile: (cvId: number) =>
+    req<CandidateProfile>("/me/profile/fill", {
+      method: "POST",
+      body: json({ cv_id: cvId, cv_consent: PRIVACY_VERSION }),
+    }),
+  acceptProfileFill: (chosen: object) =>
+    req<CandidateProfile>("/me/profile/fill/accept", { method: "POST", body: json(chosen) }),
+  discardProfileFill: () => req<void>("/me/profile/fill", { method: "DELETE" }),
+  /** A ZIP with everything Orbit Talent keeps about the signed-in person. */
+  downloadMyData: async () => {
+    const { blob: b } = await blob("/me/export");
+    saveBlob(b, "orbit-talent-data.zip");
+  },
   chooseAccountType: (choice: AccountChoice) =>
     req<{ account_type: AccountType; refresh_session: boolean }>("/me/account-type", {
       method: "POST",

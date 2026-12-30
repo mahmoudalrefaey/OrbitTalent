@@ -54,6 +54,10 @@ function securityHeaders(env: Record<string, string>): Plugin {
           "  Referrer-Policy: strict-origin-when-cross-origin",
           "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
           "",
+          // Shared profiles are for people who were given the link.
+          "/p/*",
+          "  X-Robots-Tag: noindex, nofollow",
+          "",
           `/${BUILT}/*`,
           "  Cache-Control: public, max-age=31536000, immutable",
           "",

@@ -73,6 +73,70 @@
             "HTTPBearer": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Update Me",
+        "operationId": "update_me_api_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/export": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Export My Data",
+        "description": "A ZIP with everything we keep about the signed-in person.",
+        "operationId": "export_my_data_api_me_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/me/account-type": {
@@ -1138,6 +1202,422 @@
                   "$ref": "#/components/schemas/AssessmentOut"
                 }
               }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/profile": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Read Profile",
+        "operationId": "read_profile_api_me_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Clear Profile",
+        "operationId": "clear_profile_api_me_profile_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Save Profile",
+        "operationId": "save_profile_api_me_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/profile/sharing": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Change Sharing",
+        "description": "Make the profile public or private, and choose what others see.",
+        "operationId": "change_sharing_api_me_profile_sharing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/profile/photo": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Read Photo",
+        "operationId": "read_photo_api_me_profile_photo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Save Photo",
+        "operationId": "save_photo_api_me_profile_photo_put",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_photo_api_me_profile_photo_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Remove Photo",
+        "operationId": "remove_photo_api_me_profile_photo_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/profile/fill": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Fill From Cv",
+        "description": "Read a CV for suggestions. Nothing is added to the profile until the person accepts.",
+        "operationId": "fill_from_cv_api_me_profile_fill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Discard Suggestions",
+        "operationId": "discard_suggestions_api_me_profile_fill_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/profile/fill/accept": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Accept Suggestions",
+        "operationId": "accept_suggestions_api_me_profile_fill_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Facts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/public/profiles/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Read Public Profile",
+        "operationId": "read_public_profile_api_public_profiles__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/profiles/{slug}/photo": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Read Public Photo",
+        "operationId": "read_public_photo_api_public_profiles__slug__photo_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
             }
           },
           "422": {
@@ -2591,6 +3071,188 @@
   },
   "components": {
     "schemas": {
+      "About-Input": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Headline",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "City",
+            "default": ""
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Country",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          },
+          "phone2": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone2",
+            "default": ""
+          },
+          "portfolio": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Portfolio",
+            "default": ""
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Links",
+            "default": []
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Summary",
+            "default": ""
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "",
+              "student",
+              "entry",
+              "experienced",
+              "manager",
+              "senior"
+            ],
+            "title": "Level",
+            "default": ""
+          },
+          "years": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
+          }
+        },
+        "type": "object",
+        "title": "About"
+      },
+      "About-Output": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Headline",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "City",
+            "default": ""
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Country",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          },
+          "phone2": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone2",
+            "default": ""
+          },
+          "portfolio": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Portfolio",
+            "default": ""
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Links",
+            "default": []
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Summary",
+            "default": ""
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "",
+              "student",
+              "entry",
+              "experienced",
+              "manager",
+              "senior"
+            ],
+            "title": "Level",
+            "default": ""
+          },
+          "years": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "headline",
+          "city",
+          "country",
+          "phone",
+          "phone2",
+          "portfolio",
+          "links",
+          "summary",
+          "level",
+          "years"
+        ],
+        "title": "About"
+      },
       "AccountTypeIn": {
         "properties": {
           "account_type": {
@@ -2642,6 +3304,95 @@
           "refresh_session"
         ],
         "title": "AccountTypeOut"
+      },
+      "Achievement-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "award",
+              "publication",
+              "volunteering",
+              "other"
+            ],
+            "title": "Kind",
+            "default": "award"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "org": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Org",
+            "default": ""
+          },
+          "year": {
+            "type": "string",
+            "pattern": "^(\\d{4})?$",
+            "title": "Year",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Achievement"
+      },
+      "Achievement-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "award",
+              "publication",
+              "volunteering",
+              "other"
+            ],
+            "title": "Kind",
+            "default": "award"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "org": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Org",
+            "default": ""
+          },
+          "year": {
+            "type": "string",
+            "pattern": "^(\\d{4})?$",
+            "title": "Year",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "org",
+          "year"
+        ],
+        "title": "Achievement"
       },
       "Action": {
         "properties": {
@@ -3264,6 +4015,22 @@
           "waiting"
         ],
         "title": "AssessmentOut"
+      },
+      "Body_save_photo_api_me_profile_photo_put": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "A JPG or PNG, up to 5 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_save_photo_api_me_profile_photo_put"
       },
       "Body_upload_cv_api_me_cvs_post": {
         "properties": {
@@ -4361,6 +5128,178 @@
         "title": "CandidatePatch",
         "description": "Profile corrections HR may make. Scores are never editable."
       },
+      "CandidateProfileOut": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Output",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/Work-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/Education-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Output",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Projects",
+            "default": []
+          },
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/Achievement-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Achievements",
+            "default": []
+          },
+          "wishes": {
+            "$ref": "#/components/schemas/Wishes-Output",
+            "default": {
+              "search": "",
+              "types": [],
+              "roles": [],
+              "places": [],
+              "ways": [],
+              "relocate": "",
+              "start": "",
+              "currency": "",
+              "visa": ""
+            }
+          },
+          "personal": {
+            "$ref": "#/components/schemas/Personal-Output",
+            "default": {
+              "birth": "",
+              "gender": "",
+              "nationality": "",
+              "military": "",
+              "marital": "",
+              "licence": ""
+            }
+          },
+          "photo": {
+            "type": "string",
+            "title": "Photo"
+          },
+          "sharing": {
+            "$ref": "#/components/schemas/SharingOut"
+          },
+          "fill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "about",
+          "work",
+          "education",
+          "skills",
+          "projects",
+          "achievements",
+          "wishes",
+          "personal",
+          "photo",
+          "sharing",
+          "fill"
+        ],
+        "title": "CandidateProfileOut"
+      },
+      "Certificate-Input": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "issuer": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Issuer",
+            "default": ""
+          },
+          "year": {
+            "type": "string",
+            "pattern": "^(\\d{4})?$",
+            "title": "Year",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Certificate"
+      },
+      "Certificate-Output": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "issuer": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Issuer",
+            "default": ""
+          },
+          "year": {
+            "type": "string",
+            "pattern": "^(\\d{4})?$",
+            "title": "Year",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "issuer",
+          "year"
+        ],
+        "title": "Certificate"
+      },
       "CompareItem": {
         "properties": {
           "id": {
@@ -5170,6 +6109,14 @@
           "custom": {
             "type": "boolean",
             "title": "Custom"
+          },
+          "from_profile": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "From Profile",
+            "default": []
           }
         },
         "type": "object",
@@ -5184,9 +6131,163 @@
           "requirement",
           "status",
           "problems",
-          "custom"
+          "custom",
+          "from_profile"
         ],
         "title": "EditOut"
+      },
+      "Education-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "degree",
+              "course"
+            ],
+            "title": "Kind",
+            "default": "degree"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "",
+              "high_school",
+              "diploma",
+              "bachelor",
+              "master",
+              "doctorate"
+            ],
+            "title": "Level",
+            "default": ""
+          },
+          "degree": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Degree",
+            "default": ""
+          },
+          "school": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "School",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "grade": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Grade",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Education",
+        "description": "A degree, or a course or training (its name is in `degree`)."
+      },
+      "Education-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "degree",
+              "course"
+            ],
+            "title": "Kind",
+            "default": "degree"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "",
+              "high_school",
+              "diploma",
+              "bachelor",
+              "master",
+              "doctorate"
+            ],
+            "title": "Level",
+            "default": ""
+          },
+          "degree": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Degree",
+            "default": ""
+          },
+          "school": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "School",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "grade": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Grade",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "level",
+          "degree",
+          "school",
+          "start",
+          "end",
+          "grade",
+          "details"
+        ],
+        "title": "Education",
+        "description": "A degree, or a course or training (its name is in `degree`)."
       },
       "EvaluationOut": {
         "properties": {
@@ -5265,6 +6366,132 @@
         },
         "type": "object",
         "title": "ExtractIn"
+      },
+      "Facts": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Input",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/Work-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/Education-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Input",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Projects",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Facts",
+        "description": "The parts a CV can fill."
+      },
+      "FillIn": {
+        "properties": {
+          "cv_id": {
+            "type": "integer",
+            "title": "Cv Id"
+          },
+          "cv_consent": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Cv Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_id",
+          "cv_consent"
+        ],
+        "title": "FillIn"
+      },
+      "FillOut": {
+        "properties": {
+          "cv_id": {
+            "type": "integer",
+            "title": "Cv Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggested"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_id",
+          "status",
+          "error",
+          "suggested",
+          "waiting"
+        ],
+        "title": "FillOut"
       },
       "FunnelStage": {
         "properties": {
@@ -5714,6 +6941,14 @@
             ],
             "title": "Email"
           },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
           "account_type": {
             "anyOf": [
               {
@@ -5748,11 +6983,33 @@
         "required": [
           "user_id",
           "email",
+          "name",
+          "job_title",
           "account_type",
           "needs_account_type",
           "workspace"
         ],
         "title": "MeOut"
+      },
+      "MePatch": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "default": ""
+          },
+          "job_title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Job Title",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "MePatch",
+        "description": "Leave a field out to keep it as it is."
       },
       "Overview": {
         "properties": {
@@ -5823,6 +7080,140 @@
         ],
         "title": "Overview"
       },
+      "Personal-Input": {
+        "properties": {
+          "birth": {
+            "type": "string",
+            "title": "Birth",
+            "default": ""
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male"
+            ],
+            "title": "Gender",
+            "default": ""
+          },
+          "nationality": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Nationality",
+            "default": ""
+          },
+          "military": {
+            "type": "string",
+            "enum": [
+              "",
+              "completed",
+              "exempted",
+              "postponed",
+              "serving",
+              "not_applicable"
+            ],
+            "title": "Military",
+            "default": ""
+          },
+          "marital": {
+            "type": "string",
+            "enum": [
+              "",
+              "single",
+              "married",
+              "divorced",
+              "widowed"
+            ],
+            "title": "Marital",
+            "default": ""
+          },
+          "licence": {
+            "type": "string",
+            "enum": [
+              "",
+              "yes",
+              "no"
+            ],
+            "title": "Licence",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Personal",
+        "description": "All optional. Never sent to the AI, never part of a score or a search."
+      },
+      "Personal-Output": {
+        "properties": {
+          "birth": {
+            "type": "string",
+            "title": "Birth",
+            "default": ""
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male"
+            ],
+            "title": "Gender",
+            "default": ""
+          },
+          "nationality": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Nationality",
+            "default": ""
+          },
+          "military": {
+            "type": "string",
+            "enum": [
+              "",
+              "completed",
+              "exempted",
+              "postponed",
+              "serving",
+              "not_applicable"
+            ],
+            "title": "Military",
+            "default": ""
+          },
+          "marital": {
+            "type": "string",
+            "enum": [
+              "",
+              "single",
+              "married",
+              "divorced",
+              "widowed"
+            ],
+            "title": "Marital",
+            "default": ""
+          },
+          "licence": {
+            "type": "string",
+            "enum": [
+              "",
+              "yes",
+              "no"
+            ],
+            "title": "Licence",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "birth",
+          "gender",
+          "nationality",
+          "military",
+          "marital",
+          "licence"
+        ],
+        "title": "Personal",
+        "description": "All optional. Never sent to the AI, never part of a score or a search."
+      },
       "PreviewOut": {
         "properties": {
           "version": {
@@ -5878,6 +7269,277 @@
           "height"
         ],
         "title": "PreviewPage"
+      },
+      "ProfilePatch": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Input",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/Work-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/Education-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Input",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Projects",
+            "default": []
+          },
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/Achievement-Input"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Achievements",
+            "default": []
+          },
+          "wishes": {
+            "$ref": "#/components/schemas/Wishes-Input",
+            "default": {
+              "search": "",
+              "types": [],
+              "roles": [],
+              "places": [],
+              "ways": [],
+              "relocate": "",
+              "start": "",
+              "currency": "",
+              "visa": ""
+            }
+          },
+          "personal": {
+            "$ref": "#/components/schemas/Personal-Input",
+            "default": {
+              "birth": "",
+              "gender": "",
+              "nationality": "",
+              "military": "",
+              "marital": "",
+              "licence": ""
+            }
+          }
+        },
+        "type": "object",
+        "title": "ProfilePatch",
+        "description": "Send only the sections to change; each one replaces what was there."
+      },
+      "Project-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Link",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Project"
+      },
+      "Project-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Link",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "link",
+          "details"
+        ],
+        "title": "Project"
+      },
+      "PublicProfileOut": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Output",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/Work-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/Education-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Output",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Projects",
+            "default": []
+          },
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/Achievement-Output"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Achievements",
+            "default": []
+          },
+          "wishes": {
+            "$ref": "#/components/schemas/Wishes-Output",
+            "default": {
+              "search": "",
+              "types": [],
+              "roles": [],
+              "places": [],
+              "ways": [],
+              "relocate": "",
+              "start": "",
+              "currency": "",
+              "visa": ""
+            }
+          },
+          "personal": {
+            "$ref": "#/components/schemas/Personal-Output",
+            "default": {
+              "birth": "",
+              "gender": "",
+              "nationality": "",
+              "military": "",
+              "marital": "",
+              "licence": ""
+            }
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "photo": {
+            "type": "string",
+            "title": "Photo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "about",
+          "work",
+          "education",
+          "skills",
+          "projects",
+          "achievements",
+          "wishes",
+          "personal",
+          "name",
+          "email",
+          "photo"
+        ],
+        "title": "PublicProfileOut",
+        "description": "What the person chose to show; everything else is empty."
       },
       "QuickOut": {
         "properties": {
@@ -6754,6 +8416,114 @@
         ],
         "title": "SearchResult"
       },
+      "SharingIn": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "show": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "place",
+                    "links",
+                    "work",
+                    "education",
+                    "skills",
+                    "projects",
+                    "achievements",
+                    "wishes",
+                    "salary",
+                    "visa",
+                    "email",
+                    "phone",
+                    "birth",
+                    "gender",
+                    "nationality",
+                    "military",
+                    "marital",
+                    "licence"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show"
+          },
+          "consent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "SharingIn"
+      },
+      "SharingOut": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "show": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "photo",
+                "place",
+                "links",
+                "work",
+                "education",
+                "skills",
+                "projects",
+                "achievements",
+                "wishes",
+                "salary",
+                "visa",
+                "email",
+                "phone",
+                "birth",
+                "gender",
+                "nationality",
+                "military",
+                "marital",
+                "licence"
+              ]
+            },
+            "type": "array",
+            "title": "Show"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "slug",
+          "show"
+        ],
+        "title": "SharingOut"
+      },
       "SkillGap": {
         "properties": {
           "keyword": {
@@ -6790,6 +8560,77 @@
           "example_candidate_ids"
         ],
         "title": "SkillGap"
+      },
+      "Skills-Input": {
+        "properties": {
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Skills",
+            "default": []
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Languages",
+            "default": []
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/Certificate-Input"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Certificates",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Skills"
+      },
+      "Skills-Output": {
+        "properties": {
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Skills",
+            "default": []
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Languages",
+            "default": []
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/Certificate-Output"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Certificates",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "skills",
+          "languages",
+          "certificates"
+        ],
+        "title": "Skills"
       },
       "StageChange": {
         "properties": {
@@ -6961,6 +8802,286 @@
           "at"
         ],
         "title": "StageEventOut"
+      },
+      "Suggested": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About-Output",
+            "default": {
+              "headline": "",
+              "city": "",
+              "country": "",
+              "phone": "",
+              "phone2": "",
+              "portfolio": "",
+              "links": [],
+              "summary": "",
+              "level": ""
+            }
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedWork"
+            },
+            "type": "array",
+            "title": "Work",
+            "default": []
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedEducation"
+            },
+            "type": "array",
+            "title": "Education",
+            "default": []
+          },
+          "skills": {
+            "$ref": "#/components/schemas/Skills-Output",
+            "default": {
+              "skills": [],
+              "languages": [],
+              "certificates": []
+            }
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedProject"
+            },
+            "type": "array",
+            "title": "Projects",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "about",
+          "work",
+          "education",
+          "skills",
+          "projects"
+        ],
+        "title": "Suggested",
+        "description": "What a CV could add. `already` marks an item that is in the profile."
+      },
+      "SuggestedEducation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "degree",
+              "course"
+            ],
+            "title": "Kind",
+            "default": "degree"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "",
+              "high_school",
+              "diploma",
+              "bachelor",
+              "master",
+              "doctorate"
+            ],
+            "title": "Level",
+            "default": ""
+          },
+          "degree": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Degree",
+            "default": ""
+          },
+          "school": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "School",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "grade": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Grade",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          },
+          "already": {
+            "type": "boolean",
+            "title": "Already",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "level",
+          "degree",
+          "school",
+          "start",
+          "end",
+          "grade",
+          "details",
+          "already"
+        ],
+        "title": "SuggestedEducation"
+      },
+      "SuggestedProject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Link",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          },
+          "already": {
+            "type": "boolean",
+            "title": "Already",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "link",
+          "details",
+          "already"
+        ],
+        "title": "SuggestedProject"
+      },
+      "SuggestedWork": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "freelance",
+                  "internship",
+                  "shifts",
+                  "volunteering"
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ],
+            "title": "Type",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Place",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "now": {
+            "type": "boolean",
+            "title": "Now",
+            "default": false
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          },
+          "already": {
+            "type": "boolean",
+            "title": "Already",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "company",
+          "place",
+          "start",
+          "end",
+          "now",
+          "details",
+          "already"
+        ],
+        "title": "SuggestedWork"
       },
       "TailoredOut": {
         "properties": {
@@ -7195,6 +9316,393 @@
         ],
         "title": "WaitingOut",
         "description": "Set while background work is waiting to try again: `ai_busy` (the AI service was\nunavailable), `quota` (an AI allowance is used up) or `retrying` (another passing\nproblem). `attempt` is how many tries were used, out of `max_attempts`."
+      },
+      "Wishes-Input": {
+        "properties": {
+          "search": {
+            "type": "string",
+            "enum": [
+              "",
+              "looking",
+              "open",
+              "not_looking"
+            ],
+            "title": "Search",
+            "default": ""
+          },
+          "types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "full_time",
+                "part_time",
+                "freelance",
+                "internship",
+                "shifts",
+                "volunteering"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Types",
+            "default": []
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Roles",
+            "default": []
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Places",
+            "default": []
+          },
+          "ways": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "remote",
+                "hybrid",
+                "onsite"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Ways",
+            "default": []
+          },
+          "relocate": {
+            "type": "string",
+            "enum": [
+              "",
+              "yes",
+              "no"
+            ],
+            "title": "Relocate",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Start",
+            "default": ""
+          },
+          "salary": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^([A-Z]{3})?$",
+            "title": "Currency",
+            "default": ""
+          },
+          "visa": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Visa",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Wishes",
+        "description": "Only for the person: never sent to the AI and never shown to anyone."
+      },
+      "Wishes-Output": {
+        "properties": {
+          "search": {
+            "type": "string",
+            "enum": [
+              "",
+              "looking",
+              "open",
+              "not_looking"
+            ],
+            "title": "Search",
+            "default": ""
+          },
+          "types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "full_time",
+                "part_time",
+                "freelance",
+                "internship",
+                "shifts",
+                "volunteering"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Types",
+            "default": []
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Roles",
+            "default": []
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Places",
+            "default": []
+          },
+          "ways": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "remote",
+                "hybrid",
+                "onsite"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Ways",
+            "default": []
+          },
+          "relocate": {
+            "type": "string",
+            "enum": [
+              "",
+              "yes",
+              "no"
+            ],
+            "title": "Relocate",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Start",
+            "default": ""
+          },
+          "salary": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^([A-Z]{3})?$",
+            "title": "Currency",
+            "default": ""
+          },
+          "visa": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Visa",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "search",
+          "types",
+          "roles",
+          "places",
+          "ways",
+          "relocate",
+          "start",
+          "salary",
+          "currency",
+          "visa"
+        ],
+        "title": "Wishes",
+        "description": "Only for the person: never sent to the AI and never shown to anyone."
+      },
+      "Work-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "freelance",
+                  "internship",
+                  "shifts",
+                  "volunteering"
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ],
+            "title": "Type",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Place",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "now": {
+            "type": "boolean",
+            "title": "Now",
+            "default": false
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Work"
+      },
+      "Work-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id",
+            "default": ""
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "freelance",
+                  "internship",
+                  "shifts",
+                  "volunteering"
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ],
+            "title": "Type",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Place",
+            "default": ""
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Start",
+            "default": ""
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "End",
+            "default": ""
+          },
+          "now": {
+            "type": "boolean",
+            "title": "Now",
+            "default": false
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Details",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "company",
+          "place",
+          "start",
+          "end",
+          "now",
+          "details"
+        ],
+        "title": "Work"
       },
       "WorkspaceOut": {
         "properties": {

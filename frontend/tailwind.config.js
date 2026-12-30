@@ -99,10 +99,12 @@ export default {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "dialog-in": { from: { opacity: "0", transform: "translateY(8px)" } },
       },
       animation: {
         shimmer: "shimmer 1.5s infinite",
         "toast-in": "toast-in 200ms cubic-bezier(.2,0,0,1)",
+        "dialog-in": "dialog-in 320ms cubic-bezier(.3,0,0,1)",
       },
       maxWidth: { prose: "68ch" },
     },

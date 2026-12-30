@@ -57,6 +57,58 @@ class Assessment(Timestamped, Base):
     )
 
 
+class CandidateProfile(Timestamped, Base):
+    """What a job seeker confirmed about themselves. Private to them unless they switch sharing
+    on; then anyone with the link sees the parts in `share_show`. No HR query reads it.
+    Each section is JSON in the shape of app/schemas/profile.py."""
+
+    __tablename__ = "candidate_profiles"
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    about: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    work: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    education: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    skills: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    projects: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    achievements: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    wishes: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    personal: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    photo_path: Mapped[str | None] = mapped_column(Text)
+    shared: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+    # Kept while sharing is off, so the same link works when it's switched on again.
+    share_slug: Mapped[str | None] = mapped_column(String(32), unique=True)
+    share_show: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    share_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    share_consent_version: Mapped[str | None] = mapped_column(String(10))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class ProfileFill(Timestamped, Base):
+    """Suggestions read from one CV, waiting for the person to check them. One per person, and
+    gone with the CV."""
+
+    __tablename__ = "profile_fills"
+    __table_args__ = (
+        CheckConstraint("status in ('pending', 'processing', 'ready', 'failed')", name="status"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("cv_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    suggested: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
 class TailoredCV(Timestamped, Base):
     """Proposed text-only edits to the candidate's own file, with their decisions."""
 

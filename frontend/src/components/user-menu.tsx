@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +21,15 @@ export function UserMenu() {
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   if (!user) return null;
@@ -63,6 +70,24 @@ export function UserMenu() {
                 {user.email}
               </div>
             </div>
+            {user.account_type === "candidate" && (
+              <Link
+                to="/me/profile"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-foreground transition-colors hover:bg-secondary"
+              >
+                <UserRound className="h-4 w-4" aria-hidden /> Profile
+              </Link>
+            )}
+            {user.account_type && (
+              <Link
+                to={user.account_type === "candidate" ? "/me/settings" : "/app/settings"}
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-foreground transition-colors hover:bg-secondary"
+              >
+                <Settings className="h-4 w-4" aria-hidden /> Settings
+              </Link>
+            )}
             <button
               onClick={handleLogout}
               className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-secondary"

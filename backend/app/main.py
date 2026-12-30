@@ -19,6 +19,8 @@ from app.routers import (
     internal,
     me,
     me_coach,
+    me_profile,
+    public_profile,
 )
 
 
@@ -48,6 +50,8 @@ def create_app() -> FastAPI:
         health.router,
         me.router,
         me_coach.router,
+        me_profile.router,
+        public_profile.router,
         hr_workspace.router,
         hr_jobs.router,
         # Fixed paths (/candidates/search, /compare, /bulk) before /candidates/{id}.

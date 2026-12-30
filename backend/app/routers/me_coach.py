@@ -70,7 +70,7 @@ Version = Literal["original", "tailored"]
 STORAGE_DOWN = "File storage is unavailable right now. Please try again shortly."
 
 
-def _storage_down(exc: Exception) -> HTTPException:
+def storage_down(exc: Exception) -> HTTPException:
     log.warning("storage unavailable: %s", exc)
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=STORAGE_DOWN)
 
@@ -151,7 +151,7 @@ def _read(storage: Storage, doc: CVDocument) -> bytes:
     try:
         return storage.get(doc.storage_path)
     except StorageUnavailable as exc:
-        raise _storage_down(exc) from exc
+        raise storage_down(exc) from exc
     except Exception as exc:
         raise not_found("This CV's file is missing. Please upload it again.") from exc
 
@@ -206,7 +206,7 @@ def _store_cv(
     try:
         storage.put(path, data, MIME_BY_KIND[kind])
     except StorageUnavailable as exc:
-        raise _storage_down(exc) from exc
+        raise storage_down(exc) from exc
     doc = CVDocument(
         user_id=ctx.user_id,
         storage_path=path,
@@ -523,6 +523,7 @@ def decide_edit(
             terms=coach.job_terms(a) if a else [],
             ai=ai,
             job=coach.job_text(a) if a else "",
+            facts=edit.get("facts", ""),
         )
         if body.action == "edit" and state == "blocked":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=" ".join(found))

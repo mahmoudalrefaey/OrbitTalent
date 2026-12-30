@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { api, setDeletedHandler, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
 import type { AccountChoice } from "@/lib/privacy";
@@ -19,6 +20,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  /** A hiring team member's own role, such as Recruiter. */
+  job_title: string;
   account_type: AccountType | null;
   needs_account_type: boolean;
   workspace: Me["workspace"];
@@ -42,7 +45,8 @@ interface AuthCtx {
     email: string,
     password: string,
     name: string,
-    choice: AccountChoice
+    choice: AccountChoice,
+    work?: { company: string; job_title: string }
   ) => Promise<{ needsConfirmation: boolean }>;
   /** Signs in with Google's answer and the one-time code it was asked with. A new person who
    * already chose a side (on the sign-up page) gets it saved before anything else happens;
@@ -61,8 +65,15 @@ interface AuthCtx {
   /** Starts an email change. Supabase emails a confirmation link to the new address (and, with
    * secure email change on, to the current one too); nothing changes until it's confirmed. */
   changeEmail: (newEmail: string) => Promise<void>;
+  /** Changes the password of someone who knows the current one, and signs out other devices. */
+  changePassword: (current: string, next: string) => Promise<{ othersSignedOut: boolean }>;
+  /** Saves the given details; the rest stay as they are. */
+  saveDetails: (changes: { name?: string; job_title?: string; company?: string }) => Promise<void>;
   chooseAccountType: (choice: AccountChoice) => Promise<User>;
+  /** Signs out on this device only. */
   logout: () => Promise<void>;
+  /** Signs out on every device. Throws, still signed in, if that didn't work. */
+  logoutEverywhere: () => Promise<void>;
   /** The account is gone: ends the session on this device and shows when they can join again. */
   leaveDeleted: (rejoinFrom: string | null) => void;
   refresh: () => Promise<User | null>;
@@ -90,6 +101,8 @@ export function authMessage(err: unknown): string {
   if (code === "over_email_send_rate_limit" || /rate limit/i.test(msg))
     return "Too many attempts. Wait a minute and try again.";
   if (code === "weak_password") return "Choose a stronger password (at least 8 characters).";
+  if (code === "current_password_invalid" || code === "current_password_required")
+    return "That's not your current password. Try again, or reset it by email.";
   if (code === "same_password") return "That's your current password. Choose a different one.";
   if (code === "email_exists" || /already been registered/i.test(msg))
     return "That email is already used by another account.";
@@ -114,12 +127,12 @@ const resetRedirect = () => `${window.location.origin}/reset-password`;
 const emailChangeRedirect = () => `${window.location.origin}/auth/email-change`;
 
 function toUser(me: Me, session: Session): User {
-  const meta = session.user.user_metadata ?? {};
   const providers: unknown = session.user.app_metadata?.providers;
   return {
     id: me.user_id,
     email: me.email ?? session.user.email ?? "",
-    name: [meta.name, meta.full_name].find((n): n is string => typeof n === "string" && !!n) ?? "",
+    name: me.name,
+    job_title: me.job_title,
     account_type: me.account_type,
     needs_account_type: me.needs_account_type,
     workspace: me.workspace,
@@ -132,9 +145,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [deleted, setDeleted] = useState<Deleted | null>(null);
   const nav = useNavigate();
+  const qc = useQueryClient();
   // While signInWithGoogle saves a new person's side, the "signed in" event must not show them
   // as someone who still has to choose.
   const settling = useRef(false);
+
+  // Someone else may sign in on this tab next: forget what was loaded for this person.
+  const userId = user?.id;
+  useEffect(() => (userId ? () => qc.clear() : undefined), [userId, qc]);
 
   const load = useCallback(async (session: Session | null): Promise<User | null> => {
     if (!session) {
@@ -189,13 +207,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (email: string, password: string, name: string, choice: AccountChoice) => {
+    async (email: string, password: string, name: string, choice: AccountChoice, work?: { company: string; job_title: string }) => {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           // A database trigger copies account_type and cv_consent into app_metadata at signup.
-          data: { name, ...choice },
+          // The API reads the name, company and role from the token on the first visit.
+          data: { name, ...choice, ...work },
           emailRedirectTo: confirmRedirect(),
         },
       });
@@ -237,6 +256,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     if (error) throw authError(error);
   }, []);
+
+  const changePassword = useCallback(async (current: string, next: string) => {
+    const { error } = await supabase.auth.updateUser({ password: next, current_password: current });
+    if (error) throw authError(error);
+    const { error: othersStay } = await supabase.auth.signOut({ scope: "others" });
+    return { othersSignedOut: !othersStay };
+  }, []);
+
+  const saveDetails = useCallback(
+    async ({ company, ...own }: { name?: string; job_title?: string; company?: string }) => {
+      if (Object.keys(own).length) {
+        const { name, job_title } = await api.updateMe(own);
+        setUser((u) => u && { ...u, name, job_title });
+      }
+      if (company !== undefined) {
+        const workspace = await api.renameCompany(company);
+        setUser((u) => u && { ...u, workspace });
+      }
+    },
+    []
+  );
 
   const leaveDeleted = useCallback(
     (rejoinFrom: string | null) => {
@@ -292,10 +332,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
     } finally {
       setUser(null);
     }
+  }, []);
+
+  const logoutEverywhere = useCallback(async () => {
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) throw new Error("We couldn't reach our sign-in service. Try again in a moment.");
+    setUser(null);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -315,8 +361,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       setNewPassword,
       changeEmail,
+      changePassword,
+      saveDetails,
       chooseAccountType,
       logout,
+      logoutEverywhere,
       leaveDeleted,
       refresh,
     }),
@@ -331,8 +380,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       setNewPassword,
       changeEmail,
+      changePassword,
+      saveDetails,
       chooseAccountType,
       logout,
+      logoutEverywhere,
       leaveDeleted,
       refresh,
     ]

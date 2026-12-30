@@ -23,7 +23,7 @@ from app.models import (
     UsageRecord,
     Workspace,
 )
-from app.services import coach
+from app.services import candidate_profile, coach
 from app.services.candidates import enqueue_object_deletion
 from app.services.queue import enqueue
 from app.services.worker_deps import WorkerDeps
@@ -73,6 +73,14 @@ def _insert_profile(db: Session, principal: Principal, account_type: AccountType
         refuse_if_deleted(db, principal)
 
 
+def renew_cv_consent(db: Session, user_id: UUID, version: str) -> None:
+    """A job seeker agreed again, under a newer notice. The date is kept as proof."""
+    profile = db.get(Profile, user_id, with_for_update=True)
+    if profile is not None and version > (profile.cv_consent_version or ""):
+        profile.cv_consent_at = datetime.now(UTC)
+        profile.cv_consent_version = version
+
+
 def claim_account_type(
     db: Session, principal: Principal, account_type: AccountType, cv_consent: str | None = None
 ) -> Profile:
@@ -104,6 +112,10 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
         raise forbidden("Your account type doesn't match your session. Sign in again.")
     if principal.email and profile.email != principal.email:
         profile.email = principal.email
+    if profile.name is None and principal.name:
+        profile.name = principal.name
+    if profile.job_title is None and principal.job_title and profile.account_type == "hr":
+        profile.job_title = principal.job_title
     if (
         profile.account_type == "candidate"
         and profile.cv_consent_at is None
@@ -113,7 +125,7 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
         profile.cv_consent_version = principal.cv_consent.version
 
     if profile.account_type == "hr" and profile.default_workspace_id is None:
-        workspace = Workspace(name=_default_workspace_name(principal.email))
+        workspace = Workspace(name=principal.company or _default_workspace_name(principal.email))
         db.add(workspace)
         db.flush()
         db.add(Membership(workspace_id=workspace.id, user_id=principal.user_id, role="admin"))
@@ -150,6 +162,7 @@ def delete_account_data(db: Session, principal: Principal) -> datetime:
         .returning(CVDocument.storage_path)
     ).all()
     enqueue_object_deletion(db, list(paths))
+    candidate_profile.clear(db, user_id)
     owners = [coach.owner_key(user_id), *(f"ws:{w}" for w in workspaces)]
     db.execute(delete(AICache).where(AICache.owner.in_(owners)))
     db.execute(delete(UsageRecord).where(UsageRecord.user_id == user_id))

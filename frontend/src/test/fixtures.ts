@@ -90,9 +90,11 @@ export function makeMe(over: Partial<Me> = {}): Me {
   return {
     user_id: "00000000-0000-4000-8000-000000000001",
     email: "sara@example.com",
+    name: "Sara Test",
+    job_title: "",
     account_type: "hr",
     needs_account_type: false,
-    workspace: { id: 1, name: "Sara's workspace", role: "owner" },
+    workspace: { id: 1, name: "Sara's workspace", role: "admin" },
     ...over,
   };
 }

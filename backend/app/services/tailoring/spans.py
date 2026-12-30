@@ -18,6 +18,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
+from app.core import glyphs
 from app.services.parsing import is_heading
 
 log = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ class Unit:
 
 
 def norm(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).replace("\xa0", " ").replace("­", "")
+    text = glyphs.readable(unicodedata.normalize("NFKC", text)).replace("\xa0", " ").replace("­", "")
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -142,6 +143,8 @@ def pdf_units(data: bytes) -> list[Unit]:
                 headings: set[int] = set()
                 prev = ""
                 for line in block["lines"]:
+                    for s in line["spans"]:
+                        s["text"] = glyphs.readable(s["text"], s["font"])
                     spans = [s for s in line["spans"] if s["text"].strip()]
                     if not spans:
                         continue
@@ -301,7 +304,7 @@ def _apply_pdf_unit(
     font = _resolve_font(doc, page, unit.font)
     if font is None:
         return "the CV's font isn't embedded, so it can't be reused"
-    full = unit.prefix + new_text
+    full = glyphs.writable(unit.prefix + new_text, unit.font, font.obj.has_glyph)
     missing = sorted({ch for ch in full if not ch.isspace() and not font.obj.has_glyph(ord(ch))})
     if missing:
         return f"the CV's font has no character for {''.join(missing[:5])}"
@@ -345,7 +348,8 @@ def check_pdf_fit(data: bytes, unit: Unit, new_text: str) -> Fit:
             if err:
                 return Fit(False, err)
             mine = _words_in(page, unit)
-            if [w[4] for w in mine] != norm(unit.prefix + new_text).split():
+            shown = [glyphs.readable(w[4], unit.font) for w in mine]
+            if shown != norm(unit.prefix + new_text).split():
                 return Fit(False, "the CV's font can't show this text correctly")
             if _words_outside(page, unit.rect) != before:
                 return Fit(False, "changing it would disturb nearby text")

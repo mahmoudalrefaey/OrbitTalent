@@ -58,6 +58,27 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Update Me */
+        patch: operations["update_me_api_me_patch"];
+        trace?: never;
+    };
+    "/api/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export My Data
+         * @description A ZIP with everything we keep about the signed-in person.
+         */
+        get: operations["export_my_data_api_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -377,6 +398,136 @@ export interface paths {
          *     job's requirements, so the change in fit is like for like.
          */
         post: operations["reassess_api_me_tailored__tailored_id__reassess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Profile */
+        get: operations["read_profile_api_me_profile_get"];
+        put?: never;
+        post?: never;
+        /** Clear Profile */
+        delete: operations["clear_profile_api_me_profile_delete"];
+        options?: never;
+        head?: never;
+        /** Save Profile */
+        patch: operations["save_profile_api_me_profile_patch"];
+        trace?: never;
+    };
+    "/api/me/profile/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Sharing
+         * @description Make the profile public or private, and choose what others see.
+         */
+        put: operations["change_sharing_api_me_profile_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Photo */
+        get: operations["read_photo_api_me_profile_photo_get"];
+        /** Save Photo */
+        put: operations["save_photo_api_me_profile_photo_put"];
+        post?: never;
+        /** Remove Photo */
+        delete: operations["remove_photo_api_me_profile_photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/profile/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill From Cv
+         * @description Read a CV for suggestions. Nothing is added to the profile until the person accepts.
+         */
+        post: operations["fill_from_cv_api_me_profile_fill_post"];
+        /** Discard Suggestions */
+        delete: operations["discard_suggestions_api_me_profile_fill_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/profile/fill/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Suggestions */
+        post: operations["accept_suggestions_api_me_profile_fill_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/profiles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Public Profile */
+        get: operations["read_public_profile_api_public_profiles__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/profiles/{slug}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Public Photo */
+        get: operations["read_public_photo_api_public_profiles__slug__photo_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -747,6 +898,108 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** About */
+        "About-Input": {
+            /**
+             * Headline
+             * @default
+             */
+            headline: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Country
+             * @default
+             */
+            country: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Phone2
+             * @default
+             */
+            phone2: string;
+            /**
+             * Portfolio
+             * @default
+             */
+            portfolio: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "student" | "entry" | "experienced" | "manager" | "senior";
+            /** Years */
+            years?: number | null;
+        };
+        /** About */
+        "About-Output": {
+            /**
+             * Headline
+             * @default
+             */
+            headline: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Country
+             * @default
+             */
+            country: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Phone2
+             * @default
+             */
+            phone2: string;
+            /**
+             * Portfolio
+             * @default
+             */
+            portfolio: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "student" | "entry" | "experienced" | "manager" | "senior";
+            /** Years */
+            years: number | null;
+        };
         /** AccountTypeIn */
         AccountTypeIn: {
             /**
@@ -769,6 +1022,64 @@ export interface components {
              * @default true
              */
             refresh_session: boolean;
+        };
+        /** Achievement */
+        "Achievement-Input": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default award
+             * @enum {string}
+             */
+            kind: "award" | "publication" | "volunteering" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Org
+             * @default
+             */
+            org: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
+        /** Achievement */
+        "Achievement-Output": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default award
+             * @enum {string}
+             */
+            kind: "award" | "publication" | "volunteering" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Org
+             * @default
+             */
+            org: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
         };
         /** Action */
         Action: {
@@ -957,6 +1268,15 @@ export interface components {
             /** Completed At */
             completed_at: string | null;
             waiting: components["schemas"]["WaitingOut"] | null;
+        };
+        /** Body_save_photo_api_me_profile_photo_put */
+        Body_save_photo_api_me_profile_photo_put: {
+            /**
+             * File
+             * Format: binary
+             * @description A JPG or PNG, up to 5 MB
+             */
+            file: string;
         };
         /** Body_upload_cv_api_me_cvs_post */
         Body_upload_cv_api_me_cvs_post: {
@@ -1306,6 +1626,116 @@ export interface components {
             /** Certifications */
             certifications?: string[] | null;
         };
+        /** CandidateProfileOut */
+        CandidateProfileOut: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Output"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["Work-Output"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["Education-Output"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Output"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["Project-Output"][];
+            /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Output"][];
+            /**
+             * @default {
+             *       "search": "",
+             *       "types": [],
+             *       "roles": [],
+             *       "places": [],
+             *       "ways": [],
+             *       "relocate": "",
+             *       "start": "",
+             *       "currency": "",
+             *       "visa": ""
+             *     }
+             */
+            wishes: components["schemas"]["Wishes-Output"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Output"];
+            /** Photo */
+            photo: string;
+            sharing: components["schemas"]["SharingOut"];
+            fill: components["schemas"]["FillOut"] | null;
+        };
+        /** Certificate */
+        "Certificate-Input": {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Issuer
+             * @default
+             */
+            issuer: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
+        /** Certificate */
+        "Certificate-Output": {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Issuer
+             * @default
+             */
+            issuer: string;
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
         /** CompareItem */
         CompareItem: {
             /** Id */
@@ -1625,6 +2055,117 @@ export interface components {
             problems: string[];
             /** Custom */
             custom: boolean;
+            /**
+             * From Profile
+             * @default []
+             */
+            from_profile: string[];
+        };
+        /**
+         * Education
+         * @description A degree, or a course or training (its name is in `degree`).
+         */
+        "Education-Input": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
+             * Degree
+             * @default
+             */
+            degree: string;
+            /**
+             * School
+             * @default
+             */
+            school: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+        };
+        /**
+         * Education
+         * @description A degree, or a course or training (its name is in `degree`).
+         */
+        "Education-Output": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
+             * Degree
+             * @default
+             */
+            degree: string;
+            /**
+             * School
+             * @default
+             */
+            school: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
         };
         /**
          * EvaluationOut
@@ -1660,6 +2201,70 @@ export interface components {
         ExtractIn: {
             /** Jd Text */
             jd_text?: string | null;
+        };
+        /**
+         * Facts
+         * @description The parts a CV can fill.
+         */
+        Facts: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Input"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["Work-Input"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["Education-Input"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Input"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["Project-Input"][];
+        };
+        /** FillIn */
+        FillIn: {
+            /** Cv Id */
+            cv_id: number;
+            /** Cv Consent */
+            cv_consent: string;
+        };
+        /** FillOut */
+        FillOut: {
+            /** Cv Id */
+            cv_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "ready" | "failed";
+            /** Error */
+            error: string;
+            suggested: components["schemas"]["Suggested"] | null;
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /** FunnelStage */
         FunnelStage: {
@@ -1845,11 +2450,31 @@ export interface components {
             user_id: string;
             /** Email */
             email: string | null;
+            /** Name */
+            name: string;
+            /** Job Title */
+            job_title: string;
             /** Account Type */
             account_type: ("hr" | "candidate") | null;
             /** Needs Account Type */
             needs_account_type: boolean;
             workspace: components["schemas"]["WorkspaceOut"] | null;
+        };
+        /**
+         * MePatch
+         * @description Leave a field out to keep it as it is.
+         */
+        MePatch: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Job Title
+             * @default
+             */
+            job_title: string;
         };
         /** Overview */
         Overview: {
@@ -1874,6 +2499,86 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobSummary"][];
         };
+        /**
+         * Personal
+         * @description All optional. Never sent to the AI, never part of a score or a search.
+         */
+        "Personal-Input": {
+            /**
+             * Birth
+             * @default
+             */
+            birth: string;
+            /**
+             * Gender
+             * @default
+             * @enum {string}
+             */
+            gender: "" | "female" | "male";
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Military
+             * @default
+             * @enum {string}
+             */
+            military: "" | "completed" | "exempted" | "postponed" | "serving" | "not_applicable";
+            /**
+             * Marital
+             * @default
+             * @enum {string}
+             */
+            marital: "" | "single" | "married" | "divorced" | "widowed";
+            /**
+             * Licence
+             * @default
+             * @enum {string}
+             */
+            licence: "" | "yes" | "no";
+        };
+        /**
+         * Personal
+         * @description All optional. Never sent to the AI, never part of a score or a search.
+         */
+        "Personal-Output": {
+            /**
+             * Birth
+             * @default
+             */
+            birth: string;
+            /**
+             * Gender
+             * @default
+             * @enum {string}
+             */
+            gender: "" | "female" | "male";
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Military
+             * @default
+             * @enum {string}
+             */
+            military: "" | "completed" | "exempted" | "postponed" | "serving" | "not_applicable";
+            /**
+             * Marital
+             * @default
+             * @enum {string}
+             */
+            marital: "" | "single" | "married" | "divorced" | "widowed";
+            /**
+             * Licence
+             * @default
+             * @enum {string}
+             */
+            licence: "" | "yes" | "no";
+        };
         /** PreviewOut */
         PreviewOut: {
             /**
@@ -1894,6 +2599,204 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+        };
+        /**
+         * ProfilePatch
+         * @description Send only the sections to change; each one replaces what was there.
+         */
+        ProfilePatch: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Input"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["Work-Input"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["Education-Input"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Input"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["Project-Input"][];
+            /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Input"][];
+            /**
+             * @default {
+             *       "search": "",
+             *       "types": [],
+             *       "roles": [],
+             *       "places": [],
+             *       "ways": [],
+             *       "relocate": "",
+             *       "start": "",
+             *       "currency": "",
+             *       "visa": ""
+             *     }
+             */
+            wishes: components["schemas"]["Wishes-Input"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Input"];
+        };
+        /** Project */
+        "Project-Input": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+        };
+        /** Project */
+        "Project-Output": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+        };
+        /**
+         * PublicProfileOut
+         * @description What the person chose to show; everything else is empty.
+         */
+        PublicProfileOut: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Output"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["Work-Output"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["Education-Output"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Output"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["Project-Output"][];
+            /**
+             * Achievements
+             * @default []
+             */
+            achievements: components["schemas"]["Achievement-Output"][];
+            /**
+             * @default {
+             *       "search": "",
+             *       "types": [],
+             *       "roles": [],
+             *       "places": [],
+             *       "ways": [],
+             *       "relocate": "",
+             *       "start": "",
+             *       "currency": "",
+             *       "visa": ""
+             *     }
+             */
+            wishes: components["schemas"]["Wishes-Output"];
+            /**
+             * @default {
+             *       "birth": "",
+             *       "gender": "",
+             *       "nationality": "",
+             *       "military": "",
+             *       "marital": "",
+             *       "licence": ""
+             *     }
+             */
+            personal: components["schemas"]["Personal-Output"];
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Photo */
+            photo: string;
         };
         /** QuickOut */
         QuickOut: {
@@ -2182,6 +3085,24 @@ export interface components {
              */
             mode: "semantic" | "keyword" | "filters";
         };
+        /** SharingIn */
+        SharingIn: {
+            /** On */
+            on: boolean;
+            /** Show */
+            show?: ("photo" | "place" | "links" | "work" | "education" | "skills" | "projects" | "achievements" | "wishes" | "salary" | "visa" | "email" | "phone" | "birth" | "gender" | "nationality" | "military" | "marital" | "licence")[] | null;
+            /** Consent */
+            consent?: string | null;
+        };
+        /** SharingOut */
+        SharingOut: {
+            /** On */
+            on: boolean;
+            /** Slug */
+            slug: string;
+            /** Show */
+            show: ("photo" | "place" | "links" | "work" | "education" | "skills" | "projects" | "achievements" | "wishes" | "salary" | "visa" | "email" | "phone" | "birth" | "gender" | "nationality" | "military" | "marital" | "licence")[];
+        };
         /** SkillGap */
         SkillGap: {
             /** Keyword */
@@ -2197,6 +3118,42 @@ export interface components {
             pct: number;
             /** Example Candidate Ids */
             example_candidate_ids: number[];
+        };
+        /** Skills */
+        "Skills-Input": {
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Languages
+             * @default []
+             */
+            languages: string[];
+            /**
+             * Certificates
+             * @default []
+             */
+            certificates: components["schemas"]["Certificate-Input"][];
+        };
+        /** Skills */
+        "Skills-Output": {
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Languages
+             * @default []
+             */
+            languages: string[];
+            /**
+             * Certificates
+             * @default []
+             */
+            certificates: components["schemas"]["Certificate-Output"][];
         };
         /** StageChange */
         StageChange: {
@@ -2237,6 +3194,185 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /**
+         * Suggested
+         * @description What a CV could add. `already` marks an item that is in the profile.
+         */
+        Suggested: {
+            /**
+             * @default {
+             *       "headline": "",
+             *       "city": "",
+             *       "country": "",
+             *       "phone": "",
+             *       "phone2": "",
+             *       "portfolio": "",
+             *       "links": [],
+             *       "summary": "",
+             *       "level": ""
+             *     }
+             */
+            about: components["schemas"]["About-Output"];
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["SuggestedWork"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: components["schemas"]["SuggestedEducation"][];
+            /**
+             * @default {
+             *       "skills": [],
+             *       "languages": [],
+             *       "certificates": []
+             *     }
+             */
+            skills: components["schemas"]["Skills-Output"];
+            /**
+             * Projects
+             * @default []
+             */
+            projects: components["schemas"]["SuggestedProject"][];
+        };
+        /** SuggestedEducation */
+        SuggestedEducation: {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Kind
+             * @default degree
+             * @enum {string}
+             */
+            kind: "degree" | "course";
+            /**
+             * Level
+             * @default
+             * @enum {string}
+             */
+            level: "" | "high_school" | "diploma" | "bachelor" | "master" | "doctorate";
+            /**
+             * Degree
+             * @default
+             */
+            degree: string;
+            /**
+             * School
+             * @default
+             */
+            school: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Already
+             * @default false
+             */
+            already: boolean;
+        };
+        /** SuggestedProject */
+        SuggestedProject: {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Already
+             * @default false
+             */
+            already: boolean;
+        };
+        /** SuggestedWork */
+        SuggestedWork: {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Already
+             * @default false
+             */
+            already: boolean;
         };
         /** TailoredOut */
         TailoredOut: {
@@ -2337,6 +3473,212 @@ export interface components {
             /** Max Attempts */
             max_attempts: number;
         };
+        /**
+         * Wishes
+         * @description Only for the person: never sent to the AI and never shown to anyone.
+         */
+        "Wishes-Input": {
+            /**
+             * Search
+             * @default
+             * @enum {string}
+             */
+            search: "" | "looking" | "open" | "not_looking";
+            /**
+             * Types
+             * @default []
+             */
+            types: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering")[];
+            /**
+             * Roles
+             * @default []
+             */
+            roles: string[];
+            /**
+             * Places
+             * @default []
+             */
+            places: string[];
+            /**
+             * Ways
+             * @default []
+             */
+            ways: ("remote" | "hybrid" | "onsite")[];
+            /**
+             * Relocate
+             * @default
+             * @enum {string}
+             */
+            relocate: "" | "yes" | "no";
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /** Salary */
+            salary?: number | null;
+            /**
+             * Currency
+             * @default
+             */
+            currency: string;
+            /**
+             * Visa
+             * @default
+             */
+            visa: string;
+        };
+        /**
+         * Wishes
+         * @description Only for the person: never sent to the AI and never shown to anyone.
+         */
+        "Wishes-Output": {
+            /**
+             * Search
+             * @default
+             * @enum {string}
+             */
+            search: "" | "looking" | "open" | "not_looking";
+            /**
+             * Types
+             * @default []
+             */
+            types: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering")[];
+            /**
+             * Roles
+             * @default []
+             */
+            roles: string[];
+            /**
+             * Places
+             * @default []
+             */
+            places: string[];
+            /**
+             * Ways
+             * @default []
+             */
+            ways: ("remote" | "hybrid" | "onsite")[];
+            /**
+             * Relocate
+             * @default
+             * @enum {string}
+             */
+            relocate: "" | "yes" | "no";
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /** Salary */
+            salary: number | null;
+            /**
+             * Currency
+             * @default
+             */
+            currency: string;
+            /**
+             * Visa
+             * @default
+             */
+            visa: string;
+        };
+        /** Work */
+        "Work-Input": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+        };
+        /** Work */
+        "Work-Output": {
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Type
+             * @default
+             */
+            type: ("full_time" | "part_time" | "freelance" | "internship" | "shifts" | "volunteering") | "";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /**
+             * End
+             * @default
+             */
+            end: string;
+            /**
+             * Now
+             * @default false
+             */
+            now: boolean;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+        };
         /** WorkspaceOut */
         WorkspaceOut: {
             /** Id */
@@ -2417,6 +3759,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeOut"];
                 };
+            };
+        };
+    };
+    update_me_api_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_my_data_api_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3103,6 +4496,329 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssessmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_profile_api_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+        };
+    };
+    clear_profile_api_me_profile_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_profile_api_me_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_sharing_api_me_profile_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_photo_api_me_profile_photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+        };
+    };
+    save_photo_api_me_profile_photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_save_photo_api_me_profile_photo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_api_me_profile_photo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+        };
+    };
+    fill_from_cv_api_me_profile_fill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_suggestions_api_me_profile_fill_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_suggestions_api_me_profile_fill_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Facts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_public_profile_api_public_profiles__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_public_photo_api_public_profiles__slug__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

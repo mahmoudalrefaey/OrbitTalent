@@ -83,7 +83,7 @@ test.describe("agreeing to how a CV is used", () => {
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
     expect(backend.signUps).toEqual([
-      { email: "nour@example.com", data: { name: "Nour Test", account_type: "candidate", cv_consent: "2026-12-29" } },
+      { email: "nour@example.com", data: { name: "Nour Test", account_type: "candidate", cv_consent: "2026-12-30" } },
     ]);
   });
 
@@ -124,7 +124,7 @@ test.describe("agreeing to how a CV is used", () => {
     await page.getByRole("checkbox", { name: AGREEMENT }).check();
     await hunting.click();
     await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-29" }]);
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
   });
 
   for (const size of ["", " @mobile"]) {

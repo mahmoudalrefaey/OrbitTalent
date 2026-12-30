@@ -11,6 +11,8 @@ import zipfile
 from dataclasses import dataclass
 from typing import Literal
 
+from app.core import glyphs
+
 DocKind = Literal["pdf", "docx"]
 
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # legacy .doc, also password-protected .docx
@@ -87,7 +89,7 @@ def _check_docx_archive(data: bytes) -> None:
 
 
 def normalise(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).replace("\x00", "")
+    text = glyphs.readable(unicodedata.normalize("NFKC", text)).replace("\x00", "")
     text = re.sub(r"[^\S\n]+", " ", text)  # collapse spaces/tabs, keep newlines
     lines = [ln.strip() for ln in text.split("\n")]
     text = "\n".join(lines)
@@ -110,7 +112,11 @@ def _extract_pdf(data: bytes, max_pages: int) -> Extracted:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             pages = pdf.pages
             total = len(pages)
-            texts = [(p.extract_text() or "") for p in pages[:max_pages]]
+            texts = []
+            for page in pages[:max_pages]:
+                for char in page.chars:  # what a private code means depends on its font
+                    char["text"] = glyphs.readable(char["text"], char["fontname"])
+                texts.append(page.extract_text() or "")
     except Exception as exc:  # any parser failure on untrusted input means "unreadable file"
         raise UnsupportedFile(
             "We couldn't open this PDF. If it's password-protected, remove the password "

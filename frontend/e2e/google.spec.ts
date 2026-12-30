@@ -19,7 +19,7 @@ test.describe("signing up with Google", () => {
     await expect(page.getByRole("checkbox", { name: AGREEMENT })).not.toBeChecked();
     await google(page).click();
     await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-29" }]);
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
     expect(new Set(paths)).toEqual(new Set(["/signup", "/me"]));
   });
 
@@ -60,7 +60,7 @@ test.describe("signing in with Google", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Continue as a job hunter" }).click();
     await expect(page.getByRole("heading", { name: "My CVs" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-29" }]);
+    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: "2026-12-30" }]);
   });
 
   test("a new hiring team isn't asked about a CV", async ({ page, backend }) => {
@@ -131,7 +131,7 @@ test("someone who only uses Google sees that in their account, without an email 
   await page.goto("/signin");
   await google(page).click();
   await expect(page).toHaveURL("/me");
-  await page.goto("/me/account");
+  await page.goto("/me/settings");
   await expect(page.getByText(/You sign in with Google/)).toBeVisible();
   await expect(page.getByLabel("New email address")).toHaveCount(0);
 });

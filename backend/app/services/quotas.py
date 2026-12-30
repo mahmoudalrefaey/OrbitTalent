@@ -212,3 +212,15 @@ def coach_tailoring_limit(user_id: str) -> Limit:
         n,
         f"You've used this month's {n} free tailorings. They reset on the 1st.",
     )
+
+
+def export_limit(user_id: str) -> Limit:
+    # Each copy reads every CV file from storage again.
+    return Limit(
+        "user",
+        user_id,
+        "data_exports",
+        day(),
+        5,
+        "You've downloaded your data 5 times today. You can do it again tomorrow.",
+    )

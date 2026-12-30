@@ -34,7 +34,10 @@ const NewAssessment = lazy(() => import("@/pages/coach/NewAssessment"));
 const Assessments = lazy(() => import("@/pages/coach/Assessments"));
 const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
 const TailorEditor = lazy(() => import("@/pages/coach/TailorEditor"));
-const Account = lazy(() => import("@/pages/coach/Account"));
+const CoachProfile = lazy(() => import("@/pages/coach/Profile"));
+const PublicProfile = lazy(() => import("@/pages/PublicProfile"));
+const ProfileEditor = lazy(() => import("@/pages/coach/ProfileEditor"));
+const CoachSettings = lazy(() => import("@/pages/coach/Settings"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const EmailChanged = lazy(() => import("@/pages/EmailChanged"));
@@ -52,6 +55,16 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/privacy" element={<Privacy />} />
       </Route>
+
+      {/* A job seeker's profile, for anyone with their link */}
+      <Route
+        path="/p/:slug"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <PublicProfile />
+          </Suspense>
+        }
+      />
 
       {/* Public auth */}
       <Route path="/signin" element={<SignIn />} />
@@ -99,7 +112,11 @@ export default function App() {
           <Route path="assessments" element={<Assessments />} />
           <Route path="assessments/:assessmentId" element={<AssessmentResult />} />
           <Route path="tailored/:tailoredId" element={<TailorEditor />} />
-          <Route path="account" element={<Account />} />
+          <Route path="profile" element={<CoachProfile />} />
+          <Route path="profile/edit/:section?" element={<ProfileEditor />} />
+          <Route path="settings" element={<CoachSettings />} />
+          {/* Its name before December 2026. */}
+          <Route path="account" element={<Navigate to="/me/settings" replace />} />
         </Route>
       </Route>
 

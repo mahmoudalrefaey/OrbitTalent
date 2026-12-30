@@ -60,9 +60,9 @@ test.describe("account recovery", () => {
     expect(backend.emailChanges).toEqual(["sara.new@example.com"]);
   });
 
-  test("a job seeker can change their email from Account", async ({ page, signIn, backend }) => {
+  test("a job seeker can change their email from Settings", async ({ page, signIn, backend }) => {
     await signIn(JOB_SEEKER);
-    await page.goto("/me/account");
+    await page.goto("/me/settings");
     await page.getByLabel("New email address").fill(JOB_SEEKER.email);
     await page.getByRole("button", { name: "Change email" }).click();
     await expect(page.getByText("That's already your email")).toBeVisible();

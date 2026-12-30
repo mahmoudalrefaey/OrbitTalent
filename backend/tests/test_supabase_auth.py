@@ -142,6 +142,13 @@ def test_google_style_user_chooses_type_once(users, real_client):
     assert again.status_code == 409
 
 
+def test_name_company_and_role_from_sign_up_are_saved(users, real_client):
+    said = {"account_type": "hr", "name": "Sara", "company": "Acme", "job_title": "Recruiter"}
+    token = users.sign_in(users.create(said))["access_token"]
+    me = real_client.get("/api/me", headers=auth(token)).json()
+    assert (me["name"], me["job_title"], me["workspace"]["name"]) == ("Sara", "Recruiter", "Acme")
+
+
 def test_agreement_at_email_sign_up_is_stamped_by_the_database(users, real_client):
     session = users.sign_in(users.create({"account_type": "candidate", "cv_consent": "2026-12-29"}))
     claims = jwt.decode(session["access_token"], options={"verify_signature": False})

@@ -79,7 +79,7 @@ export default function TailorEditor() {
         </Link>
       }
       title="Tailor your CV"
-      description="We only suggest new wording for lines already in your CV. Your layout, fonts and design stay exactly as they are. Nothing changes until you accept it."
+      description="We suggest new wording for lines already in your CV, using only what your CV and your profile say. Your layout, fonts and design stay exactly as they are. Nothing changes until you accept it."
     />
   );
 
@@ -386,6 +386,12 @@ function EditCard({
           {e.reason}
           {e.requirement && <> (for “{e.requirement}”)</>}
         </p>
+        {e.from_profile.length > 0 && (
+          <p className="text-caption text-muted-foreground">
+            <span className="font-semibold text-foreground">From your profile: </span>
+            {e.from_profile.join("; ")}
+          </p>
+        )}
         {e.problems.length > 0 && (
           <ul className={cn("space-y-1 text-caption", e.status === "blocked" ? "text-danger" : "text-warning")}>
             {e.problems.map((p, i) => (

@@ -4,6 +4,9 @@
   uv run python -m app.cli configure-worker --url URL
                                                     point Supabase's wake-up hook at the API
   uv run python -m app.cli drain                    run queued work now (no wake-up needed)
+  uv run python -m app.cli repair-symbols [--apply]
+                                                    correct saved text that shows empty boxes;
+                                                    without --apply it only counts the rows
   uv run python -m app.cli export-openapi           write openapi.json, the contract the
                                                     frontend's types are generated from
 
@@ -20,7 +23,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 
 from app.core.config import get_settings
-from app.services.storage import MIME_BY_KIND, get_supabase_storage
+from app.services.storage import JPEG_MIME, MIME_BY_KIND, get_supabase_storage
 
 CRON_JOB = "orbittalent-worker"
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
@@ -44,7 +47,7 @@ def setup_storage() -> None:
         sys.exit("SUPABASE_SECRET_KEY is not set.")
     result = get_supabase_storage().ensure_bucket(
         file_size_limit=s.upload_max_file_bytes,
-        allowed_mime_types=sorted(set(MIME_BY_KIND.values())),
+        allowed_mime_types=sorted({*MIME_BY_KIND.values(), JPEG_MIME}),
     )
     print(f"bucket '{s.storage_bucket}': {result}")
 
@@ -93,6 +96,17 @@ def drain() -> None:
     print(f"ran {total} job(s)")
 
 
+def repair_symbols(apply: bool) -> None:
+    from app.core.db import get_sessionmaker
+    from app.services.glyph_repair import repair
+    from app.services.storage import get_storage
+
+    with get_sessionmaker()() as db:
+        rows = repair(db, get_storage(), apply=apply)
+        db.commit()
+    print(f"{'corrected' if apply else 'would correct'} {rows} row(s)")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -100,6 +114,8 @@ def main(argv: list[str] | None = None) -> None:
     cw = sub.add_parser("configure-worker")
     cw.add_argument("--url", required=True, help="Public URL of POST /internal/worker")
     sub.add_parser("drain")
+    rs = sub.add_parser("repair-symbols")
+    rs.add_argument("--apply", action="store_true", help="Save the corrections")
     eo = sub.add_parser("export-openapi")
     eo.add_argument("--out", type=Path, default=OPENAPI_PATH)
     args = parser.parse_args(argv)
@@ -109,6 +125,8 @@ def main(argv: list[str] | None = None) -> None:
         configure_worker(args.url)
     elif args.cmd == "export-openapi":
         export_openapi(args.out)
+    elif args.cmd == "repair-symbols":
+        repair_symbols(args.apply)
     else:
         drain()
 

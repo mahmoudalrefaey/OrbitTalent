@@ -15,6 +15,7 @@ import unicodedata
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from app.core.social import SITES, is_social, site_of
 from app.services.parsing import heading_key, in_reading_order
 from app.services.profile import COUNTRIES, US_STATES
 
@@ -569,6 +570,18 @@ class Redactor:
         """A short text about this CV, such as a recommendation."""
         return self._names(_numbers(self._links(text, contact=False), contact=False))
 
+    def typed(self, text: str) -> str:
+        """Text the person typed about their work, so it is already in reading order. Each line
+        is read on its own, as part of a job: none can change how the next one is read."""
+        out: list[str] = []
+        for line in text.split("\n"):
+            out += _Walk(self).lines(["Experience", line])[1:]
+        return "\n".join(out)
+
+    def ordered(self, cv_text: str) -> str:
+        """The CV as people read it (see `_stored_backwards`)."""
+        return self._ordered(cv_text)
+
     def readable(self, answer: Any) -> Any:
         """An AI answer (text, list or dict) for people to read. If the AI repeated a label,
         it becomes the person's name again, or plain words."""
@@ -606,6 +619,47 @@ class Redactor:
         for p in self._name:
             line = p.sub(NAME, line)
         return re.sub(r"\[name\](?:[\s,.\-]*\[name\])+", NAME, line)
+
+
+def contacts(cv_text: str) -> tuple[str, list[str], str]:
+    """The person's own phone number, social links and website, to suggest for their profile.
+    Uses the same rules that hide them, and nothing leaves the server."""
+    lines = [ln for ln in _without_references(cv_text).split("\n") if ln.strip()]
+    phone = ""
+    links: list[str] = []
+    at_top: list[str] = []  # addresses beside the contact details, not an employer's
+    seen_heading = False
+    for i, line in enumerate(lines):
+        if _PERSONAL_HEADING.match(line):
+            seen_heading = False
+        elif heading_key(line):
+            seen_heading = True
+        here = [m.group(0).rstrip(".:/") for m in _URL.finditer(_EMAIL.sub(" ", line))]
+        links += here
+        if not seen_heading and i <= 40:
+            at_top += here
+        if phone or seen_heading or i > 40:
+            continue
+        for m in _NUMBER.finditer(_URL.sub(" ", _EMAIL.sub(" ", line))):
+            number = m.group("number").strip()
+            if _numbers(m.group(0), contact=True).endswith(PHONE) and len(number) <= 40:
+                phone = number
+                break
+    social = [ln for ln in _different(links) if is_social(ln)][:8]
+    sites = (ln for ln in _different(at_top) if site_of(ln) not in SITES)
+    return phone, social, next(sites, "")
+
+
+def _different(links: list[str]) -> list[str]:
+    seen: dict[str, str] = {}
+    for link in links:
+        if len(link) > 290:
+            continue
+        if not re.match(r"https?://", link, re.I):
+            link = f"https://{link}"
+        if re.fullmatch(r"https?://[^\s/.]+\.[^\s]+", link, re.I):
+            seen.setdefault(re.sub(r"^https?://(?:www\.)?", "", link.casefold()), link)
+    return list(seen.values())
 
 
 def real_issues(issues: list[str]) -> list[str]:

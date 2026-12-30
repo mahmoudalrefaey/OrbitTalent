@@ -15,6 +15,15 @@ from app.core.errors import unauthorized
 AccountType = Literal["hr", "candidate"]
 ACCOUNT_TYPES: tuple[AccountType, ...] = ("hr", "candidate")
 
+# Longest name, role or company we keep.
+DETAIL_MAX = 120
+
+
+def tidy(text: str) -> str:
+    """One line with single spaces, without characters Postgres can't store."""
+    return " ".join(text.replace("\0", "").split())
+
+
 # The wording a job seeker agreed to is named by its date.
 CONSENT_VERSION = r"\d{4}-\d{2}-\d{2}"
 
@@ -38,6 +47,11 @@ class Principal:
     cv_consent: CVConsent | None = None
     # When this session began with a code or link from the person's email, if it did.
     email_proved_at: datetime | None = None
+    # What they typed at sign-up (or Google gave us). They can edit these claims themselves, so
+    # they are only ever starting values for their own details, never used to decide access.
+    name: str = ""
+    company: str = ""
+    job_title: str = ""
 
 
 class KeyResolver(Protocol):
@@ -68,6 +82,8 @@ class TokenVerifier:
             raise unauthorized("Your session is invalid or has expired. Sign in again.")
 
         app_meta = claims.get("app_metadata") or {}
+        said = claims.get("user_metadata")
+        said = said if isinstance(said, dict) else {}
         account_type = app_meta.get("account_type")
         return Principal(
             user_id=user_id,
@@ -75,7 +91,14 @@ class TokenVerifier:
             account_type=account_type if account_type in ACCOUNT_TYPES else None,
             cv_consent=_consent(app_meta.get("cv_consent")),
             email_proved_at=_email_proved_at(claims.get("amr")),
+            name=_said(said.get("name")) or _said(said.get("full_name")),
+            company=_said(said.get("company")),
+            job_title=_said(said.get("job_title")),
         )
+
+
+def _said(value: Any) -> str:
+    return tidy(value)[:DETAIL_MAX].strip() if isinstance(value, str) else ""
 
 
 def _consent(claim: Any) -> CVConsent | None:

@@ -4,7 +4,7 @@ import type { AccountType } from "@/api/client";
  * The date of the privacy notice at /privacy. A job seeker's agreement is saved with this date,
  * so change it whenever the notice changes what people agree to.
  */
-export const PRIVACY_VERSION = "2026-12-29";
+export const PRIVACY_VERSION = "2026-12-30";
 
 /** The side a new person chose. A job seeker's choice always carries the notice they agreed to. */
 export type AccountChoice =

@@ -9,7 +9,8 @@ export const Select = forwardRef<
 >(({ className, children, ...props }, ref) => (
   <select
     ref={ref}
-    className={cn(fieldClass, "h-11 w-auto cursor-pointer pr-8", className)}
+    // Browsers count every <select> as read-only, which would make it look switched off.
+    className={cn(fieldClass, "h-11 w-auto cursor-pointer pr-8 read-only:bg-card disabled:bg-secondary", className)}
     {...props}
   >
     {children}

@@ -8,6 +8,7 @@ const user = (over: Partial<User>): User => ({
   id: "u",
   email: "a@example.com",
   name: "A",
+  job_title: "",
   account_type: "hr",
   needs_account_type: false,
   workspace: null,
@@ -31,6 +32,7 @@ describe("authMessage", () => {
     [{ code: "email_not_confirmed" }, "Confirm your email first: open the link we sent you, then sign in."],
     [{ code: "user_already_exists" }, "This email is already in use."],
     [{ code: "over_email_send_rate_limit" }, "Too many attempts. Wait a minute and try again."],
+    [{ code: "current_password_invalid" }, "That's not your current password. Try again, or reset it by email."],
     [{ code: "weak_password" }, "Choose a stronger password (at least 8 characters)."],
   ])("rewrites %o in Orbit Talent's voice", (err, msg) => {
     expect(authMessage(err)).toBe(msg);

@@ -29,6 +29,7 @@ import { ResendConfirmation } from "@/components/confirm-email";
 import { CvConsent, PrivacyFooter } from "@/components/cv-consent";
 import { GoogleButton } from "@/components/google-button";
 import { useToast } from "@/components/toast";
+import { DETAIL_MAX, tidy } from "@/lib/details";
 import { choiceOf } from "@/lib/privacy";
 import { cn, errorText } from "@/lib/utils";
 
@@ -98,7 +99,7 @@ export default function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  // Presentation-only — not sent to the backend.
+  // A hiring team's own role and company, changed later in Settings.
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
 
@@ -191,7 +192,7 @@ export default function SignUp() {
     setStep(1);
   }
 
-  async function createAccount() {
+  async function createAccount(work?: { company: string; job_title: string }) {
     setFormError(null);
     setSubmitting(true);
     try {
@@ -199,7 +200,8 @@ export default function SignUp() {
         email.trim(),
         password,
         name.trim(),
-        choiceOf(accountType)
+        choiceOf(accountType),
+        work
       );
       if (needsConfirmation) {
         setSentTo(email.trim());
@@ -227,7 +229,7 @@ export default function SignUp() {
 
   function handleStep2Submit(e: FormEvent) {
     e.preventDefault();
-    createAccount();
+    createAccount({ company: tidy(company), job_title: tidy(role) });
   }
 
   const slideVariants = {
@@ -401,6 +403,7 @@ export default function SignUp() {
                             type="text"
                             autoComplete="name"
                             placeholder="Jane Doe"
+                            maxLength={DETAIL_MAX}
                             className="pl-9"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
@@ -610,6 +613,7 @@ export default function SignUp() {
                             type="text"
                             autoComplete="organization"
                             placeholder="Acme Inc."
+                            maxLength={DETAIL_MAX}
                             className="pl-9"
                             value={company}
                             onChange={(e) => setCompany(e.target.value)}
@@ -632,6 +636,7 @@ export default function SignUp() {
                             type="text"
                             autoComplete="organization-title"
                             placeholder="Recruiter, Hiring Manager…"
+                            maxLength={DETAIL_MAX}
                             className="pl-9"
                             value={role}
                             onChange={(e) => setRole(e.target.value)}
@@ -643,7 +648,7 @@ export default function SignUp() {
                         <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                         <span>
                           We&apos;ll never share your details. You can change
-                          these anytime.
+                          these anytime in Settings.
                         </span>
                       </div>
 
@@ -682,7 +687,7 @@ export default function SignUp() {
                             type="button"
                             variant="link"
                             size="sm"
-                            onClick={createAccount}
+                            onClick={() => createAccount()}
                             disabled={submitting}
                           >
                             Skip for now

@@ -1,16 +1,17 @@
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.core.errors import forbidden, not_found
 from app.models import Workspace
 from app.routers.me import WorkspaceOut
+from app.schemas.base import Detail
 from app.tenancy import DB, HR
 
 router = APIRouter(prefix="/hr/workspace", tags=["hr"])
 
 
 class WorkspaceUpdate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: Detail
 
 
 @router.get("", response_model=WorkspaceOut)
@@ -28,5 +29,5 @@ def rename_workspace(body: WorkspaceUpdate, ctx: HR, db: DB) -> WorkspaceOut:
     ws = db.get(Workspace, ctx.workspace_id)
     if ws is None:
         raise not_found("Workspace not found")
-    ws.name = body.name.strip()
+    ws.name = body.name
     return WorkspaceOut(id=ws.id, name=ws.name, role=ctx.role)

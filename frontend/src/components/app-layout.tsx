@@ -37,11 +37,12 @@ const tabItem = ({ isActive }: { isActive: boolean }) =>
     isActive ? "text-primary" : "text-muted-foreground"
   );
 
-/** Job seeker area: their CVs, assessments and account. */
+/** Job seeker area: their CVs, assessments, profile and settings. */
 const COACH_NAV: NavItem[] = [
   { to: "/me", label: "My CVs", icon: FileText, end: true },
   { to: "/me/assessments", label: "Assessments", icon: ClipboardCheck, end: false },
-  { to: "/me/account", label: "Account", icon: UserRound, end: false },
+  { to: "/me/profile", label: "Profile", icon: UserRound, end: false },
+  { to: "/me/settings", label: "Settings", icon: Settings, end: false },
 ];
 
 export function AppLayout() {
