@@ -1,7 +1,7 @@
 import { LIMITS as L, To, ToSetting, type HelpText } from "./text";
 
-/** How soon we answer. Keep ar.tsx the same, and no longer than /privacy promises (6). */
-const SOON = "within 2 business days";
+/** How soon we answer. Keep ar.tsx the same and /privacy the same. */
+const SOON = "within 6 business days";
 
 export const en: HelpText = {
   lang: "en",

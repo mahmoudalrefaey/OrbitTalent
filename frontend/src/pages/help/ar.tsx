@@ -1,7 +1,7 @@
 import { LIMITS as L, To, ToSetting, type HelpText } from "./text";
 
-/** How soon we answer. Keep en.tsx the same. */
-const SOON = "خلال يومَي عمل";
+/** How soon we answer. Keep en.tsx and /privacy the same. */
+const SOON = "خلال 6 أيام عمل";
 
 export const ar: HelpText = {
   lang: "ar",

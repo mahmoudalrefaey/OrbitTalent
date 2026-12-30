@@ -21,7 +21,7 @@ test("a visitor finds an answer and writes to us", async ({ page, backend }) => 
   await expect(page).toHaveURL("/contact");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Write to us");
   await expect(page.getByRole("heading", { name: "Before you write" })).toBeVisible();
-  await expect(page.getByText(/We answer by email within 2 business days/)).toBeVisible();
+  await expect(page.getByText(/We answer by email within 6 business days/)).toBeVisible();
   expect(await page.content()).not.toContain("hello@orbit-talent.com");
 
   await send(page).click();
@@ -36,7 +36,7 @@ test("a visitor finds an answer and writes to us", async ({ page, backend }) => 
   await page.getByLabel("Your email").fill("omar@example.com");
   await send(page).click();
   await expect(page.getByRole("heading", { name: "Your message is sent" })).toBeFocused();
-  await expect(page.getByText("We'll answer to omar@example.com within 2 business days.")).toBeVisible();
+  await expect(page.getByText("We'll answer to omar@example.com within 6 business days.")).toBeVisible();
   expect(backend.messages).toEqual([
     { email: "omar@example.com", subject: "A question", message: "How long does a check take?", website: "", signedIn: false },
   ]);
