@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
-import { LAYOUTS, setLayout, useLayout, type Layout } from "@/lib/prefs";
+import { LAYOUTS, setLayout, useLayout, useWide, type Layout } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 const THEMES: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
@@ -19,7 +19,9 @@ export const LAYOUT_NAMES: Record<Layout, string> = {
 
 export function useAppearanceGist(): string {
   const { choice } = useTheme();
-  return `${THEMES.find((t) => t.value === choice)?.label}, ${LAYOUT_NAMES[useLayout()].toLowerCase()}`;
+  const layout = LAYOUT_NAMES[useLayout()].toLowerCase();
+  const colours = THEMES.find((t) => t.value === choice)!.label;
+  return useWide() ? `${colours}, ${layout}` : colours;
 }
 
 // Settings is drawn again when the layout changes. The keyboard stays on the choice just made.
@@ -36,6 +38,7 @@ function saveFocus() {
 export function Appearance({ base }: { base: string }) {
   const { choice, setChoice } = useTheme();
   const layout = useLayout();
+  const wide = useWide();
   const nav = useNavigate();
   const layouts = useRef<HTMLDivElement>(null);
 
@@ -62,20 +65,23 @@ export function Appearance({ base }: { base: string }) {
           ))}
         </div>
       </div>
-      <div role="radiogroup" aria-labelledby="layout-h" aria-describedby="layout-hint" ref={layouts}>
-        <p id="layout-h" className="mb-2 text-label font-semibold text-foreground">Layout</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {LAYOUTS.map((l) => (
-            <Choice key={l} name="layout" value={l} on={layout === l} pick={() => choose(l)} className="block space-y-2 p-2">
-              <Picture of={l} />
-              <span className="block px-0.5">{LAYOUT_NAMES[l]}</span>
-            </Choice>
-          ))}
+      {/* On phones and small tablets the menu is always at the bottom, so there is nothing to choose. */}
+      {wide && (
+        <div role="radiogroup" aria-labelledby="layout-h" aria-describedby="layout-hint" ref={layouts}>
+          <p id="layout-h" className="mb-2 text-label font-semibold text-foreground">Layout</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {LAYOUTS.map((l) => (
+              <Choice key={l} name="layout" value={l} on={layout === l} pick={() => choose(l)} className="block space-y-2 p-2">
+                <Picture of={l} />
+                <span className="block px-0.5">{LAYOUT_NAMES[l]}</span>
+              </Choice>
+            ))}
+          </div>
+          <p id="layout-hint" className="mt-2 text-caption text-muted-foreground">
+            Changes the menu and how Settings looks.
+          </p>
         </div>
-        <p id="layout-hint" className="mt-2 text-caption text-muted-foreground">
-          Changes the menu and how Settings looks. On phones and small tablets the menu stays at the bottom.
-        </p>
-      </div>
+      )}
     </div>
   );
 }

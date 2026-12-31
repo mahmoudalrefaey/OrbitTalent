@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { motion, MotionConfig } from "framer-motion";
 import { PageOutlet } from "@/components/page-outlet";
 import { Briefcase, ClipboardCheck, FileText, House, Plus, Settings, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
-import { useLayout, type Layout } from "@/lib/prefs";
+import { useArrangement, useLayout, type Layout } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
@@ -85,11 +85,11 @@ export function CoachLayout() {
 }
 
 /** What the page leaves room for in each layout: a menu at the side, a bar at the top. Anything
- *  that sticks to the top or avoids the menu reads these two. Below `lg` it's always the bar with
- *  the logo, and the menu at the bottom of the screen. */
+ *  that sticks to the top or avoids the menu reads these two. Below `lg` the menu is always at the
+ *  bottom of the screen, and the bar with the logo scrolls away with the page. */
 const ROOM: Record<Layout, string> = {
-  side: "lg:[--menu-w:248px]",
-  slim: "lg:[--menu-w:96px] lg:[--bar-h:0px]",
+  side: "lg:[--menu-w:248px] lg:[--bar-h:64px]",
+  slim: "lg:[--menu-w:96px]",
   top: "lg:[--bar-h:68px]",
   floating: "lg:[--bar-h:80px]",
 };
@@ -109,6 +109,7 @@ interface MenuProps {
 function Shell(menu: MenuProps) {
   const { pathname } = useLocation();
   const layout = useLayout();
+  const arrangement = useArrangement();
   const mainRef = useRef<HTMLElement>(null);
   const was = useRef(pathname);
   const Menu = MENUS[layout];
@@ -118,14 +119,14 @@ function Shell(menu: MenuProps) {
   useEffect(() => {
     const before = was.current;
     was.current = pathname;
-    if (pageOf(before, layout) === pageOf(pathname, layout)) return;
+    if (pageOf(before, arrangement) === pageOf(pathname, arrangement)) return;
     mainRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [pathname, layout]);
+  }, [pathname, arrangement]);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={cn("min-h-screen bg-background [--bar-h:64px] [--menu-w:0px]", ROOM[layout])}>
+      <div className={cn("min-h-screen bg-background [--bar-h:0px] [--menu-w:0px]", ROOM[layout])}>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
@@ -135,7 +136,7 @@ function Shell(menu: MenuProps) {
         <div className="lg:pl-[var(--menu-w)]">
           <header
             className={cn(
-              "sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 sm:px-6 lg:px-8",
+              "relative z-20 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 sm:px-6 lg:sticky lg:top-0 lg:px-8",
               layout !== "side" && "lg:hidden"
             )}
           >
