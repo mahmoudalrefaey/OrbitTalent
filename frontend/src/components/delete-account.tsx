@@ -133,7 +133,7 @@ export function DeleteAccount() {
         <form onSubmit={remove} noValidate className="space-y-4">
           <p className="text-body text-foreground">
             We emailed a code to <strong>{email}</strong>. Check your spam folder if it doesn&apos;t
-            arrive in a few minutes.
+            arrive in a minute.
           </p>
           <div className="space-y-1.5">
             <Label htmlFor="delete-code" className="block">

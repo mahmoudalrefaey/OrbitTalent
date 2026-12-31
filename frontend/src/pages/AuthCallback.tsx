@@ -9,7 +9,7 @@ import { InlineAlert } from "@/components/feedback";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 
-const USED_UP = "It has expired or was already used. Links work once, for one hour.";
+const USED_UP = "It has expired or was already used. Links work once, for 5 minutes.";
 
 /** What the API says is wrong, such as another account that already uses this inbox. */
 async function whyNot(): Promise<string> {

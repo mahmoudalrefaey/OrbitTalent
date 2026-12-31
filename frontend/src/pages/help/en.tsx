@@ -116,7 +116,7 @@ export const en: HelpText = {
           id: "no-email",
           q: "The confirmation email didn't arrive",
           a: [
-            "Look in your spam folder first, and check that the address is right. The link works for one hour.",
+            "Look in your spam folder first, and check that the address is right. The link works for 5 minutes.",
             <>To get a new one, <To to="/signup">sign up</To> again with the same address.</>,
           ],
         },
