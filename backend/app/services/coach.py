@@ -7,6 +7,7 @@ touches an HR workspace: every row is owned by one user_id.
 """
 
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -18,9 +19,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.types import Text
 
 from app.core.config import get_settings
-from app.models import Assessment, CVChunk, CVDocument, ProfileFill, TailoredCV
+from app.models import Assessment, CVChunk, CVDocument, CVWording, Profile, ProfileFill, TailoredCV
+from app.schemas.cv_maker import Content, Made, Worded
 from app.schemas.jobs import DEFAULT_WEIGHTS
-from app.services import candidate_profile, criteria, privacy, quotas, usage
+from app.services import candidate_profile, criteria, cv_maker, privacy, quotas, usage
 from app.services.ai.calls import cached_json, worker_quota
 from app.services.cascade import hybrid, keywords
 from app.services.cascade.llm_tiers import (
@@ -38,6 +40,7 @@ from app.services.cascade.llm_tiers import (
     criteria_block,
     quick_prompt,
 )
+from app.services.cv_maker import wording
 from app.services.documents import parse_document
 from app.services.queue import Permanent
 from app.services.scoring import embed_chunks
@@ -52,6 +55,7 @@ PARSE = "coach_parse"
 ASSESS = "coach_assess"
 TAILOR = "coach_tailor"
 FILL = "coach_profile"
+IMPROVE = "coach_wording"
 
 
 def doc_key(document_id: int) -> str:
@@ -64,6 +68,10 @@ def assessment_key(assessment_id: int) -> str:
 
 def fill_key(user_id: UUID, document_id: int) -> str:
     return f"profile-fill:{user_id}:{document_id}"
+
+
+def wording_key(user_id: UUID) -> str:
+    return f"cv-wording:{user_id}"
 
 
 def tailored_key(tailored_id: int) -> str:
@@ -195,6 +203,16 @@ def _lexical(
     return out
 
 
+def _redactor(db: Session, doc: CVDocument) -> privacy.Redactor:
+    """For a job seeker's own CV: their website may stay if they agreed."""
+    return privacy.Redactor(doc.text or "", doc.filename, websites=websites_agreed(db, doc.user_id))
+
+
+def websites_agreed(db: Session, user_id: UUID | None) -> bool:
+    asked = select(Profile.websites_agreed_at).where(Profile.user_id == user_id)
+    return db.scalar(asked) is not None
+
+
 def _ensure_parsed(db: Session, doc: CVDocument, deps: WorkerDeps) -> None:
     if doc.parse_status == "parsed":
         return
@@ -270,7 +288,7 @@ def assess(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
         a.requirements = reqs
     # The AI only ever sees the cleaned copy. Checks made here on the server use the CV itself.
     cv_text = doc.text or ""
-    redactor = privacy.Redactor(cv_text, doc.filename)
+    redactor = _redactor(db, doc)
     safe_text = redactor.text(cv_text)
     embed_chunks(deps.llm, limits, redactor, chunks)
     db.commit()
@@ -400,7 +418,7 @@ def fill_profile(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None
     db.commit()
 
     _ensure_parsed(db, doc, deps)
-    redactor = privacy.Redactor(doc.text or "", doc.filename)
+    redactor = _redactor(db, doc)
     answer = cached_json(
         db,
         deps.llm,
@@ -432,6 +450,90 @@ def fail_fill(db: Session, payload: dict[str, Any], message: str) -> None:
             doc.parse_status, doc.parse_error = "failed", message
 
 
+# ---------------------------------------------------------------------------- CV wording
+
+
+def safe_pieces(db: Session, user_id: UUID) -> tuple[list[wording.Piece], dict[str, wording.Piece]]:
+    """The parts of the profile to reword, and those of them the AI may see. A part with private
+    details in it never goes, because its new version would lose them."""
+    account = db.get(Profile, user_id)
+    name = f"Name: {account.name}" if account and account.name else ""
+    redactor = privacy.Redactor(name, websites=websites_agreed(db, user_id))
+    found = wording.pieces(candidate_profile.read(db, user_id))
+    safe = {
+        p.id: replace(p, about=redactor.fragment(p.about))
+        for p in found
+        if redactor.fragment(redactor.typed(p.text)) == p.text
+    }
+    return found, safe
+
+
+def saved_words(row: CVWording | None) -> dict[str, Worded]:
+    return {k: Worded.model_validate(v) for k, v in row.parts.items()} if row else {}
+
+
+def to_improve(safe: dict[str, wording.Piece], saved: dict[str, Worded]) -> list[wording.Piece]:
+    """New parts, and parts the person has changed since."""
+    return [p for p in safe.values() if p.id not in saved or saved[p.id].original != p.text]
+
+
+def _wording(db: Session, payload: dict[str, Any]) -> CVWording | None:
+    return db.scalar(
+        select(CVWording)
+        .where(CVWording.user_id == UUID(payload["user_id"]))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def improve_wording(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
+    """Reword what someone wrote in their profile. They review it; the profile never changes."""
+    s = get_settings()
+    row = _wording(db, payload)
+    if row is None or row.status == "ready":
+        return
+    user_id = row.user_id
+    row.status, row.error = "processing", ""
+    todo = to_improve(safe_pieces(db, user_id)[1], saved_words(row))
+    db.commit()
+
+    def ask(system: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
+        answer = cached_json(
+            db,
+            deps.llm,
+            owner=owner_key(user_id),
+            purpose=IMPROVE,
+            version=wording.PROMPT_VERSION,
+            models=s.models_quick,
+            system=system,
+            prompt=prompt,
+            schema=schema,
+            limits=quotas.user_ai_limits(str(user_id)),
+        )
+        if not answer.cached:
+            usage.record(db, purpose=IMPROVE, result=answer.result, user_id=user_id)
+        db.commit()  # a retry goes on from here
+        return answer.result.value
+
+    said = {p.id: p.text for p in todo}
+    new = {
+        r.id: Worded(original=said[r.id], improved=r.text, question=r.question).model_dump()
+        for r in wording.reword(ask, todo)
+    }
+    row = _wording(db, payload)
+    if row is None:  # the profile was cleared meanwhile
+        return
+    row.parts = {**row.parts, **new}
+    row.status = "ready"
+
+
+def fail_wording(db: Session, payload: dict[str, Any], message: str) -> None:
+    row = _wording(db, payload)
+    if row is not None and row.status != "ready":
+        row.status, row.error = "failed", message
+        quotas.refund([quotas.cv_wording_limit(payload["user_id"])])
+
+
 # ---------------------------------------------------------------------------- tailoring
 
 
@@ -440,6 +542,17 @@ def load_file(deps_storage, doc: CVDocument) -> bytes:
         return deps_storage.get(doc.storage_path)
     except StorageNotFound as exc:
         raise Permanent("Your CV file is missing. Please upload it again.") from exc
+
+
+def content_of(doc: CVDocument) -> Content | None:
+    """Every word of a CV made here. Tailoring changes these and makes the CV again; other CVs
+    are changed inside the file the person uploaded."""
+    return Made.model_validate(doc.made).content if doc.made else None
+
+
+def units_of(data: bytes, doc: CVDocument) -> list[spans.Unit]:
+    content = content_of(doc)
+    return cv_maker.units(content) if content else spans.units_for(data, doc.kind)
 
 
 def check_edit(
@@ -470,7 +583,7 @@ def check_edit(
         return "blocked", found, None
     if too_long:
         return "blocked", too_long, None
-    if doc.kind == "pdf":
+    if doc.kind == "pdf" and not doc.made:
         fit = spans.check_pdf_fit(data, unit, new_text)
         if not fit.ok:
             return "blocked", [f"Can't apply without changing the layout: {fit.reason}."], None
@@ -504,10 +617,10 @@ def tailor(db: Session, payload: dict[str, Any], deps: WorkerDeps) -> None:
     db.commit()
 
     data = load_file(deps.storage, doc)
-    units = spans.units_for(data, doc.kind)
+    units = units_of(data, doc)
     by_id = {u.id: u for u in units}
     review = a.review or {}
-    redactor = privacy.Redactor(doc.text or "", doc.filename)
+    redactor = _redactor(db, doc)
     gaps = [f"{g['requirement']} ({g['severity']})" for g in review.get("gaps", [])]
     recs = [redactor.fragment(x["title"]) for x in review.get("recommendations", [])]
     listed = safe_units(redactor, units)[:150]
@@ -589,13 +702,27 @@ def accepted(t: TailoredCV) -> list[dict[str, Any]]:
     return [e for e in t.edits if e["status"] == "accepted"]
 
 
+def tailored_made(doc: CVDocument, edits: list[dict[str, Any]]) -> Made | None:
+    """What a tailored copy of a CV made here says."""
+    if not doc.made:
+        return None
+    made = Made.model_validate(doc.made)
+    units = {u.id: u for u in cv_maker.units(made.content)}
+    new = {e["span_id"]: e["text"] for e in edits if same_unit(units.get(e["span_id"]), e)}
+    return Made(choices=made.choices, content=cv_maker.with_edits(made.content, new))
+
+
 def build_tailored(data: bytes, doc: CVDocument, edits: list[dict[str, Any]]) -> bytes:
     """The candidate's own file with the accepted edits applied (same format as the source)."""
-    units = {u.id: u for u in spans.units_for(data, doc.kind)}
+    units = {u.id: u for u in units_of(data, doc)}
     # Apply an edit only where its text still is: never to another part of the CV.
     edits = [e for e in edits if same_unit(units.get(e["span_id"]), e)]
     if not edits:
         return data
+    if doc.made:
+        made = tailored_made(doc, edits)
+        assert made is not None
+        return cv_maker.make(made.choices.design, made.choices.colour, made.content).pdf
     if doc.kind == "pdf":
         return spans.apply_pdf(
             data,

@@ -1,0 +1,9 @@
+\newcommand\Header[3]{\Para{\sz{25}{30}\bfseries #1}\ifx\relax#2\relax\else\vskip 3pt\Para{\sz{12}{16}\C{accent}#2}\fi\vskip 7pt\Para{\sz{9}{14}\C{soft}#3}\vskip 2pt}
+\newcommand\Section[1]{\needspace{4.5\baselineskip}\vskip 15pt plus 3pt\Para{\sz{12.5}{16}\bfseries\strut #1}\nobreak\vskip 2pt}
+\setlength\FrameSep{0pt}\setlength\OuterFrameSep{0pt}
+\makeatletter\renewcommand\OpenEntries{\def\FrameCommand##1{\ifrtl ##1\hskip 14pt{\color{accent}\vrule width .9pt}\hskip 3pt\else\hskip 3pt{\color{accent}\vrule width .9pt}\hskip 14pt##1\fi}%
+  \MakeFramed{\advance\hsize-17.9pt\FrameRestore}}\renewcommand\CloseEntries{\endMakeFramed}\makeatother
+\newcommand\Knot{\hbox to\hsize{\ifrtl\hfill\rlap{\hskip 11.9pt\color{accent}\vrule width 5pt height 5pt}\else\llap{\color{accent}\vrule width 5pt height 5pt\hskip 11.9pt}\hfil\fi}\nobreak\vskip-\baselineskip\nobreak}
+\renewcommand\Entry[4]{\Knot\Side{{\bfseries #1}}{\C{soft}#3}\nobreak
+  \ifx\relax#2\relax\else\Para{\C{soft}#2}\nobreak\fi\ifx\relax#4\relax\else\Para{\C{accent}#4}\nobreak\fi}
+\renewcommand\Gap{\vskip 10pt plus 2pt}

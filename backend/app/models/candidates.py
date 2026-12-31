@@ -78,6 +78,8 @@ class CVDocument(Timestamped, Base):
     derived_from_id: Mapped[int | None] = mapped_column(
         ForeignKey("cv_documents.id", ondelete="SET NULL")
     )
+    # A CV made here from the profile: `schemas.cv_maker.Made`, the choices and every word on it.
+    made: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class CVChunk(Base):

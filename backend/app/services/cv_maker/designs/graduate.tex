@@ -1,0 +1,5 @@
+\newcommand\Header[3]{\Mid{\sz{28}{33}\bfseries\C{accent}#1}\ifx\relax#2\relax\else\vskip 3pt\Mid{\sz{12.5}{17}#2}\fi\vskip 8pt
+  {\fboxsep=8pt\colorbox{accent!9}{\vbox{\advance\hsize-16pt\Mid{\sz{9.6}{14.6}#3}}}}\vskip 3pt}
+\newcommand\Section[1]{\needspace{4.5\baselineskip}\vskip 14pt plus 3pt\Para{\sz{13.5}{17}\bfseries\C{accent}\strut #1}\nobreak\nointerlineskip
+  \hbox to\hsize{\ifrtl\hfill\fi{\color{accent}\vrule width 26pt height 2pt}\hfil}\nobreak\vskip 6pt}
+\renewcommand\Gap{\vskip 7pt plus 2pt}

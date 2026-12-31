@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { Lock } from "lucide-react";
 import { Field } from "@/components/field";
 import { LinkIcon } from "@/components/link-icon";
@@ -13,7 +13,7 @@ import { DETAIL_MAX, tidy } from "@/lib/details";
 import { cn, errorText } from "@/lib/utils";
 import { BirthDate } from "./birth-date";
 import { ageOf } from "./dates";
-import { ItemList, useItems } from "./items";
+import { ItemList, LATER, useItems } from "./items";
 import { join, linkProblems, split } from "./links";
 import * as M from "./model";
 import { PhotoField } from "./photo";
@@ -35,6 +35,17 @@ export interface Draft {
   name: string;
 }
 
+/** The form as a step on the way to a CV: only what a CV shows, saved when the person goes on. */
+export interface FormStep {
+  title: string;
+  note: string;
+  parts: M.SectionId[];
+  form: Ref<HTMLFormElement>;
+  /** What was typed is saved, or there was nothing to save. */
+  onSaved: () => void;
+  footer: (busy: boolean) => ReactNode;
+}
+
 /** One section of the editor. `onDraft` lets the preview follow what's typed. */
 export function SectionForm({
   id,
@@ -42,12 +53,14 @@ export function SectionForm({
   profile,
   onDraft,
   onDirty,
+  step,
 }: {
   id: M.SectionId;
   store: ProfileStore;
   profile: M.Sections;
-  onDraft: (draft: Draft) => void;
+  onDraft?: (draft: Draft) => void;
   onDirty: (dirty: boolean) => void;
+  step?: FormStep;
 }) {
   const { user, saveDetails } = useAuth();
   const toast = useToast();
@@ -60,12 +73,13 @@ export function SectionForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
-  const title = M.SECTIONS.find((s) => s.id === id)!.title;
+  const title = step?.title ?? M.SECTIONS.find((s) => s.id === id)!.title;
+  const parts = step?.parts ?? [id];
 
   const p = useMemo<M.Sections>(() => ({ ...profile, ...apply(profile, changes) }), [profile, changes]);
   const renamed = name !== (user?.name ?? "");
   const dirty = renamed || GROUPS.some((g) => !same(p[g], profile[g]));
-  useEffect(() => onDraft({ profile: p, name }), [p, name, onDraft]);
+  useEffect(() => onDraft?.({ profile: p, name }), [p, name, onDraft]);
   useEffect(() => {
     onDirty(dirty);
     return () => onDirty(false);
@@ -85,9 +99,9 @@ export function SectionForm({
 
   function problems(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (id === "about" && !tidy(name)) found.name = "Enter your name";
-    if (id === "links") Object.assign(found, linkProblems(links, p.about.portfolio));
-    if (id === "personal" && p.personal.birth) {
+    if (parts.includes("about") && !tidy(name)) found.name = "Enter your name";
+    if (parts.includes("links")) Object.assign(found, linkProblems(links, p.about.portfolio));
+    if (parts.includes("personal") && p.personal.birth) {
       const age = ageOf(p.personal.birth);
       if (age === null) found.birth = "Choose a real day, month and year, or clear all three.";
       else if (age < 18) found.birth = "Orbit Talent is for people aged 18 or older.";
@@ -97,9 +111,12 @@ export function SectionForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    if (step && !dirty) return step.onSaved();
     const found = problems();
     setErrors(found);
-    if (Object.keys(found).length) return;
+    const [first] = Object.keys(found);
+    if (first) return document.getElementById(`${formId}-${first}`)?.focus();
     setBusy(true);
     try {
       let now = profile;
@@ -109,7 +126,10 @@ export function SectionForm({
       }
       if (renamed) await saveDetails({ name: tidy(name) });
       startAgain(now, tidy(name));
-      toast({ tone: "success", message: `${title}: saved.` });
+      if (step) {
+        onDirty(false); // so nothing stops the way to the next step
+        step.onSaved();
+      } else toast({ tone: "success", message: `${title}: saved.` });
     } catch (err) {
       setErrors({ form: errorText(err) });
     } finally {
@@ -138,27 +158,31 @@ export function SectionForm({
   const body: Record<M.SectionId, () => ReactNode> = {
     about: () => (
       <>
-        <PhotoField store={store} name={name} />
+        {!step && <PhotoField store={store} name={name} />}
         <Field {...field("name")} label="Name" autoComplete="name" maxLength={DETAIL_MAX} value={name} onChange={(v) => { setErrors({}); setName(v); }} />
         <Field {...field("headline")} label="Headline" placeholder="Backend Engineer" hint="What you do, in a few words." maxLength={200} value={about.headline} onChange={(headline) => set("about", { headline })} />
         <div className="space-y-1.5">
-          <Label htmlFor={`${formId}-summary`}>Summary</Label>
+          <Label htmlFor={`${formId}-summary`}>{step ? "Tell us about yourself" : "Summary"}</Label>
           <Textarea id={`${formId}-summary`} rows={6} maxLength={2000} aria-describedby={`${formId}-summary-help`} value={about.summary} onChange={(e) => set("about", { summary: e.target.value })} />
           <p id={`${formId}-summary-help`} className="text-xs text-muted-foreground">
-            Two or three sentences about your work.
+            {step ? `What do you do, and what are you good at? Write it any way you like. ${LATER}` : "Two or three sentences about your work."}
           </p>
         </div>
       </>
     ),
     experience: () => (
       <>
-        <ChooseOne label="Career level" options={M.LEVELS} value={about.level} onChange={(level) => set("about", { level })} />
-        <div className="sm:w-1/2">
-          {pick("years", "Total experience", M.yearsText(about.years), Array.from({ length: 31 }, (_, i) => M.yearsText(i)), (v) => {
-            const years = Array.from({ length: 31 }, (_, i) => i).find((i) => M.yearsText(i) === v);
-            set("about", { years: years ?? null });
-          })}
-        </div>
+        {!step && (
+          <>
+            <ChooseOne label="Career level" options={M.LEVELS} value={about.level} onChange={(level) => set("about", { level })} />
+            <div className="sm:w-1/2">
+              {pick("years", "Total experience", M.yearsText(about.years), Array.from({ length: 31 }, (_, i) => M.yearsText(i)), (v) => {
+                const years = Array.from({ length: 31 }, (_, i) => i).find((i) => M.yearsText(i) === v);
+                set("about", { years: years ?? null });
+              })}
+            </div>
+          </>
+        )}
         {list("work")}
       </>
     ),
@@ -213,9 +237,9 @@ export function SectionForm({
           {pick("country", "Country", about.country, M.COUNTRIES, (country) => set("about", { country }))}
           <Field {...field("city")} label="City" maxLength={200} value={about.city} onChange={(city) => set("about", { city })} />
           <Field {...field("phone")} label="Phone" type="tel" autoComplete="tel" maxLength={40} value={about.phone} onChange={(phone) => set("about", { phone })} />
-          <Field {...field("phone2")} label="Second phone" type="tel" maxLength={40} value={about.phone2} onChange={(phone2) => set("about", { phone2 })} />
+          {!step && <Field {...field("phone2")} label="Second phone" type="tel" maxLength={40} value={about.phone2} onChange={(phone2) => set("about", { phone2 })} />}
         </div>
-        <ChooseOne label="Open to moving for a job" options={M.YES_NO} value={wishes.relocate} onChange={(relocate) => set("wishes", { relocate })} />
+        {!step && <ChooseOne label="Open to moving for a job" options={M.YES_NO} value={wishes.relocate} onChange={(relocate) => set("wishes", { relocate })} />}
       </>
     ),
     links: () => {
@@ -253,19 +277,23 @@ export function SectionForm({
 
   return (
     <>
-      <form onSubmit={(e) => void submit(e)} noValidate aria-labelledby={`${formId}-title`} className="rounded-lg border border-border bg-card">
+      <form ref={step?.form} onSubmit={(e) => void submit(e)} noValidate aria-labelledby={`${formId}-title`} className="rounded-lg border border-border bg-card">
         <div className="space-y-6 p-4 sm:p-6">
           <h2 id={`${formId}-title`} className="text-title-md text-foreground">
             {title}
           </h2>
-          {body[id]()}
+          {step && <p className="!mt-1 max-w-prose text-body text-muted-foreground">{step.note}</p>}
+          {parts.map((part) => (
+            <Fragment key={part}>{body[part]()}</Fragment>
+          ))}
           {errors.form && (
             <p role="alert" className="text-body text-danger">
               {errors.form}
             </p>
           )}
         </div>
-        {!onlyLists && (
+        {step?.footer(busy)}
+        {!step && !onlyLists && (
           <div
             className={cn(
               "flex items-center justify-end gap-2 rounded-b-lg border-t border-border bg-card px-4 py-3 sm:px-6",

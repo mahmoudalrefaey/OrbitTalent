@@ -23,6 +23,24 @@ export const en: HelpText = {
           ],
         },
         {
+          id: "make-cv",
+          q: "How do I make a new CV?",
+          a: [
+            <>Open <To to="/me/cvs/new">Make a CV</To> and follow the steps. Write about your work, education and skills in your own way. Then AI can improve the wording, and you choose a design, a colour, and what to include. You see the real CV while you choose. Download it as a PDF or save it to My CVs. It&apos;s free, and it doesn&apos;t use up your monthly checks.</>,
+            <>What you write is saved in your <To to="/me/profile">profile</To>, so you don&apos;t type it twice. You can make it in English or Arabic, but we don&apos;t translate what you wrote. Personal details, such as your birth date, are left out unless you switch them on.</>,
+            "A saved CV doesn't change when your profile does. To update it, choose Make a new version in My CVs.",
+          ],
+        },
+        {
+          id: "wording",
+          q: "What does Improve my CV do?",
+          a: [
+            "AI rewrites your summary, jobs, education details and projects so they read clearly and sound like a person wrote them. It never touches names, employers, job titles, dates, grades or skills. It writes in the language you wrote in.",
+            "It must not add anything you didn't write, and we check for that. Still, it can make mistakes, so read each part. You can use the improved wording, edit it, or keep your own words. If a part says very little, you may see a question that helps you add more.",
+            `You get ${L.improvements} improvements a month. One covers everything that's new or changed. Your own words stay in your profile.`,
+          ],
+        },
+        {
           id: "check",
           q: "How does a CV check work?",
           a: [
@@ -50,7 +68,7 @@ export const en: HelpText = {
           id: "limits",
           q: "What's free?",
           a: [
-            `Every month you get ${L.checks} CV checks and ${L.tailorings} tailorings. Checking a CV again after tailoring counts as a check. They start again on the 1st.`,
+            `Every month you get ${L.checks} CV checks, ${L.tailorings} tailorings and ${L.improvements} CV improvements. Checking a CV again after tailoring counts as a check. They start again on the 1st.`,
             <>What you&apos;ve used is in <To to="/me/settings/subscription">Settings, Subscription</To>.</>,
           ],
         },

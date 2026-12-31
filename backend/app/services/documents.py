@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import CVChunk, CVDocument
-from app.services import parsing
+from app.schemas.cv_maker import Made
+from app.services import cv_maker, parsing
 from app.services.queue import Permanent
 from app.services.storage import Storage, StorageNotFound
 
@@ -38,6 +39,8 @@ def parse_document(db: Session, doc: CVDocument, *, storage: Storage) -> None:
         raise Permanent(str(exc)) from exc
 
     text = extracted.text
+    if doc.made:  # made here, so every word is known already
+        text = cv_maker.as_text(Made.model_validate(doc.made).content)
     if not parsing.has_readable_text(text):
         if kind != "pdf":
             raise Permanent(

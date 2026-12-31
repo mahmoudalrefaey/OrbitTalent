@@ -1,0 +1,953 @@
+{
+ "en_normal": {
+  "about": {
+   "headline": "Accountant",
+   "city": "Alexandria",
+   "country": "Egypt",
+   "phone": "+20 100 000 0000",
+   "portfolio": "https://omartest.example",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "Accountant with six years in retail and logistics. I close the books on time, explain the numbers in plain words, and like finding the small errors that cost the most."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "Senior Accountant",
+    "company": "Nile Foods",
+    "place": "Alexandria",
+    "start": "2022-03",
+    "now": true,
+    "details": "Closes the monthly accounts for 14 branches in four working days, down from nine\nFound and fixed a stock error worth EGP 1.2 million\nTrains and reviews the work of two junior accountants\nPrepares VAT returns and answers the auditors' questions"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "Accountant",
+    "company": "Delta Shipping",
+    "place": "Alexandria",
+    "start": "2019-09",
+    "end": "2022-02",
+    "details": "Handled supplier payments and bank matching for 300 invoices a month\nMoved the team from paper files to a shared ledger\nWrote the monthly cost report for the operations manager"
+   },
+   {
+    "id": "w2",
+    "type": "internship",
+    "title": "Accounting Trainee",
+    "company": "Corniche Office Supplies",
+    "place": "Alexandria",
+    "start": "2018-07",
+    "end": "2018-12",
+    "details": "Recorded daily sales and helped with the yearly stock count."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "Bachelor of Commerce, Accounting",
+    "school": "Alexandria University",
+    "start": "2015",
+    "end": "2019",
+    "grade": "Very good"
+   },
+   {
+    "id": "e1",
+    "kind": "course",
+    "degree": "Excel for Finance",
+    "school": "Bright Course Center",
+    "start": "2020",
+    "end": "2020"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "Financial reporting",
+    "Month-end closing",
+    "VAT returns",
+    "Bank matching",
+    "Excel",
+    "Power BI",
+    "SAP",
+    "Budgeting",
+    "Teamwork"
+   ],
+   "languages": [
+    "Arabic (native)",
+    "English (very good)"
+   ],
+   "certificates": [
+    {
+     "name": "Certified Management Accountant, Part 1",
+     "issuer": "IMA",
+     "year": "2024"
+    },
+    {
+     "name": "Power BI Data Analyst",
+     "issuer": "Microsoft",
+     "year": "2023"
+    }
+   ]
+  },
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "Employee of the Year",
+    "org": "Nile Foods",
+    "year": "2023"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "Egyptian",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "en_tech": {
+  "about": {
+   "headline": "Backend Engineer",
+   "city": "Cairo",
+   "country": "Egypt",
+   "phone": "+20 100 000 0000",
+   "portfolio": "https://omartest.example",
+   "links": [
+    "https://www.linkedin.com/in/omar-test",
+    "https://x.com/omar_test"
+   ],
+   "summary": "Backend engineer who builds payment and booking systems in Python. I care about clear APIs, tests that mean something, and services that stay up at night."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "Backend Engineer",
+    "company": "Nile Pay",
+    "place": "Cairo",
+    "start": "2023-01",
+    "now": true,
+    "details": "Built the refunds service in FastAPI and PostgreSQL, used by 900 shops\nCut the slowest report from 40 seconds to 2 by rewriting its queries\nSet up CI/CD with GitHub Actions, so releases went from weekly to daily\nOn call one week in four; wrote the guide the team now follows"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "Junior Python Developer",
+    "company": "Kahraba Labs",
+    "place": "Giza",
+    "start": "2020-08",
+    "end": "2022-12",
+    "details": "Built REST APIs in Django for a home-energy app with 60,000 users\nAdded automatic tests, from none to 81% of the code\nMoved scheduled jobs from cron to Celery and Redis"
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "B.Sc. Computer Science",
+    "school": "Cairo University",
+    "start": "2016",
+    "end": "2020",
+    "grade": "3.4 / 4.0"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "Python",
+    "FastAPI",
+    "Django",
+    "PostgreSQL",
+    "Redis",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "C++",
+    "CI/CD",
+    "Celery",
+    "Linux",
+    "Git",
+    "REST APIs"
+   ],
+   "languages": [
+    "Arabic (native)",
+    "English (fluent)"
+   ],
+   "certificates": [
+    {
+     "name": "AWS Certified Developer, Associate",
+     "issuer": "Amazon Web Services",
+     "year": "2024"
+    }
+   ]
+  },
+  "projects": [
+   {
+    "id": "p0",
+    "name": "Metro Times",
+    "link": "https://github.com/omar-test/metro-times",
+    "details": "An open-source API for metro arrival times\nPython, Redis and Docker; 420 stars and 11 contributors"
+   },
+   {
+    "id": "p1",
+    "name": "Qalam",
+    "link": "https://github.com/omar-test/qalam_nlp",
+    "details": "A small C++ library that splits Arabic text into words, 6x faster than the tool it replaced."
+   }
+  ],
+  "achievements": [
+   {
+    "id": "a0",
+    "kind": "volunteering",
+    "title": "Teaches Python to beginners on Saturdays",
+    "org": "Cairo Code Club",
+    "year": "2024"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "Egyptian",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "en_grad": {
+  "about": {
+   "headline": "Civil Engineering Graduate",
+   "city": "Mansoura",
+   "country": "Egypt",
+   "phone": "+20 100 000 0000",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "Civil engineering graduate looking for a first job on site. Two summers of site training and a bridge project that won first place."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "internship",
+    "title": "Site Trainee",
+    "company": "Delta Contracting",
+    "place": "Mansoura",
+    "start": "2025-07",
+    "end": "2025-09",
+    "details": "Checked steel and concrete deliveries against the drawings\nKept the daily site log for a 6-floor building"
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "B.Sc. Civil Engineering",
+    "school": "Mansoura University",
+    "start": "2021",
+    "end": "2026",
+    "grade": "Excellent",
+    "details": "Final project: a low-cost footbridge, tested to 1.5 times its design load."
+   }
+  ],
+  "skills": {
+   "skills": [
+    "AutoCAD",
+    "Revit",
+    "SAP2000",
+    "Surveying",
+    "Excel",
+    "Reading site drawings",
+    "Teamwork"
+   ],
+   "languages": [
+    "Arabic (native)",
+    "English (good)",
+    "German (beginner)"
+   ]
+  },
+  "projects": [
+   {
+    "id": "p0",
+    "name": "Footbridge for a village canal",
+    "details": "Led a team of five from the first sketch to a full-size test\nCut the steel needed by 18% by changing the truss shape"
+   }
+  ],
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "First place, national student bridge contest",
+    "org": "Engineers Union",
+    "year": "2026"
+   },
+   {
+    "id": "a1",
+    "kind": "volunteering",
+    "title": "Built ramps for two schools",
+    "org": "Ramps for All",
+    "year": "2024"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "Egyptian",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "en_long": {
+  "about": {
+   "headline": "Chief Operating Officer, healthcare",
+   "city": "Riyadh",
+   "country": "Saudi Arabia",
+   "phone": "+966 50 000 0000",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "Operations leader with more than 20 years in hospitals and clinics across Egypt and the Gulf. I make large, busy organisations calmer, safer and cheaper to run, and I build teams that keep it that way after I leave the room."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "Chief Operating Officer",
+    "company": "Cedar Health Group",
+    "place": "Riyadh, Saudi Arabia",
+    "start": "2020-05",
+    "now": true,
+    "details": "Runs daily operations for 9 hospitals and 4,200 people\nCut average emergency waiting time from 74 to 31 minutes in two years\nLed the opening of three hospitals, all on time and 6% under budget\nBuilt a single buying team that saves SAR 48 million a year"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "Director of Operations",
+    "company": "Cedar Health Group",
+    "place": "Riyadh, Saudi Arabia",
+    "start": "2016-02",
+    "end": "2020-04",
+    "details": "Brought five separate hospitals onto one way of working and one set of measures\nReduced staff turnover from 27% to 14%\nIntroduced weekly safety reviews; serious incidents fell by 40%"
+   },
+   {
+    "id": "w2",
+    "type": "full_time",
+    "title": "Regional Operations Manager",
+    "company": "Palm Clinics",
+    "place": "Dubai, United Arab Emirates",
+    "start": "2011-09",
+    "end": "2016-01",
+    "details": "Managed 22 clinics in three countries with a yearly budget of AED 310 million\nOpened eight clinics and closed two that weren't serving patients well\nSet up the group's first patient call centre"
+   },
+   {
+    "id": "w3",
+    "type": "full_time",
+    "title": "Hospital Operations Manager",
+    "company": "Al Noor Hospital",
+    "place": "Cairo, Egypt",
+    "start": "2007-03",
+    "end": "2011-08",
+    "details": "Managed 600 staff across nursing support, supplies and maintenance\nMoved patient records from paper to computer in 11 months"
+   },
+   {
+    "id": "w4",
+    "type": "full_time",
+    "title": "Operations Analyst",
+    "company": "Al Noor Hospital",
+    "place": "Cairo, Egypt",
+    "start": "2003-09",
+    "end": "2007-02",
+    "details": "Built the hospital's first monthly performance report, still in use today."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "Executive MBA",
+    "school": "Gulf Business School",
+    "start": "2012",
+    "end": "2014"
+   },
+   {
+    "id": "e1",
+    "degree": "B.Sc. Industrial Engineering",
+    "school": "Cairo University",
+    "start": "1998",
+    "end": "2003",
+    "grade": "Very good"
+   },
+   {
+    "id": "e2",
+    "kind": "course",
+    "degree": "Hospital Leadership Programme",
+    "school": "Health Leaders Institute",
+    "start": "2017",
+    "end": "2017"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "Hospital operations",
+    "Budgets over USD 200 million",
+    "Opening new sites",
+    "Patient safety",
+    "Buying and supply",
+    "Change management",
+    "Board reporting",
+    "Hiring senior teams"
+   ],
+   "languages": [
+    "Arabic (native)",
+    "English (fluent)",
+    "French (good)"
+   ],
+   "certificates": [
+    {
+     "name": "Fellow of Healthcare Management",
+     "issuer": "College of Health Leaders",
+     "year": "2018"
+    },
+    {
+     "name": "Lean Six Sigma Black Belt",
+     "issuer": "Quality Council",
+     "year": "2013"
+    }
+   ]
+  },
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "Healthcare Operations Leader of the Year",
+    "org": "Gulf Health Forum",
+    "year": "2023"
+   },
+   {
+    "id": "a1",
+    "kind": "publication",
+    "title": "Shorter waits without more beds",
+    "org": "Journal of Hospital Management",
+    "year": "2021"
+   },
+   {
+    "id": "a2",
+    "kind": "volunteering",
+    "title": "Board member",
+    "org": "Clean Water for Villages",
+    "year": "2019"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "Egyptian",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "en_short": {
+  "about": {
+   "headline": "Sales Assistant",
+   "city": "Tanta",
+   "country": "Egypt",
+   "phone": "+20 100 000 0000",
+   "summary": "Friendly and organised, with a year in a busy shop."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "Sales Assistant",
+    "company": "Corner Mobile",
+    "place": "Tanta",
+    "start": "2025-01",
+    "now": true,
+    "details": "Helps customers choose and set up their phones."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "Commercial Diploma",
+    "school": "Tanta Commercial School",
+    "start": "2021",
+    "end": "2024"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "Customer service",
+    "Cash handling",
+    "Excel"
+   ],
+   "languages": [
+    "Arabic",
+    "English (basic)"
+   ]
+  }
+ },
+ "ar_normal": {
+  "about": {
+   "headline": "محاسب أول",
+   "city": "الإسكندرية",
+   "country": "مصر",
+   "phone": "+20 100 000 0000",
+   "portfolio": "https://omartest.example",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "محاسب بخبرة ست سنوات في التجزئة والشحن. أُنهي الحسابات في موعدها، وأشرح الأرقام بكلمات بسيطة، وأحب اكتشاف الأخطاء الصغيرة التي تكلّف الكثير."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "محاسب أول",
+    "company": "نايل فودز",
+    "place": "الإسكندرية",
+    "start": "2022-03",
+    "now": true,
+    "details": "أُغلق الحسابات الشهرية لعدد 14 فرعًا في أربعة أيام عمل بدلًا من تسعة\nاكتشفت خطأ في المخزون بقيمة 1.2 مليون جنيه وصحّحته\nأدرّب محاسبَين وأراجع عملهما\nأعدّ إقرارات ضريبة القيمة المضافة (VAT) وأرد على أسئلة المراجعين"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "محاسب",
+    "company": "دلتا للشحن",
+    "place": "الإسكندرية",
+    "start": "2019-09",
+    "end": "2022-02",
+    "details": "توليت مدفوعات الموردين ومطابقة البنوك لعدد 300 فاتورة شهريًا\nنقلت الفريق من الملفات الورقية إلى برنامج SAP\nأعددت تقرير التكاليف الشهري لمدير التشغيل باستخدام Power BI"
+   },
+   {
+    "id": "w2",
+    "type": "internship",
+    "title": "متدرب محاسبة",
+    "company": "الكورنيش للأدوات المكتبية",
+    "place": "الإسكندرية",
+    "start": "2018-07",
+    "end": "2018-12",
+    "details": "سجّلت المبيعات اليومية وساعدت في الجرد السنوي."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "بكالوريوس التجارة، شعبة المحاسبة",
+    "school": "جامعة الإسكندرية",
+    "start": "2015",
+    "end": "2019",
+    "grade": "جيد جدًا"
+   },
+   {
+    "id": "e1",
+    "kind": "course",
+    "degree": "Excel للمحاسبين",
+    "school": "مركز برايت",
+    "start": "2020",
+    "end": "2020"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "التقارير المالية",
+    "الإقفال الشهري",
+    "ضريبة القيمة المضافة",
+    "مطابقة البنوك",
+    "Excel",
+    "Power BI",
+    "SAP",
+    "الموازنات",
+    "العمل الجماعي"
+   ],
+   "languages": [
+    "العربية (اللغة الأم)",
+    "الإنجليزية (جيد جدًا)"
+   ],
+   "certificates": [
+    {
+     "name": "محاسب إداري معتمد، الجزء الأول",
+     "issuer": "IMA",
+     "year": "2024"
+    },
+    {
+     "name": "Power BI Data Analyst",
+     "issuer": "Microsoft",
+     "year": "2023"
+    }
+   ]
+  },
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "موظف العام",
+    "org": "نايل فودز",
+    "year": "2023"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "مصري",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "ar_tech": {
+  "about": {
+   "headline": "مهندس برمجيات (Backend)",
+   "city": "القاهرة",
+   "country": "مصر",
+   "phone": "+20 100 000 0000",
+   "portfolio": "https://omartest.example",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "مهندس برمجيات أبني أنظمة الدفع والحجز بلغة Python. أهتم بواجهات API واضحة، وباختبارات لها معنى، وبخدمات تعمل دون انقطاع."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "مهندس Backend",
+    "company": "نايل باي",
+    "place": "القاهرة",
+    "start": "2023-01",
+    "now": true,
+    "details": "بنيت خدمة استرداد المدفوعات باستخدام FastAPI وPostgreSQL، ويستخدمها 900 متجر\nخفّضت زمن أبطأ تقرير من 40 ثانية إلى ثانيتين بإعادة كتابة استعلاماته\nأعددت CI/CD باستخدام GitHub Actions، فأصبح الإصدار يوميًا بدلًا من أسبوعي"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "مطوّر Python مبتدئ",
+    "company": "كهربا لابز",
+    "place": "الجيزة",
+    "start": "2020-08",
+    "end": "2022-12",
+    "details": "بنيت واجهات REST API باستخدام Django لتطبيق يستخدمه 60,000 شخص\nأضفت اختبارات آلية تغطي 81% من الشيفرة"
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "بكالوريوس علوم الحاسب",
+    "school": "جامعة القاهرة",
+    "start": "2016",
+    "end": "2020",
+    "grade": "3.4 / 4.0"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "Python",
+    "FastAPI",
+    "Django",
+    "PostgreSQL",
+    "Redis",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "C++",
+    "CI/CD",
+    "تصميم قواعد البيانات",
+    "العمل الجماعي"
+   ],
+   "languages": [
+    "العربية (اللغة الأم)",
+    "الإنجليزية (بطلاقة)"
+   ],
+   "certificates": [
+    {
+     "name": "AWS Certified Developer, Associate",
+     "issuer": "Amazon Web Services",
+     "year": "2024"
+    }
+   ]
+  },
+  "projects": [
+   {
+    "id": "p0",
+    "name": "مواعيد المترو (Metro Times)",
+    "link": "https://github.com/omar-test/metro-times",
+    "details": "واجهة مفتوحة المصدر لمواعيد وصول المترو\nPython وRedis وDocker، وشارك فيها 11 مطوّرًا"
+   }
+  ],
+  "achievements": [
+   {
+    "id": "a0",
+    "kind": "volunteering",
+    "title": "تعليم Python للمبتدئين",
+    "org": "نادي القاهرة للبرمجة",
+    "year": "2024"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "مصري",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "ar_grad": {
+  "about": {
+   "headline": "خريج هندسة مدنية",
+   "city": "المنصورة",
+   "country": "مصر",
+   "phone": "+20 100 000 0000",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "خريج هندسة مدنية أبحث عن أول عمل في الموقع. تدرّبت صيفين في مواقع البناء، وفاز مشروع الجسر الذي قدته بالمركز الأول."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "internship",
+    "title": "متدرب موقع",
+    "company": "دلتا للمقاولات",
+    "place": "المنصورة",
+    "start": "2025-07",
+    "end": "2025-09",
+    "details": "راجعت توريدات الحديد والخرسانة على الرسومات\nسجّلت يوميات الموقع لمبنى من 6 طوابق"
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "بكالوريوس الهندسة المدنية",
+    "school": "جامعة المنصورة",
+    "start": "2021",
+    "end": "2026",
+    "grade": "ممتاز",
+    "details": "مشروع التخرج: جسر مشاة منخفض التكلفة، اختُبر بحمل يعادل 1.5 من الحمل التصميمي."
+   }
+  ],
+  "skills": {
+   "skills": [
+    "AutoCAD",
+    "Revit",
+    "SAP2000",
+    "المساحة",
+    "Excel",
+    "قراءة الرسومات",
+    "العمل الجماعي"
+   ],
+   "languages": [
+    "العربية (اللغة الأم)",
+    "الإنجليزية (جيد)",
+    "الألمانية (مبتدئ)"
+   ]
+  },
+  "projects": [
+   {
+    "id": "p0",
+    "name": "جسر مشاة لترعة في قرية",
+    "details": "قدت فريقًا من خمسة أشخاص من أول رسم حتى اختبار بالحجم الكامل\nخفّضت الحديد المطلوب بنسبة 18% بتغيير شكل الجمالون"
+   }
+  ],
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "المركز الأول في مسابقة الجسور الطلابية",
+    "org": "نقابة المهندسين",
+    "year": "2026"
+   },
+   {
+    "id": "a1",
+    "kind": "volunteering",
+    "title": "بناء منحدرات لمدرستين",
+    "org": "منحدرات للجميع",
+    "year": "2024"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "مصري",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "ar_long": {
+  "about": {
+   "headline": "الرئيس التنفيذي للعمليات، القطاع الصحي",
+   "city": "الرياض",
+   "country": "السعودية",
+   "phone": "+966 50 000 0000",
+   "links": [
+    "https://www.linkedin.com/in/omar-test"
+   ],
+   "summary": "قائد عمليات بخبرة تزيد على 20 عامًا في المستشفيات والعيادات في مصر والخليج. أجعل المؤسسات الكبيرة أكثر هدوءًا وأمانًا وأقل تكلفة، وأبني فرقًا تحافظ على ذلك."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "الرئيس التنفيذي للعمليات",
+    "company": "مجموعة الأرز الصحية",
+    "place": "الرياض، السعودية",
+    "start": "2020-05",
+    "now": true,
+    "details": "أدير العمليات اليومية في 9 مستشفيات يعمل بها 4,200 شخص\nخفّضت متوسط الانتظار في الطوارئ من 74 إلى 31 دقيقة خلال عامين\nقدت افتتاح ثلاثة مستشفيات في موعدها وبأقل من الميزانية بنسبة 6%\nأنشأت فريق مشتريات موحّدًا يوفّر 48 مليون ريال سنويًا"
+   },
+   {
+    "id": "w1",
+    "type": "full_time",
+    "title": "مدير العمليات",
+    "company": "مجموعة الأرز الصحية",
+    "place": "الرياض، السعودية",
+    "start": "2016-02",
+    "end": "2020-04",
+    "details": "وحّدت طريقة العمل ومؤشرات الأداء في خمسة مستشفيات\nخفّضت معدل ترك العمل من 27% إلى 14%\nأدخلت مراجعات أسبوعية للسلامة، فانخفضت الحوادث الخطيرة بنسبة 40%"
+   },
+   {
+    "id": "w2",
+    "type": "full_time",
+    "title": "مدير العمليات الإقليمي",
+    "company": "عيادات النخيل",
+    "place": "دبي، الإمارات",
+    "start": "2011-09",
+    "end": "2016-01",
+    "details": "أدرت 22 عيادة في ثلاث دول بميزانية سنوية قدرها 310 ملايين درهم\nافتتحت ثماني عيادات وأغلقت اثنتين لم تخدما المرضى جيدًا\nأنشأت أول مركز اتصال للمرضى في المجموعة"
+   },
+   {
+    "id": "w3",
+    "type": "full_time",
+    "title": "مدير عمليات المستشفى",
+    "company": "مستشفى النور",
+    "place": "القاهرة، مصر",
+    "start": "2007-03",
+    "end": "2011-08",
+    "details": "أدرت 600 موظف في دعم التمريض والتوريد والصيانة\nنقلت سجلات المرضى من الورق إلى الحاسب خلال 11 شهرًا"
+   },
+   {
+    "id": "w4",
+    "type": "full_time",
+    "title": "محلل عمليات",
+    "company": "مستشفى النور",
+    "place": "القاهرة، مصر",
+    "start": "2003-09",
+    "end": "2007-02",
+    "details": "أعددت أول تقرير شهري للأداء في المستشفى، وما زال مستخدمًا حتى اليوم."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "ماجستير إدارة الأعمال التنفيذي",
+    "school": "كلية الخليج للأعمال",
+    "start": "2012",
+    "end": "2014"
+   },
+   {
+    "id": "e1",
+    "degree": "بكالوريوس الهندسة الصناعية",
+    "school": "جامعة القاهرة",
+    "start": "1998",
+    "end": "2003",
+    "grade": "جيد جدًا"
+   },
+   {
+    "id": "e2",
+    "kind": "course",
+    "degree": "برنامج قيادة المستشفيات",
+    "school": "معهد القادة الصحيين",
+    "start": "2017",
+    "end": "2017"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "عمليات المستشفيات",
+    "إدارة الميزانيات الكبيرة",
+    "افتتاح مواقع جديدة",
+    "سلامة المرضى",
+    "المشتريات والتوريد",
+    "إدارة التغيير",
+    "تقارير مجلس الإدارة"
+   ],
+   "languages": [
+    "العربية (اللغة الأم)",
+    "الإنجليزية (بطلاقة)",
+    "الفرنسية (جيد)"
+   ],
+   "certificates": [
+    {
+     "name": "زمالة إدارة الرعاية الصحية",
+     "issuer": "كلية القادة الصحيين",
+     "year": "2018"
+    },
+    {
+     "name": "Lean Six Sigma Black Belt",
+     "issuer": "Quality Council",
+     "year": "2013"
+    }
+   ]
+  },
+  "achievements": [
+   {
+    "id": "a0",
+    "title": "قائد عمليات الرعاية الصحية للعام",
+    "org": "منتدى الخليج الصحي",
+    "year": "2023"
+   },
+   {
+    "id": "a1",
+    "kind": "volunteering",
+    "title": "عضو مجلس إدارة",
+    "org": "مياه نظيفة للقرى",
+    "year": "2019"
+   }
+  ],
+  "personal": {
+   "birth": "1996-04-18",
+   "gender": "male",
+   "nationality": "مصري",
+   "military": "completed",
+   "marital": "single",
+   "licence": "yes"
+  }
+ },
+ "ar_short": {
+  "about": {
+   "headline": "مساعد مبيعات",
+   "city": "طنطا",
+   "country": "مصر",
+   "phone": "+20 100 000 0000",
+   "summary": "ودود ومنظم، ولدي خبرة عام في متجر مزدحم."
+  },
+  "work": [
+   {
+    "id": "w0",
+    "type": "full_time",
+    "title": "مساعد مبيعات",
+    "company": "كورنر موبايل",
+    "place": "طنطا",
+    "start": "2025-01",
+    "now": true,
+    "details": "أساعد العملاء في اختيار هواتفهم وإعدادها."
+   }
+  ],
+  "education": [
+   {
+    "id": "e0",
+    "degree": "دبلوم تجاري",
+    "school": "مدرسة طنطا التجارية",
+    "start": "2021",
+    "end": "2024"
+   }
+  ],
+  "skills": {
+   "skills": [
+    "خدمة العملاء",
+    "التعامل مع النقد",
+    "Excel"
+   ],
+   "languages": [
+    "العربية",
+    "الإنجليزية (أساسي)"
+   ]
+  }
+ }
+}

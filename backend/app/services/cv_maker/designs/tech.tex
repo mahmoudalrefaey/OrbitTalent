@@ -1,0 +1,3 @@
+\newcommand\Header[3]{\Side{\sz{22}{27}\bfseries #1}{\sz{11}{15}\C{accent}\bfseries #2}\vskip 6pt\Line[accent]{1.6pt}\vskip 7pt\Para{\sz{8.8}{13.4}#3}}
+\newcommand\Section[1]{\needspace{4.5\baselineskip}\vskip 11pt plus 3pt\sbox\sideA{\ifrtl\beginR\fi\sz{11}{14}\bfseries\C{accent}\strut #1\ifrtl\endR\fi}%
+  \hbox to\hsize{\ifrtl{\color{hair}\leaders\hrule height 3.4pt depth -2.8pt\hfil}\hskip 9pt\usebox\sideA\else\usebox\sideA\hskip 9pt{\color{hair}\leaders\hrule height 3.4pt depth -2.8pt\hfil}\fi}\nobreak\vskip 4pt}

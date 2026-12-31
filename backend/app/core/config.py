@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     quota_coach_assessments_per_month: int = 5
     quota_coach_tailorings_per_month: int = 3
     coach_max_cvs: int = 10
+    quota_cv_maker_per_day: int = 300
+    quota_cv_wordings_per_month: int = 10
 
     # --- Messages from the Help page ---
     # Brevo > SMTP & API > API keys. Not the SMTP key that Supabase uses for sign-up emails.

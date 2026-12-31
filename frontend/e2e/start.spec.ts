@@ -255,7 +255,7 @@ for (const size of ["", " @mobile"]) {
     await expect(page.getByRole("heading", { name: "Found a job you like?" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("link", { name: /Backend Engineer, Nile Pay/ })).toHaveAttribute("href", "/me/assessments/3");
-    await expect(page.getByText("0 of 10")).toBeVisible();
+    await expect(page.getByText("0 of 10").first()).toBeVisible();
     await looksRight(page);
     await page.getByRole("button", { name: "Show my first steps" }).click();
     await expect(page.getByRole("heading", { name: "Your first steps" })).toBeVisible();

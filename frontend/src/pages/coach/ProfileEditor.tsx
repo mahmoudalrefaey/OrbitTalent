@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useBlocker, useParams } from "react-router";
+import { useState } from "react";
+import { Link, Navigate, useParams } from "react-router";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { CandidateProfile } from "@/api/client";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/context/auth";
 import { cn } from "@/lib/utils";
 import { EDIT, SECTIONS, gist, linksOf, type SectionId } from "./profile/model";
@@ -11,6 +10,7 @@ import { Photo } from "./profile/photo";
 import { SectionForm, type Draft } from "./profile/section-form";
 import { PrivateFacts, ProfileLinks, partOf, type Part } from "./profile/show";
 import { ProfileState } from "./profile/state";
+import { useUnsaved } from "./profile/unsaved";
 import { useProfile } from "./profile/use-profile";
 
 /** /me/profile/edit/:section. Phones get the list of sections first; wider screens show it beside the form. */
@@ -20,20 +20,7 @@ export default function ProfileEditor() {
   const store = useProfile();
   const { profile } = store;
   const [draft, setDraft] = useState<Draft | null>(null);
-  const dirty = useRef(false);
-  const onDirty = useCallback((now: boolean) => {
-    dirty.current = now;
-  }, []);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirty.current && currentLocation.pathname !== nextLocation.pathname
-  );
-  useEffect(() => {
-    const leave = (e: BeforeUnloadEvent) => {
-      if (dirty.current) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", leave);
-    return () => window.removeEventListener("beforeunload", leave);
-  }, []);
+  const { onDirty, dialog } = useUnsaved((from, to) => from.pathname !== to.pathname);
 
   if (section && !SECTIONS.some((s) => s.id === section)) return <Navigate to={EDIT} replace />;
   const id = (section ?? "about") as SectionId;
@@ -107,24 +94,7 @@ export default function ProfileEditor() {
         </>
       )}
 
-      {blocker.state === "blocked" && (
-        <Dialog
-          title="Leave without saving?"
-          onClose={() => blocker.reset()}
-          footer={
-            <>
-              <Button type="button" variant="quiet-danger" onClick={() => blocker.proceed()}>
-                Leave without saving
-              </Button>
-              <Button type="button" onClick={() => blocker.reset()}>
-                Keep editing
-              </Button>
-            </>
-          }
-        >
-          <p className="text-body text-copy">What you changed in this section isn&apos;t saved yet.</p>
-        </Dialog>
-      )}
+      {dialog}
     </>
   );
 }

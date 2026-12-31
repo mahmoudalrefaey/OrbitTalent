@@ -116,6 +116,8 @@ def _extract_pdf(data: bytes, max_pages: int) -> Extracted:
             for page in pages[:max_pages]:
                 for char in page.chars:  # what a private code means depends on its font
                     char["text"] = glyphs.readable(char["text"], char["fontname"])
+                if join_marks(page.chars):
+                    page = page.filter(lambda x: x.get("text") != "")
                 texts.append(page.extract_text() or "")
     except Exception as exc:  # any parser failure on untrusted input means "unreadable file"
         raise UnsupportedFile(
@@ -136,7 +138,7 @@ _ARABIC = re.compile(f"[{_AR}]")
 _LATIN = re.compile(r"[A-Za-z]")
 # Left-to-right pieces inside an Arabic line: Latin words (with what is between them), numbers.
 _LTR_RUN = re.compile(
-    rf"[^\W\d_{_AR}][^{_AR}]*[^\W_{_AR}][+#%]*|[^\W\d_{_AR}][+#]*|\d+(?:[.,:/\-]\d+)*"
+    rf"[^\W\d_{_AR}][^{_AR}]*[^\W_{_AR}][+#%]*|[^\W\d_{_AR}][+#]*|%?\d+(?:[.,:/\-]\d+)*"
 )
 _ARABIC_RUN = re.compile(rf"[{_AR}](?:[^A-Za-z\d\n()]*[{_AR}])?")
 _MIRROR = str.maketrans("()[]{}<>«»", ")(][}{><»«")
@@ -144,6 +146,30 @@ _MIRROR = str.maketrans("()[]{}<>«»", ")(][}{><»«")
 _LETTER_SHAPES = str.maketrans(
     dict.fromkeys("\ufbfc\ufbfd\ufbfe\ufbff", "ي") | dict.fromkeys("\ufbaa\ufbab\ufbac\ufbad", "ه")
 )
+
+
+# Vowel marks, drawn over the letter before them.
+_MARK = re.compile("[\u064b-\u065f\u0670]")
+
+
+def join_marks(chars: list[dict]) -> bool:
+    """Give each vowel mark to the letter it's drawn over, and leave the mark itself empty. It's
+    put before the letter, because the line is turned around afterwards."""
+    marks = [c for c in chars if _MARK.fullmatch(c["text"])]
+    letters = [c for c in chars if _ARABIC.search(c["text"]) and not _MARK.fullmatch(c["text"])]
+    for letter in letters:
+        # Some fonts draw lam and alef as one shape and give the alef no width, so both start at
+        # the same point. The alef is read second, so it belongs on the left.
+        if letter["x1"] - letter["x0"] < 0.01:
+            letter["x0"] -= 0.05
+    for mark in marks:
+        middle = (mark["x0"] + mark["x1"]) / 2
+        near = [c for c in letters if abs(c["bottom"] - mark["bottom"]) < 4]
+        if near:
+            letter = min(near, key=lambda c: max(c["x0"] - middle, middle - c["x1"], 0))
+            letter["text"] = mark["text"] + letter["text"]
+            mark["text"] = ""
+    return bool(marks)
 
 
 def _flip(s: str) -> str:

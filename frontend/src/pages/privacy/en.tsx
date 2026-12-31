@@ -38,8 +38,8 @@ export const en: Notice = {
         {
           rows: [
             ["Your account", "Your name, your email address and your password, stored in a scrambled form that can't be turned back into the password. Hiring teams can add their role and company. If you use Google, it gives us your name, your email address, a link to your profile picture and a number for your account. We never see your Google password."],
-            ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions."],
-            ["A job seeker's profile", "When they join, we ask for their birth date, gender, nationality, country, city and phone number. They can also tell us their military service, marital status and driving licence, but those are optional. The rest is what they choose to save: a photo, other contact details, work, education, skills, projects and the kind of job they want. They can change or clear any of it later. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
+            ["A job seeker's CVs", "The file and its text, the jobs you compare it with, and the results: scores, suggestions and tailored versions. A CV they make here and save is kept here too. Birth date, nationality and other personal details are in it only if the job seeker switches them on."],
+            ["A job seeker's profile", "When they join, we ask for their birth date, gender, nationality, country, city and phone number. They can also tell us their military service, marital status and driving licence, but those are optional. The rest is what they choose to save, here or while they make a CV: a photo, other contact details, work, education, skills, projects and the kind of job they want. If they ask AI to improve the wording, we keep its version next to their own words. They can change or clear any of it later. The profile is private until they make it public. Then anyone with their link can see the parts they switched on, and could copy them. Contact and personal details, salary and visa are off unless they switch them on. We ask search engines not to list public profiles."],
             ["A hiring team's work", "The jobs you set up, the CVs you upload, and each person's progress, such as stages and decisions."],
             ["Use and security", "The internet address (IP), the browser and the times you sign in with, and how much of the service you've used. Settings shows you each device you're signed in on, with a country that our own server estimates from the address."],
             ["Messages to us", "If you write to us from the \"Write to us\" page: your email address, the subject, the message and, if you're signed in, which account it came from. They go to our mailbox and aren't saved in the app."],
@@ -57,7 +57,7 @@ export const en: Notice = {
           rows: [
             ["To run your account", "We need the data to give you the service you asked for (a contract). That includes account emails, such as the one that confirms your address. We don't send newsletters."],
             ["To start a job seeker's profile", "Some employers ask for details such as age, nationality or a phone number, so we ask for them when you join and keep them ready in your profile. Your birth date also tells us you're 18 or older. You agree to this when you join (consent). Only you see these details until you make your profile public and choose to show them. They never go to the AI or change a score, and you can clear them at any time."],
-            ["To check and tailor a job seeker's CV", "You agree to this when you join (consent). You can take it back at any time by deleting your CVs or your account, or by writing to us. That doesn't undo what was done before."],
+            ["To check, improve and tailor a job seeker's CV", "You agree to this when you join (consent). You can take it back at any time by deleting your CVs or your account, or by writing to us. That doesn't undo what was done before."],
             ["To keep the service safe and working", "We have a fair reason to stop misuse and fix faults (legitimate interest). Usage limits and technical logs are there for this."],
           ],
         },
@@ -67,9 +67,11 @@ export const en: Notice = {
       id: "ai",
       title: "What the AI sees",
       body: [
-        { p: "An AI from an outside provider helps read CVs, score them and suggest wording. First, our software takes out the person's name, email, phone number, links, street address, date of birth, ID numbers, personal facts such as marital status or religion, and the whole references section." },
+        { p: "An AI from an outside provider helps read CVs, score them and suggest wording. First, our software takes out the person's name, email, phone number, social links, websites, street address, date of birth, ID numbers, personal facts such as marital status or religion, and the whole references section." },
         { p: "The AI provider gets what's left: job titles, employers, schools, dates, skills, city and country. It also gets job descriptions as they were pasted, and what hiring teams type into search, without names or contact details." },
         { p: "When a job seeker tailors a CV, the provider also gets the work, education, skills and projects saved in their profile, with private details taken out in the same way. It never gets the rest of the profile, such as the photo, personal details, phone, links, salary or visa." },
+        { p: "When a job seeker asks AI to improve the wording of a new CV, the provider gets what they wrote in their summary and about their jobs, education and projects, with the job titles, employers, schools and project names. If one of these texts has private details in it, we don't send that text." },
+        { p: "There is one exception about websites. A job seeker's own website is often their portfolio, so the AI may see its address in their own CVs and texts if they agree. It can't open the site. The address often has the person's name in it. People who joined before 2 January 2027 are asked first, on the Wording step of Make a CV. Anyone with a website in their profile can change their mind there, and everyone can write to us. We always take out social links, and every website in the CVs that hiring teams upload." },
         { p: "The software follows rules, so it can miss a detail that's written in an unusual way. It doesn't take out other people's names in your work history. And a work history can sometimes point to one person, even without a name." },
         { p: "For now we use the provider's free plan. On that plan, it may use what we send to improve its products, and people who work there may read it." },
       ],
@@ -116,7 +118,7 @@ export const en: Notice = {
         {
           rows: [
             ["A job seeker deletes a CV", "Its file, text and results go. Answers we saved from the AI stay until you delete your account. What you added to your profile stays too."],
-            ["A job seeker clears their profile", "Everything saved in it goes, including the photo, and a public link stops working. You can do this on the Profile page."],
+            ["A job seeker clears their profile", "Everything saved in it goes, including the photo and the improved wording, and a public link stops working. Answers we saved from the AI stay until you delete your account. You can do this on the Profile page."],
             ["A job seeker deletes their account", "Everything goes: your profile, CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
             ["A hiring team deletes a person or a job", "The CV's file, text and results go. Answers we saved from the AI stay until the hiring account is deleted."],
             ["A hiring team deletes its account", "Everything goes: jobs, uploaded CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],

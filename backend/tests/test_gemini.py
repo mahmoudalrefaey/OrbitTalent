@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import httpx2
 import pytest
 from google.genai import errors
 from pydantic import BaseModel
@@ -53,6 +54,11 @@ def test_falls_back_on_busy_and_timeout():
     res = llm.generate_json(models=["a", "b", "c"], system="s", prompt="p", schema=Out)
     assert res.value.answer == "ok" and res.model == "c" and models.calls == ["a", "b", "c"]
     assert res.input_tokens == 10 and res.thinking_tokens == 0
+
+
+def test_falls_back_when_the_connection_times_out():
+    llm, _ = _llm([httpx2.ReadTimeout("slow"), Out(answer="ok")])
+    assert llm.generate_json(models=["a", "b"], system="s", prompt="p", schema=Out).model == "b"
 
 
 def test_falls_back_on_rate_limit_and_retired_model():

@@ -25,6 +25,7 @@ export function Meters() {
     <div className="space-y-4">
       <Meter label="CV checks" used={data.assessments_used} limit={data.assessments_limit} />
       <Meter label="Tailorings" used={data.tailorings_used} limit={data.tailorings_limit} />
+      <Meter label="CV improvements" used={data.improvements_used} limit={data.improvements_limit} />
     </div>
   );
 }

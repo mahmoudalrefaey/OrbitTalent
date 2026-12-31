@@ -350,6 +350,360 @@
         ]
       }
     },
+    "/api/me/cv-maker": {
+      "get": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "What Can Go On My Cv",
+        "description": "`cv_id`: start from the choices an earlier CV was made with.",
+        "operationId": "what_can_go_on_my_cv_api_me_cv_maker_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MakerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/cv-maker/preview": {
+      "post": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Preview My Cv",
+        "operationId": "preview_my_cv_api_me_cv_maker_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CVPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/cv-maker/file": {
+      "post": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Download My Cv",
+        "operationId": "download_my_cv_api_me_cv_maker_file_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/cvs/made": {
+      "post": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Save My Cv",
+        "description": "It joins My CVs, where it can be checked for a job and tailored like any other. It stays as\nit is when the profile changes.",
+        "operationId": "save_my_cv_api_me_cvs_made_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMadeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CVOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/cv-maker/wording": {
+      "get": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Read Wording",
+        "operationId": "read_wording_api_me_cv_maker_wording_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Improve My Wording",
+        "description": "Ask AI for better words for every part that is new or has changed.",
+        "operationId": "improve_my_wording_api_me_cv_maker_wording_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Choose Words",
+        "description": "Use their own words for a part, the improved ones, or their own change to those.",
+        "operationId": "choose_words_api_me_cv_maker_wording_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordingPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/cv-maker/websites": {
+      "put": {
+        "tags": [
+          "cv maker"
+        ],
+        "summary": "Let Ai See My Website",
+        "operationId": "let_ai_see_my_website_api_me_cv_maker_websites_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebsitesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/me/coach/usage": {
       "get": {
         "tags": [
@@ -4574,6 +4928,16 @@
             ],
             "title": "Derived From Id"
           },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Choices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4605,6 +4969,7 @@
           "parse_error",
           "page_count",
           "derived_from_id",
+          "made",
           "created_at",
           "waiting",
           "text"
@@ -4679,6 +5044,16 @@
             ],
             "title": "Derived From Id"
           },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Choices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4706,6 +5081,7 @@
           "parse_error",
           "page_count",
           "derived_from_id",
+          "made",
           "created_at",
           "waiting"
         ],
@@ -4728,6 +5104,35 @@
         },
         "type": "object",
         "title": "CVPatch"
+      },
+      "CVPreviewOut": {
+        "properties": {
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_count",
+          "pages",
+          "left_out"
+        ],
+        "title": "CVPreviewOut"
       },
       "CandidateDetailOut": {
         "properties": {
@@ -5602,6 +6007,73 @@
           "year"
         ],
         "title": "Certificate"
+      },
+      "Choices": {
+        "properties": {
+          "design": {
+            "type": "string",
+            "enum": [
+              "modern",
+              "classic",
+              "line",
+              "tech",
+              "graduate",
+              "executive"
+            ],
+            "title": "Design",
+            "default": "modern"
+          },
+          "colour": {
+            "type": "string",
+            "enum": [
+              "navy",
+              "black",
+              "coral",
+              "green",
+              "plum"
+            ],
+            "title": "Colour",
+            "default": "navy"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ar"
+            ],
+            "title": "Lang",
+            "default": "en"
+          },
+          "hide": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{1,20}(:.{1,220})?$"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "title": "Hide",
+            "default": []
+          },
+          "personal": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "birth",
+                "nationality",
+                "gender",
+                "military",
+                "marital",
+                "licence"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Personal",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Choices"
       },
       "CompareItem": {
         "properties": {
@@ -7078,6 +7550,20 @@
         ],
         "title": "Highlight"
       },
+      "ImproveIn": {
+        "properties": {
+          "cv_consent": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Cv Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_consent"
+        ],
+        "title": "ImproveIn"
+      },
       "JobCreate": {
         "properties": {
           "title": {
@@ -7368,6 +7854,101 @@
           "required_missing"
         ],
         "title": "KeywordsOut"
+      },
+      "MakerItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "note"
+        ],
+        "title": "MakerItem"
+      },
+      "MakerOut": {
+        "properties": {
+          "contact": {
+            "items": {
+              "$ref": "#/components/schemas/MakerItem"
+            },
+            "type": "array",
+            "title": "Contact"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/MakerPart"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "personal": {
+            "items": {
+              "$ref": "#/components/schemas/MakerItem"
+            },
+            "type": "array",
+            "title": "Personal"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "history",
+                "more"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contact",
+          "parts",
+          "personal",
+          "missing",
+          "choices"
+        ],
+        "title": "MakerOut",
+        "description": "What the profile has to offer. Only parts with something in them are listed."
+      },
+      "MakerPart": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MakerItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "items"
+        ],
+        "title": "MakerPart"
       },
       "MeOut": {
         "properties": {
@@ -8338,6 +8919,85 @@
           "priority"
         ],
         "title": "RuleOut"
+      },
+      "SaveMadeIn": {
+        "properties": {
+          "design": {
+            "type": "string",
+            "enum": [
+              "modern",
+              "classic",
+              "line",
+              "tech",
+              "graduate",
+              "executive"
+            ],
+            "title": "Design",
+            "default": "modern"
+          },
+          "colour": {
+            "type": "string",
+            "enum": [
+              "navy",
+              "black",
+              "coral",
+              "green",
+              "plum"
+            ],
+            "title": "Colour",
+            "default": "navy"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ar"
+            ],
+            "title": "Lang",
+            "default": "en"
+          },
+          "hide": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{1,20}(:.{1,220})?$"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "title": "Hide",
+            "default": []
+          },
+          "personal": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "birth",
+                "nationality",
+                "gender",
+                "military",
+                "marital",
+                "licence"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Personal",
+            "default": []
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "title": "SaveMadeIn"
       },
       "SearchHit": {
         "properties": {
@@ -9675,6 +10335,14 @@
             "type": "integer",
             "title": "Tailorings Limit"
           },
+          "improvements_used": {
+            "type": "integer",
+            "title": "Improvements Used"
+          },
+          "improvements_limit": {
+            "type": "integer",
+            "title": "Improvements Limit"
+          },
           "period": {
             "type": "string",
             "title": "Period"
@@ -9686,6 +10354,8 @@
           "assessments_limit",
           "tailorings_used",
           "tailorings_limit",
+          "improvements_used",
+          "improvements_limit",
           "period"
         ],
         "title": "UsageOut"
@@ -9793,6 +10463,19 @@
         ],
         "title": "WaitingOut",
         "description": "Set while background work is waiting to try again: `ai_busy` (the AI service was\nunavailable), `quota` (an AI allowance is used up) or `retrying` (another passing\nproblem). `attempt` is how many tries were used, out of `max_attempts`."
+      },
+      "WebsitesIn": {
+        "properties": {
+          "agreed": {
+            "type": "boolean",
+            "title": "Agreed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agreed"
+        ],
+        "title": "WebsitesIn"
       },
       "Wishes-Input": {
         "properties": {
@@ -10021,6 +10704,150 @@
         ],
         "title": "Wishes",
         "description": "Only for the person: never sent to the AI and never shown to anyone."
+      },
+      "WordingOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "pending",
+              "processing",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/WordingPart"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "websites": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Websites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "error",
+          "waiting",
+          "parts",
+          "used",
+          "limit",
+          "websites"
+        ],
+        "title": "WordingOut"
+      },
+      "WordingPart": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "improved": {
+            "type": "string",
+            "title": "Improved"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "private",
+              "kept",
+              "improved"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "original",
+          "improved",
+          "question",
+          "text",
+          "own",
+          "state"
+        ],
+        "title": "WordingPart"
+      },
+      "WordingPatch": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]{1,20}(:.{1,220})?$",
+            "title": "Id"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "own"
+        ],
+        "title": "WordingPatch"
       },
       "Work-Input": {
         "properties": {

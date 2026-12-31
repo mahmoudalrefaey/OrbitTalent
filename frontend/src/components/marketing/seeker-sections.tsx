@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/components/toast";
 import { CV, JOBS, cvText } from "./examples";
 import { EASE, useCalm, useSequence } from "./motion";
-import { SectionHead } from "./page-parts";
+import { SectionHead, SignUpLink } from "./page-parts";
+import { picture } from "@/pages/coach/cv-maker/model";
 
 /** The example CV on white paper. `hot` lines get highlighted; `text` replaces lines. */
 function CvPaper({ hot = [], text = {}, scan = false, className }: {
@@ -145,6 +146,59 @@ export function FitCheck() {
   );
 }
 
+const ROUGH = "i was answering customers and solve problems, also trained new people";
+const BETTER = ["Answered customers and solved their problems", "Trained new team members"];
+
+/** Making a CV from scratch: rough words in, a finished page out. */
+export function MakeCv() {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.35 });
+  const step = useSequence(3, 550, seen);
+  return (
+    <section className="pt-20 sm:pt-28">
+      <div className="container grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+        <div>
+          <SectionHead title="No CV yet? Make one here, free">
+            Write it your way. We improve the wording and give you a professional design that hiring software (ATS) can read.
+          </SectionHead>
+          <div ref={ref} className="mt-8 max-w-xl">
+            <p className="text-label text-muted-foreground">You write</p>
+            <p className="mt-1.5 rounded-md bg-secondary px-4 py-3 text-body-lg text-copy">{ROUGH}</p>
+            <p className="mt-5 text-label text-muted-foreground">Your CV says</p>
+            <ul className="mt-1.5 list-disc space-y-1 rounded-md border border-foreground bg-card py-3 pl-9 pr-4 text-body-lg font-medium marker:text-primary">
+              {BETTER.map((line, i) => (
+                <motion.li key={line} initial={false} animate={{ opacity: step > i ? 1 : 0, y: step > i ? 0 : 10 }} transition={{ duration: 0.45, ease: EASE }}>
+                  {line}
+                </motion.li>
+              ))}
+            </ul>
+            <p className="mt-3 text-caption text-muted-foreground">AI must not add anything you didn&apos;t write. You read every part and choose the words.</p>
+          </div>
+          <SignUpLink side="seeker" className="mt-8">
+            Make my CV free
+          </SignUpLink>
+        </div>
+        <div className="relative mx-auto flex w-full max-w-[520px] items-center justify-center py-6">
+          {(["classic", "modern", "tech"] as const).map((design, i) => (
+            <motion.img
+              key={design}
+              src={picture(design, "en")}
+              alt={i === 1 ? "A CV in the Modern design, one of six" : ""}
+              width={360}
+              height={509}
+              loading="lazy"
+              className={cn("h-auto rounded-sm border border-border bg-white shadow-overlay", i === 1 ? "z-10 w-[54%]" : "w-[42%]", i === 0 && "-mr-[18%]", i === 2 && "-ml-[18%]")}
+              initial={false}
+              animate={{ rotate: seen ? (i - 1) * 5 : 0 }}
+              transition={{ type: "spring", stiffness: 90, damping: 16 }}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const EDITS = [
   { id: "booking", to: "Built an accessible booking flow that works by keyboard and screen reader", why: "The job asks for accessibility by name." },
   { id: "components", to: "Built the shared component library used by three product teams", why: "Uses the job's own words for work you already did." },
@@ -256,6 +310,9 @@ export function FreeAndPrivate() {
               </div>
               <p className="mt-3 text-title-sm">3 tailored CVs</p>
             </div>
+            <p className="max-w-[40ch] text-body-lg text-muted-foreground">
+              And better wording for your new CV, 10 times a month. Make and download as many CVs as you like.
+            </p>
           </div>
         </div>
         <PrivateCv />

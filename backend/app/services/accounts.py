@@ -81,6 +81,16 @@ def renew_cv_consent(db: Session, user_id: UUID, version: str) -> None:
         profile.cv_consent_version = version
 
 
+# The first notice that says the AI may see the address of a job seeker's own website.
+WEBSITES_NOTICE = "2027-01-02"
+
+
+def _websites_too(profile: Profile) -> None:
+    """Joining under that notice includes the website. People who joined before are asked."""
+    if (profile.cv_consent_version or "") >= WEBSITES_NOTICE:
+        profile.websites_agreed_at = profile.cv_consent_at
+
+
 def claim_account_type(
     db: Session, principal: Principal, account_type: AccountType, cv_consent: str | None = None
 ) -> Profile:
@@ -95,6 +105,7 @@ def claim_account_type(
     if cv_consent and account_type == "candidate" and profile.cv_consent_at is None:
         profile.cv_consent_at = datetime.now(UTC)
         profile.cv_consent_version = cv_consent
+        _websites_too(profile)
     return profile
 
 
@@ -123,6 +134,7 @@ def ensure_profile(db: Session, principal: Principal) -> Profile:
     ):
         profile.cv_consent_at = principal.cv_consent.at
         profile.cv_consent_version = principal.cv_consent.version
+        _websites_too(profile)
 
     if profile.account_type == "hr" and profile.default_workspace_id is None:
         workspace = Workspace(name=principal.company or _default_workspace_name(principal.email))

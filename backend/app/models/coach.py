@@ -109,6 +109,22 @@ class ProfileFill(Timestamped, Base):
     suggested: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
+class CVWording(Timestamped, Base):
+    """Better words for the parts of someone's profile, used on the CVs made here. One row per
+    person. `parts` maps a part ("summary", "work:<id>") to app/schemas/cv_maker.Worded; it counts
+    only while `original` is still what the profile says."""
+
+    __tablename__ = "cv_wordings"
+    __table_args__ = (
+        CheckConstraint("status in ('pending', 'processing', 'ready', 'failed')", name="status"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ready")
+    error: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    parts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+
+
 class TailoredCV(Timestamped, Base):
     """Proposed text-only edits to the candidate's own file, with their decisions."""
 

@@ -24,7 +24,14 @@ from sqlalchemy.orm import Session
 from app.core import glyphs
 from app.core.dates import in_words, to_month
 from app.core.errors import conflict
-from app.models import Assessment, CandidateProfile, CVDocument, Profile, ProfileFill
+from app.models import (
+    Assessment,
+    CandidateProfile,
+    CVDocument,
+    CVWording,
+    Profile,
+    ProfileFill,
+)
 from app.schemas.profile import (
     MAX_ITEMS,
     About,
@@ -340,6 +347,7 @@ def clear(db: Session, user_id: UUID) -> None:
     )
     enqueue_object_deletion(db, [photo] if photo else [])
     db.execute(delete(ProfileFill).where(ProfileFill.user_id == user_id))
+    db.execute(delete(CVWording).where(CVWording.user_id == user_id))
 
 
 def _same(a: Item, b: Item) -> bool:
@@ -567,7 +575,9 @@ def facts_for_ai(db: Session, user_id: UUID, redactor: privacy.Redactor) -> list
         found.append((c.name, f"Certificate: {said}"))
 
     account = db.get(Profile, user_id)
-    named = privacy.Redactor(f"Name: {account.name}") if account and account.name else None
+    named = None
+    if account and account.name:
+        named = privacy.Redactor(f"Name: {account.name}", websites=redactor.websites)
 
     def clean(text: str) -> str:
         out = redactor.typed(text)

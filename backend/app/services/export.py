@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     Assessment,
     CVDocument,
+    CVWording,
     Job,
     JobCriteria,
     Membership,
@@ -30,7 +31,7 @@ IN_MEMORY = 2 * 1024 * 1024
 CHUNK = 64 * 1024
 
 ACCOUNT = ("user_id", "email", "name", "account_type", "created_at")
-CV = ("id", "label", "filename", "size_bytes", "derived_from_id", "text", "created_at")
+CV = ("id", "label", "filename", "size_bytes", "derived_from_id", "text", "made", "created_at")
 ASSESSMENT = (
     "id", "cv_document_id", "parent_id", "job_title", "jd_text", "status", "criteria", "match_pct",
     "fit_score", "coverage", "keywords", "quick", "review", "created_at", "completed_at",
@@ -65,6 +66,7 @@ def _account(db: Session, profile: Profile) -> dict[str, Any]:
         "agreed_to_privacy_policy_version": profile.cv_consent_version,
         **(
             {
+                "website_address_for_ai_agreed_at": profile.websites_agreed_at,
                 "about_you_finished_at": profile.about_done_at,
                 "welcome_seen_at": profile.welcomed_at,
                 "guide_hidden_at": profile.guide_hidden_at,
@@ -81,6 +83,8 @@ def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipF
     _add(z, "account.json", _account(db, profile))
     saved = candidate_profile.read(db, mine).model_dump()
     _add(z, "profile.json", {**saved, "sharing": candidate_profile.sharing(db, mine).model_dump()})
+    if wording := db.get(CVWording, mine):
+        _add(z, "cv-wording.json", wording.parts)
     docs = db.scalars(
         select(CVDocument).where(CVDocument.user_id == mine).order_by(CVDocument.id)
     ).all()
@@ -103,8 +107,10 @@ def _job_seeker(db: Session, storage: Storage, profile: Profile, z: zipfile.ZipF
     photo = candidate_profile.photo_path(db, mine)
     notes = [
         "profile.json - what you saved in your profile",
+        *(["cv-wording.json - the better words AI suggested for your CV"] if wording else []),
         "cvs/ - your CV files, as you uploaded or saved them",
-        "cvs.json - the names you gave them and the text we read from them",
+        "cvs.json - the names you gave them, the text we read from them, and what you chose for "
+        "the ones made here",
         "assessments.json - the jobs you compared them with, and the results",
         "tailored.json - the changes we suggested and what you decided",
     ]

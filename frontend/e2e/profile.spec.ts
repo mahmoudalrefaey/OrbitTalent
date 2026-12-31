@@ -78,7 +78,7 @@ for (const size of ["", " @mobile"]) {
     backend.profile = { ...structuredClone(FULL), photo: "a1b2" };
     await signIn(JOB_SEEKER);
     await page.getByRole("button", { name: "Account menu" }).click();
-    await page.getByRole("link", { name: "Profile" }).filter({ visible: true }).last().click();
+    await page.getByRole("link", { name: "Profile", exact: true }).filter({ visible: true }).last().click();
     await expect(page).toHaveURL("/me/profile");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Omar Test");
     await expect(region(page, "Work").getByRole("heading", { level: 3 })).toHaveText(["Backend Engineer", "Junior Developer"]);
@@ -90,7 +90,7 @@ for (const size of ["", " @mobile"]) {
   test(`a new profile starts with the CV${size}`, async ({ page, signIn }) => {
     await signIn(JOB_SEEKER);
     await open(page);
-    await expect(page.getByRole("heading", { name: "The quickest way to fill this in" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Two ways to fill this in" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add a job" })).toBeVisible();
     await looksRight(page);
     await page.getByRole("button", { name: "Start with my CV" }).click();
@@ -511,7 +511,7 @@ test("the next person to sign in on this tab never sees the last one's profile",
   backend.profile = structuredClone(FULL);
   await signIn(JOB_SEEKER);
   await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("link", { name: "Profile" }).filter({ visible: true }).last().click();
+  await page.getByRole("link", { name: "Profile", exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText("I build payment systems.")).toBeVisible();
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).last().click();
@@ -525,7 +525,7 @@ test("the next person to sign in on this tab never sees the last one's profile",
   await page.route("**/api/me/profile", async (r) => { await held; await r.fallback(); });
   await signInHere(page, nour.email);
   await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("link", { name: "Profile" }).filter({ visible: true }).last().click();
+  await page.getByRole("link", { name: "Profile", exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
   await expect(page.getByText("I build payment systems.")).toBeHidden();
   release();
