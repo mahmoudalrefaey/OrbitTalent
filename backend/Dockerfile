@@ -8,7 +8,7 @@ WORKDIR /app
 # XeLaTeX and open fonts make a CV from a profile. They come first: they change the least.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      texlive-xetex fonts-noto-core fonts-vazirmatn fonts-lato fonts-inter fonts-linuxlibertine \
+      fontconfig texlive-xetex fonts-noto-core fonts-vazirmatn fonts-lato fonts-inter fonts-linuxlibertine \
  && fc-cache -f \
  && rm -rf /var/lib/apt/lists/*
 
