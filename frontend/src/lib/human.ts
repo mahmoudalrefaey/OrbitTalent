@@ -8,6 +8,8 @@ const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=exp
 
 /** Public. Without it there is no check, and nothing is loaded from Cloudflare. */
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
+/** The privacy page mentions the check only while it's on. */
+export const HUMAN_CHECK = SITE_KEY !== "";
 
 /** With no answer and no box to tick after this long, something is blocking it. */
 const PATIENCE_MS = 30_000;

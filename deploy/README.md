@@ -114,7 +114,8 @@ without its answer; Google sign-in and people who are already signed in aren't a
 
 1. Cloudflare dashboard, Turnstile: add a widget, mode "Managed", for `orbit-talent.com` and
    `orbittalent.pages.dev`.
-2. Put its site key in `deploy/railway.env` as `TURNSTILE_SITE_KEY` and run `frontend`.
+2. Put its site key in `deploy/railway.env` as `TURNSTILE_SITE_KEY` and run `frontend`. The
+   privacy page mentions the check from then on.
 3. Only then, in the Supabase dashboard's Authentication settings for bot protection, switch on
    CAPTCHA protection, choose Turnstile and paste the secret key. **Before step 2 this would stop
    everyone from signing in with a password.**

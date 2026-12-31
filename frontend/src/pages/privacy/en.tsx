@@ -1,3 +1,4 @@
+import { HUMAN_CHECK } from "@/lib/human";
 import { MAIL, type Notice } from "./notice";
 
 export const en: Notice = {
@@ -83,7 +84,7 @@ export const en: Notice = {
             ["Database and files", "One company stores our database, sign-in details and CV files, in Ireland."],
             ["Our software", "One company runs our software, in the Netherlands. Its technical logs may be kept in the United States."],
             ["Emails", "One company delivers our emails, so it handles your email address and any message you send from the \"Write to us\" page. It keeps its data in the European Union. Another runs the mailbox where your messages arrive."],
-            ["This website", "One company delivers it from places all over the world, and another provides the fonts on our pages. Both receive your internet address (IP). When you sign up, sign in, or ask us for a link or a code by email, the first one also checks that you're a person and not a robot. For that it looks at your internet address and at details of your browser."],
+            ["This website", `One company delivers it from places all over the world, and another provides the fonts on our pages. Both receive your internet address (IP).${HUMAN_CHECK ? " When you sign up, sign in, or ask us for a link or a code by email, the first one also checks that you're a person and not a robot. For that it looks at your internet address and at details of your browser." : ""}`],
             ["AI", "The outside AI provider described above. It may handle the text outside Europe and outside your country."],
             ["Google", "Runs sign-in with Google, if you use it."],
           ],
@@ -147,7 +148,7 @@ export const en: Notice = {
       title: "What your browser keeps",
       body: [
         { p: "We don't use cookies for ads or for counting visits. Your browser keeps your sign-in, your choices about how the site looks (light or dark, the layout, and what you folded away in Settings), and one choice about how lists are shown." },
-        { p: "On the sign-up and sign-in pages, the Google button runs a script from Google, which may set cookies of its own. The check that you're a person runs a script from the company that delivers this website." },
+        { p: `On the sign-up and sign-in pages, the Google button runs a script from Google, which may set cookies of its own.${HUMAN_CHECK ? " The check that you're a person runs a script from the company that delivers this website." : ""}` },
       ],
     },
     {

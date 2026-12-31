@@ -28,6 +28,13 @@ test.describe("the privacy page", () => {
     await expect(page.locator('article[lang="en"]')).toBeVisible();
   });
 
+  test("explains the check that you're human while it's on", async ({ page, backend: _ }) => {
+    await page.goto("/privacy");
+    await expect(page.locator("article").getByText(/that you're a person/)).toHaveCount(2);
+    await page.goto("/privacy?lang=ar");
+    await expect(page.locator("article").getByText(/أنك إنسان/)).toHaveCount(2);
+  });
+
   for (const path of ["/privacy", "/privacy?lang=ar", "/signup?as=candidate"]) {
     for (const size of ["", " @mobile"]) {
       test(`${path} has no serious accessibility problems and fits the screen${size}`, async ({ page, backend: _ }) => {
