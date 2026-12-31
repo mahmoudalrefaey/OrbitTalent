@@ -12,8 +12,9 @@ import subprocess
 import threading
 import uuid
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
@@ -54,9 +55,11 @@ from app.schemas.coach import (
     TailoredOut,
     UsageOut,
 )
+from app.schemas.cv_maker import Made
 from app.services import coach, parsing, queue, quotas
 from app.services.candidates import enqueue_object_deletion
-from app.services.convert import ConverterMissing, docx_to_pdf
+from app.services.convert import Busy, ConverterMissing, docx_to_pdf
+from app.services.cv_maker import CannotMake
 from app.services.queue import enqueue
 from app.services.storage import MIME_BY_KIND, Storage, StorageUnavailable, get_storage
 from app.services.tailoring import spans
@@ -73,6 +76,10 @@ STORAGE_DOWN = "File storage is unavailable right now. Please try again shortly.
 def storage_down(exc: Exception) -> HTTPException:
     log.warning("storage unavailable: %s", exc)
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=STORAGE_DOWN)
+
+
+def cannot_make(exc: CannotMake) -> HTTPException:
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
 
 
 # ============================================================================ lookups
@@ -109,7 +116,7 @@ def _waiting(w: queue.Waiting | None) -> WaitingOut | None:
     return WaitingOut.model_validate(w, from_attributes=True) if w else None
 
 
-def _cv_out(d: CVDocument, waiting: queue.Waiting | None = None) -> CVOut:
+def cv_out(d: CVDocument, waiting: queue.Waiting | None = None) -> CVOut:
     out = CVOut.model_validate(d, from_attributes=True)
     out.waiting = _waiting(waiting)
     return out
@@ -117,7 +124,7 @@ def _cv_out(d: CVDocument, waiting: queue.Waiting | None = None) -> CVOut:
 
 def _cv_outs(db: DB, docs: Sequence[CVDocument]) -> list[CVOut]:
     waiting = queue.waiting(db, (coach.doc_key(d.id) for d in docs))
-    return [_cv_out(d, waiting.get(coach.doc_key(d.id))) for d in docs]
+    return [cv_out(d, waiting.get(coach.doc_key(d.id))) for d in docs]
 
 
 def _a_out(a: Assessment, waiting: queue.Waiting | None = None) -> AssessmentOut:
@@ -163,13 +170,14 @@ def _read(storage: Storage, doc: CVDocument) -> bytes:
 def coach_usage(ctx: Candidate, db: DB) -> UsageOut:
     a_lim = quotas.coach_assessment_limit(str(ctx.user_id))
     t_lim = quotas.coach_tailoring_limit(str(ctx.user_id))
+    w_lim = quotas.cv_wording_limit(str(ctx.user_id))
     used = dict(
         db.execute(
             select(QuotaCounter.metric, QuotaCounter.used).where(
                 QuotaCounter.scope == "user",
                 QuotaCounter.key == str(ctx.user_id),
                 QuotaCounter.period == a_lim.period,
-                QuotaCounter.metric.in_([a_lim.metric, t_lim.metric]),
+                QuotaCounter.metric.in_([a_lim.metric, t_lim.metric, w_lim.metric]),
             )
         ).all()
     )
@@ -178,6 +186,8 @@ def coach_usage(ctx: Candidate, db: DB) -> UsageOut:
         assessments_limit=a_lim.limit,
         tailorings_used=used.get(t_lim.metric, 0),
         tailorings_limit=t_lim.limit,
+        improvements_used=used.get(w_lim.metric, 0),
+        improvements_limit=w_lim.limit,
         period=a_lim.period,
     )
 
@@ -185,7 +195,7 @@ def coach_usage(ctx: Candidate, db: DB) -> UsageOut:
 # ============================================================================ CVs
 
 
-def _store_cv(
+def store_cv(
     db: DB,
     storage: Storage,
     ctx: CandidateContext,
@@ -195,6 +205,7 @@ def _store_cv(
     filename: str,
     label: str | None,
     derived_from_id: int | None = None,
+    made: Made | None = None,
 ) -> CVDocument:
     s = get_settings()
     count = db.scalar(
@@ -216,6 +227,7 @@ def _store_cv(
         size_bytes=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
         derived_from_id=derived_from_id,
+        made=made.model_dump() if made else None,
     )
     db.add(doc)
     db.flush()
@@ -242,7 +254,7 @@ def upload_cv(
         kind = parsing.sniff(data)
     except parsing.UnsupportedFile as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    doc = _store_cv(
+    doc = store_cv(
         db,
         storage,
         ctx,
@@ -252,7 +264,7 @@ def upload_cv(
         label=(label or "").strip() or None,
     )
     db.refresh(doc)
-    return _cv_out(doc)
+    return cv_out(doc)
 
 
 @router.get("/cvs", response_model=list[CVOut])
@@ -277,7 +289,7 @@ def rename_cv(cv_id: int, body: CVPatch, ctx: Candidate, db: DB) -> CVOut:
     doc.label = (body.label or "").strip() or None
     db.flush()
     db.refresh(doc)
-    return _cv_out(doc)
+    return cv_out(doc)
 
 
 @router.delete("/cvs/{cv_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -298,7 +310,7 @@ def download_cv(
     cv_id: int, ctx: Candidate, db: DB, storage: Annotated[Storage, Depends(get_storage)]
 ) -> Response:
     doc = get_cv(db, ctx, cv_id)
-    return _file_response(_read(storage, doc), doc.kind, doc.filename)
+    return file_response(_read(storage, doc), doc.kind, doc.filename)
 
 
 @router.post("/cvs/{cv_id}/retry", response_model=CVOut)
@@ -310,7 +322,7 @@ def retry_cv(cv_id: int, ctx: Candidate, db: DB) -> CVOut:
     enqueue(db, coach.PARSE, {"document_id": doc.id}, dedupe_key=coach.doc_key(doc.id))
     db.flush()
     db.refresh(doc)
-    return _cv_out(doc)
+    return cv_out(doc)
 
 
 # ============================================================================ assessments
@@ -511,7 +523,7 @@ def decide_edit(
                 )
             ai = False
         data = _read(storage, doc)
-        unit = next((u for u in spans.units_for(data, doc.kind) if u.id == edit["span_id"]), None)
+        unit = next((u for u in coach.units_of(data, doc) if u.id == edit["span_id"]), None)
         if unit is None or not coach.same_unit(unit, edit):
             raise conflict("This part of your CV can no longer be found.")
         a = db.get(Assessment, t.assessment_id)
@@ -542,12 +554,12 @@ def decide_edit(
 
 # ---------------------------------------------------------------------------- preview
 
-_CACHE: OrderedDict[str, bytes] = OrderedDict()
+_CACHE: OrderedDict[str, Any] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 _CACHE_MAX = 12
 
 
-def _cached(key: str, build) -> bytes:
+def cached[T](key: str, build: Callable[[], T]) -> T:
     with _CACHE_LOCK:
         if key in _CACHE:
             _CACHE.move_to_end(key)
@@ -577,8 +589,10 @@ def _version_file(storage: Storage, doc: CVDocument, t: TailoredCV, version: Ver
             return coach.build_tailored(data, doc, edits)
         except ValueError as exc:
             raise conflict(f"A change could not be applied: {exc}") from exc
+        except CannotMake as exc:
+            raise cannot_make(exc) from exc
 
-    return _cached(f"file:{sig}", build)
+    return cached(f"file:{sig}", build)
 
 
 def _as_pdf(file: bytes, kind: str) -> bytes:
@@ -590,14 +604,14 @@ def _as_pdf(file: bytes, kind: str) -> bytes:
             return docx_to_pdf(file)
         except ConverterMissing as exc:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-        except (subprocess.SubprocessError, OSError) as exc:
+        except (subprocess.SubprocessError, OSError, Busy) as exc:
             log.warning("DOCX to PDF conversion failed: %s", exc)
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="We couldn't turn your Word CV into a PDF right now. Try again shortly.",
             ) from exc
 
-    return _cached("pdf:" + hashlib.sha256(file).hexdigest(), build)
+    return cached("pdf:" + hashlib.sha256(file).hexdigest(), build)
 
 
 @router.get("/tailored/{tailored_id}/preview", response_model=PreviewOut)
@@ -613,7 +627,7 @@ def preview(
     pdf = _as_pdf(_version_file(storage, doc, t, version), doc.kind)
     shown = [e for e in t.edits if version == "original" or e["status"] == "accepted"]
     highlights: list[Highlight] = []
-    if doc.kind == "pdf":
+    if doc.kind == "pdf" and not doc.made:
         units = {u.id: u for u in spans.pdf_units(_version_file(storage, doc, t, "original"))}
         for e in shown:
             u = units.get(e["span_id"])
@@ -653,7 +667,7 @@ def preview_page(
     doc = get_cv(db, ctx, t.source_document_id)
     pdf = _as_pdf(_version_file(storage, doc, t, version), doc.kind)
     try:
-        png = _cached(
+        png = cached(
             f"png:{hashlib.sha256(pdf).hexdigest()}:{n}", lambda: spans.render_page(pdf, n)
         )
     except IndexError as exc:
@@ -664,13 +678,17 @@ def preview_page(
 # ---------------------------------------------------------------------------- export
 
 
-def _file_response(data: bytes, kind: str, filename: str) -> Response:
-    safe = "".join(ch for ch in filename if ch.isalnum() or ch in " ._-()").strip() or "cv"
+def file_response(data: bytes, kind: str, filename: str) -> Response:
+    safe = "".join(ch for ch in filename if ch.isalnum() or ch in " ._-()").strip()
+    # Headers are ASCII, so a name in Arabic goes in the encoded form next to it.
+    plain = safe.encode("ascii", "ignore").decode().strip()
+    plain = plain if plain.rsplit(".", 1)[0].strip(" .-_()") else f"cv.{kind}"
+    encoded = f"filename*=UTF-8''{quote(safe or plain)}"
     return Response(
         data,
         media_type=MIME_BY_KIND[kind],
         headers={
-            "Content-Disposition": f'attachment; filename="{safe}"',
+            "Content-Disposition": f'attachment; filename="{plain}"; {encoded}',
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -698,7 +716,7 @@ def export(
         raise conflict("A PDF CV can only be exported as PDF.")
     file = _version_file(storage, doc, t, "tailored")
     out = file if format == doc.kind else _as_pdf(file, doc.kind)
-    return _file_response(out, format, f"{_stem(doc)} (tailored).{format}")
+    return file_response(out, format, f"{_stem(doc)} (tailored).{format}")
 
 
 @router.post(
@@ -723,7 +741,7 @@ def reassess(
     limit = [quotas.coach_assessment_limit(str(ctx.user_id))]
     quotas.consume(limit)
     try:
-        new_doc = _store_cv(
+        new_doc = store_cv(
             db,
             storage,
             ctx,
@@ -732,6 +750,7 @@ def reassess(
             filename=f"{_stem(doc)} (tailored).{doc.kind}",
             label=f"{doc.label or _stem(doc)} – tailored for {parent.job_title}"[:120],
             derived_from_id=doc.id,
+            made=coach.tailored_made(doc, coach.accepted(t)),
         )
         a = Assessment(
             user_id=ctx.user_id,

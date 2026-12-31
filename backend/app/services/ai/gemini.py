@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal, Protocol, TypeVar
 
-import httpx
+import httpx2
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel
@@ -121,7 +121,7 @@ class GeminiLLM:
                     continue
                 log.error("gemini %s rejected the request (%s)", model, exc.code)
                 raise AIUnavailable(f"The AI service refused the request ({exc.code}).") from exc
-            except httpx.HTTPError as exc:
+            except httpx2.HTTPError as exc:
                 log.warning("gemini %s transport error (%s); trying next model", model, exc)
                 continue
 
@@ -152,7 +152,7 @@ class GeminiLLM:
                         output_dimensionality=self._dims, task_type=task
                     ),
                 )
-            except (errors.APIError, httpx.HTTPError) as exc:
+            except (errors.APIError, httpx2.HTTPError) as exc:
                 raise AIUnavailable("The embedding service is unavailable.") from exc
             got = resp.embeddings or []
             if len(got) != len(batch):  # guard: some models merge a list into one vector

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, ContactMessage, Device, Guide, JobDetail, Me, Overview } from "../../src/api/client";
+import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, ContactMessage, CvChoices, CvMaker, Device, Guide, JobDetail, Me, Overview, Wording, WordingPart } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
 import { GOOGLE_CLIENT_ID, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./env";
 import { googleScript } from "./google";
@@ -97,8 +97,37 @@ export const MY_CV: CV = {
   parse_status: "parsed",
   parse_error: "",
   derived_from_id: null,
+  made: null,
   created_at: "2026-12-28T09:00:00Z",
   waiting: null,
+};
+
+/** What Omar's profile offers a CV. */
+export const MAKER: CvMaker = {
+  contact: [
+    { id: "phone", title: "+20 100 555 0101", note: "" },
+    { id: "place", title: "Cairo, Egypt", note: "" },
+    { id: "links", title: "linkedin.com/in/omar-test", note: "" },
+  ],
+  parts: [
+    { id: "summary", items: [] },
+    {
+      id: "work",
+      items: [
+        { id: "work:a", title: "Backend Engineer", note: "Nile Pay · Jan 2022 – Present" },
+        { id: "work:b", title: "Junior Developer", note: "Delta Soft · Feb 2019 – Dec 2021" },
+        { id: "work:c", title: "مطوّر متدرب", note: "شركة النيل · Jun 2018 – Dec 2018" },
+      ],
+    },
+    { id: "education", items: [{ id: "education:c", title: "Computer Science", note: "Cairo University" }] },
+    { id: "skills", items: [] },
+  ],
+  personal: [
+    { id: "birth", title: "12 Apr 1995", note: "" },
+    { id: "nationality", title: "Egypt", note: "" },
+  ],
+  missing: [],
+  choices: { design: "modern", colour: "navy", lang: "en", hide: [], personal: [] },
 };
 
 const daysBack = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
@@ -230,6 +259,26 @@ export class MockBackend {
   aboutYou: (AboutYou & { cv_consent: string })[] = [];
   /** Steps of the guide that these mocks can't work out themselves. */
   guide: Pick<Guide, "check" | "tailor" | "assessment_id"> = { check: false, tailor: false, assessment_id: null };
+  maker: CvMaker = structuredClone(MAKER);
+  /** The choices each preview was made with, in order. */
+  previews: CvChoices[] = [];
+  previewFails = false;
+  leftOut: string[] = [];
+  /** The choices of each CV downloaded or saved. */
+  downloads: CvChoices[] = [];
+  /** Set: saving a made CV is refused with this message. */
+  saveRefused = "";
+  /** What AI improved so far. Its parts follow the profile, like the server's. */
+  wording: Omit<Wording, "parts"> = { status: "ready", error: "", waiting: null, used: 0, limit: 10, websites: null };
+  worded: Record<string, WordingPart> = {};
+  /** The next answers of the AI: improved words by part. "" means no better version. */
+  better: Record<string, string> = {};
+  questions: Record<string, string> = {};
+  /** Parts with private details, which never go to the AI. */
+  privateParts: string[] = [];
+  /** How many times the page asks in vain before the improved words are there. */
+  wordingTakes = 0;
+  improveRequests: { cv_consent: string }[] = [];
   assessments: Assessment[] = [];
   /** Names of the CV files sent. */
   uploads: string[] = [];
@@ -528,6 +577,31 @@ export class MockBackend {
       this.cvs = [...this.cvs, MY_CV];
       return route.fulfill({ status: 201, json: MY_CV });
     }
+    if (method === "GET" && path === "/me/cv-maker") {
+      const made = this.cvs.find((c) => c.id === Number(url.searchParams.get("cv_id")))?.made;
+      return route.fulfill({ json: { ...this.maker, choices: made ?? this.maker.choices } });
+    }
+    if (path === "/me/cv-maker/wording" || path === "/me/cv-maker/websites") return this.wordingApi(route, method, path);
+    if (method === "POST" && path === "/me/cv-maker/preview") {
+      this.previews.push(req.postDataJSON() as CvChoices);
+      if (this.previewFails) return route.fulfill({ status: 503, json: { detail: "A lot of CVs are being made right now. Try again in a minute." } });
+      return route.fulfill({ json: { page_count: 1, pages: [PHOTO.toString("base64")], left_out: this.leftOut } });
+    }
+    if (method === "POST" && path === "/me/cv-maker/file") {
+      this.downloads.push(req.postDataJSON() as CvChoices);
+      return route.fulfill({
+        contentType: "application/pdf",
+        body: "%PDF",
+        headers: { "Content-Disposition": `attachment; filename="CV.pdf"; filename*=UTF-8''${encodeURIComponent("عمر - CV.pdf")}` },
+      });
+    }
+    if (method === "POST" && path === "/me/cvs/made") {
+      if (this.saveRefused) return route.fulfill({ status: 409, json: { detail: this.saveRefused } });
+      const made = req.postDataJSON() as CvChoices;
+      const cv = { ...MY_CV, id: 20 + this.cvs.length, label: `${made.design[0].toUpperCase()}${made.design.slice(1)} CV`, filename: "Omar - CV.pdf", made };
+      this.cvs = [cv, ...this.cvs];
+      return route.fulfill({ status: 201, json: cv });
+    }
     if (method === "PUT" && path === "/me/about-you") return this.aboutYouApi(route);
     if (method === "GET" && path === "/me/guide") {
       const { work, education, skills, sharing } = this.profile;
@@ -538,11 +612,60 @@ export class MockBackend {
     if (path.startsWith("/me/profile")) return this.profileApi(route, method, path.slice("/me/profile".length));
     if (method === "GET" && path === "/me/coach/usage") {
       return route.fulfill({
-        json: { assessments_used: 0, assessments_limit: 10, tailorings_used: 0, tailorings_limit: 5, period: "2026-12" },
+        json: { assessments_used: 0, assessments_limit: 10, tailorings_used: 0, tailorings_limit: 5, improvements_used: this.wording.used, improvements_limit: 10, period: "2026-12" },
       });
     }
     if (method === "GET" && path === "/me/assessments") return route.fulfill({ json: this.assessments });
 
+    return this.miss(route);
+  }
+
+  private wordingParts(): WordingPart[] {
+    const { about, work, education, projects } = this.profile;
+    const said: [string, string, string][] = [
+      ["summary", "Summary", about.summary],
+      ...work.map((w): [string, string, string] => [`work:${w.id}`, [w.title, w.company].filter(Boolean).join(", "), w.details]),
+      ...education.map((e): [string, string, string] => [`education:${e.id}`, [e.degree, e.school].filter(Boolean).join(", "), e.details]),
+      ...projects.map((p): [string, string, string] => [`projects:${p.id}`, p.name, p.details]),
+    ];
+    return said
+      .filter(([, , text]) => text.trim())
+      .map(([id, title, original]) => {
+        const done = this.worded[id];
+        if (done?.original === original) return done;
+        const state = this.privateParts.includes(id) ? "private" : "new";
+        return { id, title, original, improved: "", question: "", text: "", own: false, state };
+      });
+  }
+
+  /** What may be sent to the AI is tested in backend/tests/test_cv_maker_improve.py. */
+  private wordingApi(route: Route, method: string, path: string) {
+    const answer = (status = 200) => route.fulfill({ status, json: { ...this.wording, parts: this.wordingParts() } });
+    if (method === "PUT" && path.endsWith("websites")) {
+      this.wording.websites = (route.request().postDataJSON() as { agreed: boolean }).agreed;
+      return answer();
+    }
+    if (method === "GET") {
+      if (this.wording.status === "pending" && !this.wording.waiting && this.wordingTakes-- <= 0) {
+        for (const p of this.wordingParts().filter((x) => x.state === "new")) {
+          const improved = this.better[p.id] ?? "";
+          this.worded[p.id] = { ...p, improved, question: this.questions[p.id] ?? "", state: improved ? "improved" : "kept" };
+        }
+        this.wording.status = "ready";
+      }
+      return answer();
+    }
+    if (method === "POST") {
+      this.improveRequests.push(route.request().postDataJSON() as { cv_consent: string });
+      this.wording.used += 1;
+      this.wording.status = "pending";
+      return answer(202);
+    }
+    if (method === "PATCH") {
+      const { id, own, text } = route.request().postDataJSON() as { id: string; own: boolean; text: string };
+      this.worded[id] = { ...this.worded[id], own, text };
+      return answer();
+    }
     return this.miss(route);
   }
 

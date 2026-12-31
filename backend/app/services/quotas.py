@@ -226,6 +226,32 @@ def export_limit(user_id: str) -> Limit:
     )
 
 
+def cv_maker_limit(user_id: str) -> Limit:
+    # Free and without AI: this only stops someone from keeping the server busy.
+    n = get_settings().quota_cv_maker_per_day
+    return Limit(
+        "user",
+        user_id,
+        "cv_maker",
+        day(),
+        n,
+        f"You've changed your CV {n} times today. You can go on tomorrow.",
+    )
+
+
+def cv_wording_limit(user_id: str) -> Limit:
+    n = get_settings().quota_cv_wordings_per_month
+    return Limit(
+        "user",
+        user_id,
+        "cv_wordings",
+        month(),
+        n,
+        f"You've used this month's {n} free AI improvements. They reset on the 1st. "
+        "You can still make CVs with your own words.",
+    )
+
+
 def contact_limits(user_id: str) -> list[Limit]:
     # The daily totals keep contact messages from using up the emails that sign-up needs.
     s = get_settings()

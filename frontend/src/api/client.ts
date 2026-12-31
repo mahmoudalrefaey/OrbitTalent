@@ -46,6 +46,13 @@ export type Guide = Schemas["GuideOut"];
 export type CV = Schemas["CVOut"];
 export type CVDetail = Schemas["CVDetailOut"];
 export type ParseStatus = CV["parse_status"];
+/** What someone chose for a CV made from their profile. */
+export type CvChoices = Required<Schemas["Choices"]>;
+export type CvMaker = Schemas["MakerOut"];
+export type CvPreview = Schemas["CVPreviewOut"];
+/** What AI made of the words in the profile, part by part, and what the person chose. */
+export type Wording = Schemas["WordingOut"];
+export type WordingPart = Schemas["WordingPart"];
 export type Assessment = Schemas["AssessmentOut"];
 export type AssessmentDetail = Schemas["AssessmentDetailOut"];
 export type AssessmentStatus = Assessment["status"];
@@ -188,11 +195,13 @@ async function all<T>(path: string, pageSize = 200, cap = 2000): Promise<T[]> {
 }
 
 /** Authenticated download (an <a href> can't send the Bearer token). */
-async function blob(path: string): Promise<{ blob: Blob; filename: string | null }> {
-  const res = await send(path);
+async function blob(path: string, init?: RequestInit): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await send(path, init);
   const cd = res.headers.get("Content-Disposition") ?? "";
-  const m = /filename="([^"]+)"/.exec(cd);
-  return { blob: await res.blob(), filename: m ? m[1] : null };
+  // The encoded name comes first: it's the only one that can hold Arabic.
+  const encoded = /filename\*=UTF-8''([^;]+)/.exec(cd)?.[1];
+  const plain = /filename="([^"]+)"/.exec(cd)?.[1];
+  return { blob: await res.blob(), filename: encoded ? decodeURIComponent(encoded) : (plain ?? null) };
 }
 
 export function saveBlob(b: Blob, filename: string) {
@@ -366,6 +375,22 @@ export const api = {
     const { blob: b, filename } = await blob(`/me/cvs/${cv.id}/file`);
     saveBlob(b, filename ?? cv.filename);
   },
+
+  cvMaker: (from?: number) => req<CvMaker>(`/me/cv-maker${from ? `?cv_id=${from}` : ""}`),
+  previewMadeCV: (choices: CvChoices, signal?: AbortSignal) =>
+    req<CvPreview>("/me/cv-maker/preview", { method: "POST", body: json(choices), signal }),
+  downloadMadeCV: async (choices: CvChoices, name: string) => {
+    const { blob: b, filename } = await blob("/me/cv-maker/file", { method: "POST", body: json(choices) });
+    saveBlob(b, filename ?? `${name} - CV.pdf`);
+  },
+  saveMadeCV: (choices: CvChoices) => req<CV>("/me/cvs/made", { method: "POST", body: json(choices) }),
+  wording: () => req<Wording>("/me/cv-maker/wording"),
+  improveWording: () =>
+    req<Wording>("/me/cv-maker/wording", { method: "POST", body: json({ cv_consent: PRIVACY_VERSION }) }),
+  /** `text`: their own change to the improved words; empty goes back to the AI's version. */
+  chooseWords: (body: { id: string; own: boolean; text: string }) =>
+    req<Wording>("/me/cv-maker/wording", { method: "PATCH", body: json(body) }),
+  letAiSeeWebsite: (agreed: boolean) => req<Wording>("/me/cv-maker/websites", { method: "PUT", body: json({ agreed }) }),
 
   listAssessments: (cvId?: number) =>
     req<Assessment[]>(`/me/assessments${cvId ? `?cv_id=${cvId}` : ""}`),

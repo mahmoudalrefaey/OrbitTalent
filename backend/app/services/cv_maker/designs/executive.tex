@@ -1,0 +1,6 @@
+\newcommand\Header[3]{\Para{\sz{26}{32}#1}\ifx\relax#2\relax\else\vskip 4pt\Para{\sz{12}{17}\C{accent}#2}\fi\vskip 10pt\Line{.5pt}\vskip 7pt\Para{\sz{8.8}{14}\C{soft}#3}\vskip 6pt\Line{.5pt}}
+\renewcommand\Lead[1]{\Para{\sz{11.2}{18}#1}}
+\newcommand\Section[1]{\needspace{5\baselineskip}\vskip 20pt plus 4pt\Para{\sz{12.5}{17}\C{accent}\bfseries\strut #1}\nobreak\vskip 3pt}
+\renewcommand\Entry[4]{\needspace{3.6\baselineskip}\Side{\sz{10.6}{15.5}\bfseries #1}{\C{soft}#3}\nobreak
+  \ifx\relax#2\relax\else\vskip 1pt\Para{\C{accent}#2}\nobreak\fi\ifx\relax#4\relax\else\Para{\C{accent}#4}\nobreak\fi\vskip 2pt}
+\renewcommand\Gap{\vskip 12pt plus 3pt}

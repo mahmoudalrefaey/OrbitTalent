@@ -214,6 +214,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/cv-maker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Can Go On My Cv
+         * @description `cv_id`: start from the choices an earlier CV was made with.
+         */
+        get: operations["what_can_go_on_my_cv_api_me_cv_maker_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/cv-maker/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview My Cv */
+        post: operations["preview_my_cv_api_me_cv_maker_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/cv-maker/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download My Cv */
+        post: operations["download_my_cv_api_me_cv_maker_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/cvs/made": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save My Cv
+         * @description It joins My CVs, where it can be checked for a job and tailored like any other. It stays as
+         *     it is when the profile changes.
+         */
+        post: operations["save_my_cv_api_me_cvs_made_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/cv-maker/wording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Wording */
+        get: operations["read_wording_api_me_cv_maker_wording_get"];
+        put?: never;
+        /**
+         * Improve My Wording
+         * @description Ask AI for better words for every part that is new or has changed.
+         */
+        post: operations["improve_my_wording_api_me_cv_maker_wording_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Choose Words
+         * @description Use their own words for a part, the improved ones, or their own change to those.
+         */
+        patch: operations["choose_words_api_me_cv_maker_wording_patch"];
+        trace?: never;
+    };
+    "/api/me/cv-maker/websites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Let Ai See My Website */
+        put: operations["let_ai_see_my_website_api_me_cv_maker_websites_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/coach/usage": {
         parameters: {
             query?: never;
@@ -1543,6 +1660,7 @@ export interface components {
             page_count: number | null;
             /** Derived From Id */
             derived_from_id: number | null;
+            made: components["schemas"]["Choices"] | null;
             /**
              * Created At
              * Format: date-time
@@ -1578,6 +1696,7 @@ export interface components {
             page_count: number | null;
             /** Derived From Id */
             derived_from_id: number | null;
+            made: components["schemas"]["Choices"] | null;
             /**
              * Created At
              * Format: date-time
@@ -1589,6 +1708,15 @@ export interface components {
         CVPatch: {
             /** Label */
             label?: string | null;
+        };
+        /** CVPreviewOut */
+        CVPreviewOut: {
+            /** Page Count */
+            page_count: number;
+            /** Pages */
+            pages: string[];
+            /** Left Out */
+            left_out: string[];
         };
         /** CandidateDetailOut */
         CandidateDetailOut: {
@@ -1919,6 +2047,37 @@ export interface components {
              * @default
              */
             year: string;
+        };
+        /** Choices */
+        Choices: {
+            /**
+             * Design
+             * @default modern
+             * @enum {string}
+             */
+            design: "modern" | "classic" | "line" | "tech" | "graduate" | "executive";
+            /**
+             * Colour
+             * @default navy
+             * @enum {string}
+             */
+            colour: "navy" | "black" | "coral" | "green" | "plum";
+            /**
+             * Lang
+             * @default en
+             * @enum {string}
+             */
+            lang: "en" | "ar";
+            /**
+             * Hide
+             * @default []
+             */
+            hide: string[];
+            /**
+             * Personal
+             * @default []
+             */
+            personal: ("birth" | "nationality" | "gender" | "military" | "marital" | "licence")[];
         };
         /** CompareItem */
         CompareItem: {
@@ -2561,6 +2720,11 @@ export interface components {
             /** Rects */
             rects: number[][];
         };
+        /** ImproveIn */
+        ImproveIn: {
+            /** Cv Consent */
+            cv_consent: string;
+        };
         /** JobCreate */
         JobCreate: {
             /** Title */
@@ -2680,6 +2844,40 @@ export interface components {
              * @default []
              */
             required_missing: string[];
+        };
+        /** MakerItem */
+        MakerItem: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+        };
+        /**
+         * MakerOut
+         * @description What the profile has to offer. Only parts with something in them are listed.
+         */
+        MakerOut: {
+            /** Contact */
+            contact: components["schemas"]["MakerItem"][];
+            /** Parts */
+            parts: components["schemas"]["MakerPart"][];
+            /** Personal */
+            personal: components["schemas"]["MakerItem"][];
+            /** Missing */
+            missing: ("name" | "history" | "more")[];
+            choices: components["schemas"]["Choices"];
+        };
+        /** MakerPart */
+        MakerPart: {
+            /** Id */
+            id: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["MakerItem"][];
         };
         /** MeOut */
         MeOut: {
@@ -3210,6 +3408,39 @@ export interface components {
             /** Priority */
             priority: number;
         };
+        /** SaveMadeIn */
+        SaveMadeIn: {
+            /**
+             * Design
+             * @default modern
+             * @enum {string}
+             */
+            design: "modern" | "classic" | "line" | "tech" | "graduate" | "executive";
+            /**
+             * Colour
+             * @default navy
+             * @enum {string}
+             */
+            colour: "navy" | "black" | "coral" | "green" | "plum";
+            /**
+             * Lang
+             * @default en
+             * @enum {string}
+             */
+            lang: "en" | "ar";
+            /**
+             * Hide
+             * @default []
+             */
+            hide: string[];
+            /**
+             * Personal
+             * @default []
+             */
+            personal: ("birth" | "nationality" | "gender" | "military" | "marital" | "licence")[];
+            /** Label */
+            label?: string | null;
+        };
         /** SearchHit */
         SearchHit: {
             /** Id */
@@ -3698,6 +3929,10 @@ export interface components {
             tailorings_used: number;
             /** Tailorings Limit */
             tailorings_limit: number;
+            /** Improvements Used */
+            improvements_used: number;
+            /** Improvements Limit */
+            improvements_limit: number;
             /** Period */
             period: string;
         };
@@ -3750,6 +3985,11 @@ export interface components {
             attempt: number;
             /** Max Attempts */
             max_attempts: number;
+        };
+        /** WebsitesIn */
+        WebsitesIn: {
+            /** Agreed */
+            agreed: boolean;
         };
         /**
          * Wishes
@@ -3860,6 +4100,59 @@ export interface components {
              * @default
              */
             visa: string;
+        };
+        /** WordingOut */
+        WordingOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "pending" | "processing" | "failed";
+            /** Error */
+            error: string;
+            waiting: components["schemas"]["WaitingOut"] | null;
+            /** Parts */
+            parts: components["schemas"]["WordingPart"][];
+            /** Used */
+            used: number;
+            /** Limit */
+            limit: number;
+            /** Websites */
+            websites: boolean | null;
+        };
+        /** WordingPart */
+        WordingPart: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Original */
+            original: string;
+            /** Improved */
+            improved: string;
+            /** Question */
+            question: string;
+            /** Text */
+            text: string;
+            /** Own */
+            own: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "private" | "kept" | "improved";
+        };
+        /** WordingPatch */
+        WordingPatch: {
+            /** Id */
+            id: string;
+            /** Own */
+            own: boolean;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /** Work */
         "Work-Input": {
@@ -4272,6 +4565,255 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    what_can_go_on_my_cv_api_me_cv_maker_get: {
+        parameters: {
+            query?: {
+                cv_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MakerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_my_cv_api_me_cv_maker_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CVPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_my_cv_api_me_cv_maker_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_cv_api_me_cvs_made_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMadeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CVOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_wording_api_me_cv_maker_wording_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
+                };
+            };
+        };
+    };
+    improve_my_wording_api_me_cv_maker_wording_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_words_api_me_cv_maker_wording_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordingPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_ai_see_my_website_api_me_cv_maker_websites_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebsitesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

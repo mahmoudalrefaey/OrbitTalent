@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.base import Out, WaitingOut
 from app.schemas.candidates import RequirementCoverage, VerdictOut
+from app.schemas.cv_maker import MadeWith
 
 ParseStatus = Literal["pending", "parsed", "failed"]
 AssessmentStatus = Literal["pending", "processing", "done", "failed"]
@@ -23,6 +24,8 @@ class CVOut(Out):
     parse_error: str
     page_count: int | None
     derived_from_id: int | None
+    # The choices behind a CV made here from the profile.
+    made: MadeWith = None
     created_at: datetime
     waiting: WaitingOut | None = None
 
@@ -176,4 +179,6 @@ class UsageOut(Out):
     assessments_limit: int
     tailorings_used: int
     tailorings_limit: int
+    improvements_used: int
+    improvements_limit: int
     period: str

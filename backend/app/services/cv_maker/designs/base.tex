@@ -1,0 +1,42 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,@@margins@@]{geometry}
+\usepackage{fontspec,xcolor,needspace,framed}
+% A link, written straight into the PDF. \pct and \hsh are plain characters inside an address.
+{\catcode`\%=12 \catcode`\#=12 \gdef\pct{%}\gdef\hsh{#}}
+\newcommand\Link[2]{\leavevmode\ifrtl\beginL\fi\special{pdf:bann << /Type /Annot /Subtype /Link /Border [0 0 0] /A << /S /URI /URI (#1) >> >>}#2\special{pdf:eann}\ifrtl\endL\fi}
+@@fonts@@
+% Each colour has its own copy of the fonts: TeX flips colour switches in a right-to-left line.
+\newcommand\col{ink}
+\newcommand\la{\csname la-\col\endcsname}\newcommand\ar{\csname ar-\col\endcsname}\newcommand\sg{\csname sg-\col\endcsname}
+\newcommand\C[1]{\def\col{#1}\la}
+\definecolor{accent}{HTML}{@@accent@@}
+\definecolor{soft}{HTML}{55555F}
+\definecolor{hair}{HTML}{C9C9D1}
+\TeXXeTstate=1 \newcommand\Nb{\char32\relax}\newcommand\Sp{\char32\hskip0pt\relax}
+\newif\ifrtl \rtl@@rtl@@
+\makeatletter\def\@oddfoot{\hfil\ifnum\value{page}>1 {\normalfont\sz{8.5}{10}\C{soft}\thepage}\fi\hfil}\let\@oddhead\@empty\makeatother\footskip=7mm\setlength\parindent{0pt}\setlength\parskip{0pt}
+\hyphenpenalty=10000 \exhyphenpenalty=10000 \tolerance=9999 \emergencystretch=2em \raggedbottom
+\widowpenalty=10000 \clubpenalty=10000 \interlinepenalty=30 \hfuzz=2pt
+\newcommand\sz[2]{\fontsize{#1}{#2}\selectfont}
+% A paragraph that reads the way its text does, always starting from the page's own side.
+\newcommand\Open{\ifrtl\leftskip=0pt plus 1fil\rightskip=0pt\else\leftskip=0pt\rightskip=0pt plus 1fil\fi\parfillskip=0pt}
+\newcommand\Para[1]{{\Open\leavevmode\ifrtl\beginR\fi #1\par}}
+\newcommand\Mid[1]{{\leftskip=0pt plus 1fil\rightskip=0pt plus 1fil\parfillskip=0pt\leavevmode\ifrtl\beginR\fi #1\par}}
+\newlength\ind \setlength\ind{11pt}
+\newcommand\Point[1]{{\Open\ifrtl\hangindent=-\ind\else\hangindent=\ind\fi\hangafter=1 \leavevmode\ifrtl\beginR\fi\hbox to\ind{\ifrtl\beginR\fi\C{accent}\char8226\hss\ifrtl\endR\fi}#1\par}}
+\newsavebox\sideA \newsavebox\sideB
+\newcommand\Side[2]{\sbox\sideA{\ifrtl\beginR\fi #1\ifrtl\endR\fi}\sbox\sideB{\ifrtl\beginR\fi #2\ifrtl\endR\fi}%
+  \ifdim\dimexpr\wd\sideA+\wd\sideB+10pt\relax<\hsize
+    \hbox to\hsize{\ifrtl\usebox\sideB\hfil\usebox\sideA\else\usebox\sideA\hfil\usebox\sideB\fi}%
+  \else \Para{#1}\ifdim\wd\sideB>0pt \nobreak\Para{#2}\fi\fi}
+\newcommand\Line[2][hair]{{\color{#1}\hrule height #2}}
+\newcommand\Gap{\vskip 5pt plus 1.5pt}
+% #1 title #2 employer or school #3 dates #4 link
+\newcommand\Entry[4]{\needspace{3.2\baselineskip}\Side{{\bfseries #1}}{\C{soft}#3}\nobreak
+  \ifx\relax#2\relax\else\Para{\C{soft}#2}\nobreak\fi\ifx\relax#4\relax\else\Para{\C{accent}#4}\nobreak\fi}
+\newcommand\OpenEntries{}\newcommand\CloseEntries{}
+\definecolor{ink}{HTML}{17171C}
+\newcommand\Lead[1]{\Para{#1}}
+\newcommand\Dot{\Nb{\C{soft}\char183}\Sp\ignorespaces}
+@@look@@
+\begin{document}\special{pdf:docinfo << /Title (CV) /Creator () >>}\la\sz{@@size@@}{@@lead@@}\C{ink}

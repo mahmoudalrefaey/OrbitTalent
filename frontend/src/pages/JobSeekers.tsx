@@ -1,14 +1,14 @@
 import { ComingNext } from "@/components/marketing/coming-next";
 import { NEXT_SEEKER } from "@/components/marketing/examples";
 import { SideEnd, SideOpening } from "@/components/marketing/page-parts";
-import { FitCheck, FreeAndPrivate, Tailor } from "@/components/marketing/seeker-sections";
+import { FitCheck, FreeAndPrivate, MakeCv, Tailor } from "@/components/marketing/seeker-sections";
 import { usePageMeta } from "@/lib/page-meta";
 
 /** The home page for people looking for a job. */
 export default function JobSeekers() {
   usePageMeta(
     "For job seekers · Orbit Talent",
-    "Check your CV against any job, see what lines up and what's missing, and tailor it without inventing anything. Free, and your CVs stay private."
+    "Make a professional CV or check the one you have against any job. See what lines up and what's missing, and get better wording without inventing anything. Free, and your CVs stay private."
   );
   return (
     <>
@@ -20,15 +20,16 @@ export default function JobSeekers() {
         swap="I'm hiring instead"
         demo={<FitCheck />}
       />
+      <MakeCv />
       <Tailor />
       <FreeAndPrivate />
       <ComingNext side="seeker" items={NEXT_SEEKER} title="What we're building for you next">
-        None of this is live yet. It's what comes after today's fit check and tailoring.
+        None of this is live yet. It's what comes after today's CV maker, fit check and tailoring.
       </ComingNext>
       <SideEnd
         side="seeker"
         title="Got a job in mind? Check it now."
-        text="Bring your CV and the job description. Checking and tailoring are free."
+        text="Bring your CV, or make one here. Checking and tailoring are free."
         action="Check my CV free"
       />
     </>

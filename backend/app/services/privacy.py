@@ -184,6 +184,12 @@ _PROFILE_HOSTS = (
     r"youtube\.com|linktr\.ee|notion\.site|github\.io|gitlab\.io|vercel\.app|netlify\.app|"
     r"herokuapp\.com|wordpress\.com|blogspot\.com|wixsite\.com|upwork\.com"
 )
+# Of those, the ones that hold a person's own website, not their account.
+_SITE_HOSTS = (
+    r"notion\.site|github\.io|gitlab\.io|vercel\.app|netlify\.app|herokuapp\.com|"
+    r"wordpress\.com|blogspot\.com|wixsite\.com"
+)
+_SOCIAL_HOST = re.compile(rf"(?<![\w-])(?!(?:{_SITE_HOSTS}))(?:{_PROFILE_HOSTS})(?![\w.-])", re.I)
 _URL = re.compile(
     rf"(?:https?://|www\.){_URL_CHAR}+"
     rf"|(?<![\w.@-])linkedin\.com\s?/\s?in\s?/\s?{_URL_CHAR}*"
@@ -194,6 +200,10 @@ _DOMAIN = re.compile(
     r"(?<![\w.@-])(?:[\w-]{1,63}\.){1,4}(?:com|net|org|io|dev|me|co|ai|app|tech|info|xyz|eg|sa|ae|de|uk|"
     rf"site|online|page|cloud|design|codes|us|ca|fr)(?![\w-])(?:/{_URL_CHAR}*)?",
     re.I,
+)
+# Among the contact details at the top, a website can have any ending ("omar.studio").
+_ANY_DOMAIN = re.compile(
+    rf"(?<![\w.@-])(?:[a-z\d-]{{1,63}}\.){{1,4}}[a-z]{{3,24}}(?![\w.-])(?:/{_URL_CHAR}*)?"
 )
 _NOT_PERSONAL_SITES = {"asp.net", "ado.net", "vb.net", "socket.io", "draw.io"}
 _HANDLE = re.compile(r"(?<![\w.@/])@[A-Za-z_][\w.]{2,}")
@@ -261,7 +271,12 @@ _FACT_WORDS = {
         "أعزب عزباء متزوج متزوجة مطلق مطلقة أرمل أرملة ذكر أنثى مسلم مسلمة مسيحي مسيحية"
     ).split()
 }
-_AGE = re.compile(r"\b(?:aged?\s+)?\d{2}[\s-]*(?:years?|yrs?)[\s-]*old\b|\baged\s+\d{2}\b", re.I)
+# "Children 7 to 10 years old" is about someone else.
+_AGE = re.compile(
+    r"(?<!\d to )(?<!\d-)(?<!\d–)\b(?:aged?\s+)?\d{2}[\s-]*(?:years?|yrs?)[\s-]*old\b"
+    r"|\baged\s+\d{2}\b",
+    re.I,
+)
 _BORN = re.compile(r"\bborn\b(?:\s+(?:on|in))?\s*:?\s*[^|,;.]{0,40}\d{4}", re.I)
 _FULL_DATE = re.compile(
     r"(?<![\w/.-])\d{1,2}\s?[/.\-]\s?\d{1,2}\s?[/.\-]\s?(?:19|20)\d{2}(?![\w/-])"
@@ -537,10 +552,22 @@ def _handles(cv_text: str, name: list[str]) -> list[str]:
 # ================================================================================= clean
 
 
+# Stand-ins from a private range that no CV text uses.
+_OWN_SITE = 0x100000
+
+
+def _is_profile_page(url: str) -> bool:
+    """A page on a social site, or anything else on one: never the person's own website."""
+    return is_social(url) or site_of(url) in SITES or bool(_SOCIAL_HOST.search(url))
+
+
 class Redactor:
     """Knows one CV's private details and hides them in any text taken from it."""
 
-    def __init__(self, cv_text: str, filename: str = "") -> None:
+    def __init__(self, cv_text: str, filename: str = "", *, websites: bool = False) -> None:
+        """`websites`: a job seeker agreed that the address of their own website may stay.
+        Their pages on social sites are hidden either way."""
+        self.websites = websites
         # CVs stored before PDFs were read in the right order have their Arabic backwards.
         self._backwards = _stored_backwards(cv_text)
         cv_text = self._ordered(cv_text)
@@ -568,7 +595,7 @@ class Redactor:
 
     def fragment(self, text: str) -> str:
         """A short text about this CV, such as a recommendation."""
-        return self._names(_numbers(self._links(text, contact=False), contact=False))
+        return self._shown(self._names(_numbers(self._links(text, contact=False), contact=False)))
 
     def typed(self, text: str) -> str:
         """Text the person typed about their work, so it is already in reading order. Each line
@@ -601,19 +628,38 @@ class Redactor:
 
     def _links(self, line: str, *, contact: bool) -> str:
         line = _EMAIL.sub(EMAIL, line)
-        line = _URL.sub(LINK, line)
+        own: list[str] = []
+
+        def address(m: re.Match[str]) -> str:
+            if not self.websites or _is_profile_page(m.group(0)):
+                return LINK
+            own.append(m.group(0))
+            return chr(_OWN_SITE + len(own) - 1)  # so that nothing below changes it
+
+        line = _URL.sub(address, line)
 
         def site(m: re.Match[str]) -> str:
             host = m.group(0).split("/")[0].casefold()
             if host in _NOT_PERSONAL_SITES:
                 return m.group(0)
+            if self.websites:
+                return address(m)
             return LINK if contact or any(p in _fold(host) for p in self._pieces) else m.group(0)
 
         line = _DOMAIN.sub(site, line)
         if contact:
+            line = _ANY_DOMAIN.sub(site, line)
             line = _HANDLE.sub(LINK, line)
             line = _LINK_LABEL.sub(LINK, line)
-        return self._handle.sub(LINK, line) if self._handle else line
+        line = self._handle.sub(LINK, line) if self._handle else line
+        self._own_sites = own
+        return line
+
+    def _shown(self, line: str) -> str:
+        """Puts the websites that may stay back, once everything else is hidden."""
+        for i, url in enumerate(self._own_sites):
+            line = line.replace(chr(_OWN_SITE + i), url)
+        return line
 
     def _names(self, line: str) -> str:
         for p in self._name:
@@ -732,7 +778,7 @@ class _Walk:
         pieces = _SEP.split(line)
         for i in range(0, len(pieces), 2):
             pieces[i] = self._segment(pieces[i], contact)
-        return self.r._names(_numbers("".join(pieces), contact=contact))
+        return self.r._shown(self.r._names(_numbers("".join(pieces), contact=contact)))
 
     def _segment(self, s: str, contact: bool) -> str:
         if _FACT_AR.search(s):

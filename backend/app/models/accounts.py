@@ -60,6 +60,8 @@ class Profile(Timestamped, Base):
     # date). Empty for hiring teams and for accounts made before the tick box existed.
     cv_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cv_consent_version: Mapped[str | None] = mapped_column(String(10))
+    # When they agreed that the AI may see the address of their own website. Empty: hidden.
+    websites_agreed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # For job seekers: when they finished step 2 of joining, saw the welcome and hid the guide.
     # Kept here and not in their profile, so clearing the profile doesn't start it all again.
     about_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

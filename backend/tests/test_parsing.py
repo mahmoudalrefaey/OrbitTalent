@@ -127,6 +127,34 @@ def test_right_to_left_lines_are_put_back_in_reading_order(on_the_page, read):
     assert parsing.reading_order(on_the_page) == read
 
 
+@pytest.mark.parametrize("on_the_page", ["%81 ةبسنب", "81% ةبسنب"])
+def test_a_percent_sign_stays_after_its_number(on_the_page):
+    """Browsers put the sign on the left of the number, and other programs on the right."""
+    assert parsing.reading_order(on_the_page) == "بنسبة 81%"
+
+
+def test_vowel_marks_belong_to_the_letter_they_sit_on():
+    """In a PDF a mark is a character of its own, drawn over the letter: read from left to right
+    it lands beside the wrong one."""
+
+    def char(text, x0, x1):
+        return {"text": text, "x0": x0, "x1": x1, "top": 10.0, "bottom": 20.0}
+
+    # مدرّب, from left to right as it sits on the page, and the shadda drawn over the reh.
+    chars = [char("ب", 0, 5), char("ر", 5, 9), char("د", 9, 13), char("م", 13, 18)]
+    mark, other_line = char("\u0651", 6, 8), {**char("ن", 5, 9), "top": 40.0, "bottom": 50.0}
+    parsing.join_marks([*chars, other_line, mark])
+    assert "".join(c["text"] for c in chars)[::-1] == "مدرّب"
+    assert mark["text"] == "" and other_line["text"] == "ن"
+
+
+def test_an_alef_without_a_width_stays_after_its_lam():
+    alef = {"text": "ا", "x0": 5.0, "x1": 5.0, "top": 10.0, "bottom": 20.0}
+    lam = {"text": "ل", "x0": 5.0, "x1": 9.0, "top": 10.0, "bottom": 20.0}
+    parsing.join_marks([lam, alef])
+    assert alef["x0"] < lam["x0"]
+
+
 def test_text_taken_from_an_arabic_pdf_reads_correctly():
     """What a PDF made by a browser really gives us: joined letter shapes, right to left."""
     raw = (

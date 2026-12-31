@@ -50,7 +50,7 @@ export interface FormText {
 }
 
 /** What the free plan allows. tests/test_help_facts.py on the server fails if these differ. */
-export const LIMITS = { checks: 5, tailorings: 3, cvs: 10, sizeMB: 5, pages: 10, uploads: 500, atOnce: 10 };
+export const LIMITS = { checks: 5, tailorings: 3, improvements: 10, cvs: 10, sizeMB: 5, pages: 10, uploads: 500, atOnce: 10 };
 
 export const quiet = "flex min-h-11 items-center font-medium text-link underline-offset-4 hover:underline";
 

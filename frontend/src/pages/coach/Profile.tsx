@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { CalendarCheck, ChevronRight, FileText, Lock, MapPin, Pencil, Plus } from "lucide-react";
+import { CalendarCheck, ChevronRight, FilePlus2, FileText, Lock, MapPin, Pencil, Plus } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { api, type CandidateProfile } from "@/api/client";
 import { InlineAlert } from "@/components/feedback";
@@ -24,6 +24,9 @@ const GROUPS: { title: string; section: SectionId; parts: Part[]; list?: ListKey
   { title: "Skills and languages", section: "skills", parts: ["skills", "languages", "certificates"] },
   { title: "Projects and achievements", section: "projects", parts: ["projects", "achievements"] },
 ];
+
+const INK_BUTTON =
+  "inline-flex h-[52px] items-center gap-2 rounded-md bg-[#17153B] px-6 text-body font-semibold text-[#FBF8F4] transition-colors duration-quick hover:bg-[#2E2B45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17153B] focus-visible:ring-offset-2 focus-visible:ring-offset-primary";
 
 /** The finished profile: the person on the left, their work on the right. Editing has its own page. */
 export default function Profile() {
@@ -82,6 +85,11 @@ export default function Profile() {
           <Link to={EDIT} className={cn(buttonVariants({ variant: starting || p.fill ? "secondary" : "default" }), "w-full")}>
             <Pencil aria-hidden /> Edit profile
           </Link>
+          {!starting && (
+            <Link to="/me/cvs/new" className={cn(buttonVariants({ variant: "secondary" }), "w-full")}>
+              <FilePlus2 aria-hidden /> Make a CV
+            </Link>
+          )}
           {!starting && !p.fill && (
             <Button variant="ghost" className="w-full" onClick={() => setFilling(true)}>
               <FileText aria-hidden /> Fill from my CV
@@ -113,18 +121,19 @@ export default function Profile() {
         {starting && (
           <section aria-labelledby="start" className="rounded-lg bg-primary p-6 text-primary-foreground sm:p-8">
             <h2 id="start" className="text-title-lg">
-              The quickest way to fill this in
+              Two ways to fill this in
             </h2>
             <p className="mb-5 mt-2 max-w-prose text-body-lg">
-              We read your CV and suggest what to fill in. You check it before anything is saved.
+              Make a new CV step by step, and your profile fills in as you go. Or let us read the CV you have. You check it before anything is saved.
             </p>
-            <button
-              type="button"
-              onClick={() => setFilling(true)}
-              className="inline-flex h-[52px] items-center gap-2 rounded-md bg-[#17153B] px-6 text-body font-semibold text-[#FBF8F4] transition-colors duration-quick hover:bg-[#2E2B45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#17153B] focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
-            >
-              <FileText className="h-5 w-5" aria-hidden /> Start with my CV
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/me/cvs/new" className={INK_BUTTON}>
+                <FilePlus2 className="h-5 w-5" aria-hidden /> Make a new CV
+              </Link>
+              <button type="button" onClick={() => setFilling(true)} className={INK_BUTTON}>
+                <FileText className="h-5 w-5" aria-hidden /> Start with my CV
+              </button>
+            </div>
           </section>
         )}
         {p.fill && !filling && <FillNotice fill={p.fill} onOpen={() => setFilling(true)} />}
@@ -159,8 +168,8 @@ export default function Profile() {
           );
         })}
         <p className="max-w-prose text-caption text-muted-foreground">
-          {p.sharing.on ? "Anyone with your link can see what you chose to show." : "Only you can see your profile."} When you tailor a CV, AI can use your work, education, skills and
-          projects, without your name or contact details. It never sees the rest.
+          {p.sharing.on ? "Anyone with your link can see what you chose to show." : "Only you can see your profile."} When you tailor a CV or improve its wording, AI can use your summary, work,
+          education, skills and projects, without your name or contact details. It never sees the rest.
         </p>
         {(!isNew(p) || p.photo) && <ClearProfile store={store} />}
       </div>

@@ -35,6 +35,7 @@ HANDLERS: dict[str, Handler] = {
     coach.ASSESS: coach.assess,
     coach.TAILOR: coach.tailor,
     coach.FILL: coach.fill_profile,
+    coach.IMPROVE: coach.improve_wording,
     mail.CHECK: check_mail,
 }
 # Called once a job is given up on, to tell the user (e.g. mark the candidate failed).
@@ -44,6 +45,7 @@ ON_FAILURE: dict[str, FailureHook] = {
     coach.ASSESS: coach.fail_assessment,
     coach.TAILOR: coach.fail_tailor,
     coach.FILL: coach.fail_fill,
+    coach.IMPROVE: coach.fail_wording,
 }
 GENERIC_FAILURE = candidates.GENERIC_FAILURE
 

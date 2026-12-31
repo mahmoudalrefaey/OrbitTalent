@@ -72,6 +72,8 @@ function Year({ v, set }: FormProps) {
     </div>
   );
 }
+/** Said where people write in their own words. */
+export const LATER = "AI can improve the wording when you make a CV.";
 const Two = ({ children }: { children: ReactNode }) => <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
 
 export const KINDS: Record<ListKey, Kind> = {
@@ -113,7 +115,7 @@ export const KINDS: Record<ListKey, Kind> = {
           />
           I work here now
         </label>
-        <Details {...p} label="What you did" hint="One result per line reads best." />
+        <Details {...p} label="What did you do there?" hint={`Write it any way you like, one thing per line. ${LATER}`} />
       </>
     ),
   },
@@ -139,7 +141,7 @@ export const KINDS: Record<ListKey, Kind> = {
           <MonthPick label="To" ahead={8} value={say(p.v, "end")} onChange={(end) => p.set({ end })} error={p.errors.end} />
         </Two>
         <Text {...p} k="grade" label="Grade" />
-        <Details {...p} label="Details" />
+        <Details {...p} label="Anything to add?" hint="Such as your graduation project or an activity you took part in." />
       </>
     ),
   },
@@ -195,7 +197,7 @@ export const KINDS: Record<ListKey, Kind> = {
       <>
         <Text {...p} k="name" label="Project name" />
         <Text {...p} k="link" label="Link" placeholder="https://" maxLength={300} />
-        <Details {...p} label="What it is, and what you did" />
+        <Details {...p} label="What is it, and what did you do?" hint={`Write it any way you like. ${LATER}`} />
       </>
     ),
   },

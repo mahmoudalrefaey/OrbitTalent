@@ -20,6 +20,7 @@ from app.routers import (
     internal,
     me,
     me_coach,
+    me_cv_maker,
     me_profile,
     public_profile,
 )
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     for router in (
         health.router,
         me.router,
+        me_cv_maker.router,
         me_coach.router,
         me_profile.router,
         public_profile.router,

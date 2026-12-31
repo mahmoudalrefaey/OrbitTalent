@@ -15,6 +15,7 @@ def test_limits_match():
     assert shown == {
         "checks": s.quota_coach_assessments_per_month,
         "tailorings": s.quota_coach_tailorings_per_month,
+        "improvements": s.quota_cv_wordings_per_month,
         "cvs": s.coach_max_cvs,
         "sizeMB": s.upload_max_file_bytes // 1024 // 1024,
         "pages": s.pdf_max_pages,

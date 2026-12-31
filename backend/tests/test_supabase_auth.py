@@ -262,7 +262,7 @@ def test_an_inbox_with_an_account_is_refused_before_any_email(users, in_supabase
     for again in (f"{name}+hello@gmail.com", f"{name.replace('.', '')}@googlemail.com"):
         res = sign_up(again)
         assert res.status_code == 409, res.text
-        assert res.json()["msg"].startswith("This email is already in use.")
+        assert res.json()["msg"] == "This email is already in use."
         assert emails_to(again) == []
 
     # More letters are someone else's inbox. They are welcome, and get their link.
@@ -357,7 +357,7 @@ def test_an_account_cannot_move_to_an_inbox_that_has_one(users, in_supabase_db):
     session = users.sign_in(users.create("candidate"))
     res = update_me(session, email=taken.replace("@", "+1@"))
     assert res.status_code == 409, res.text
-    assert res.json()["message"].startswith("This email is already in use.")
+    assert res.json()["message"] == "This email is already in use."
     # Supabase emails before it saves, so our page asks the API first. That link does nothing.
     assert "new_email" not in update_me(session, data={}).json()
     free = new_address()

@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileText, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, FilePlus2, FileText, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
 import { api, type CV } from "@/api/client";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label, Skeleton } from "@/components/ui/misc";
-import { EmptyState, InlineAlert, PageHeader } from "@/components/feedback";
+import { InlineAlert, PageHeader } from "@/components/feedback";
 import { useToast } from "@/components/toast";
 import { pollEvery } from "@/lib/poll";
 import { cn, errorText } from "@/lib/utils";
 import { useCvUpload } from "./cv-upload";
+import { CvWays } from "./cv-ways";
 import { CVStatus, cvName, dateFmt, fileSize } from "./shared";
 
 export default function MyCVs() {
@@ -26,6 +27,7 @@ export default function MyCVs() {
     refetchInterval: (q) =>
       pollEvery("cvs", (q.state.data ?? []).some((c) => c.parse_status === "pending")),
   });
+  const empty = !isLoading && !isError && cvs.length === 0;
   const { data: usage } = useQuery({ queryKey: ["coach-usage"], queryFn: api.coachUsage });
 
   const remove = useMutation({
@@ -54,48 +56,64 @@ export default function MyCVs() {
     <div className="space-y-8">
       <PageHeader
         title="My CVs"
-        description="Upload your CV once, then check it against any job you're interested in. Only you can see your CVs."
+        description="Make a new CV or upload the one you have, then check it against any job you're interested in. Only you can see your CVs."
         actions={
           cvs.length > 0 && (
-            <Link to="/me/assess" className={buttonVariants()}>
-              Check my CV for a job
-            </Link>
+            <>
+              <Link to="/me/cvs/new" className={buttonVariants({ variant: "secondary" })}>
+                <FilePlus2 aria-hidden /> Make a CV
+              </Link>
+              <Link to="/me/assess" className={buttonVariants()}>
+                Check my CV for a job
+              </Link>
+            </>
           )
         }
       />
 
-      <Card className="space-y-4 p-5">
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <div className="space-y-1.5">
-            <Label htmlFor="cv-label">
-              Name it <span className="font-normal text-muted-foreground">(optional)</span>
-            </Label>
-            <Input
-              id="cv-label"
-              placeholder="e.g. Backend CV, 2026"
-              maxLength={120}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-            />
-          </div>
-          <div>
-            {upload.input}
-            <Button variant={cvs.length ? "secondary" : "default"} onClick={upload.pick} loading={upload.busy}>
-              <Upload aria-hidden /> Upload a CV
-            </Button>
-          </div>
+      {empty ? (
+        <div>
+          <CvWays upload={upload} />
+          {upload.error && (
+            <InlineAlert className="mt-4" tone="error" title="That file didn't upload">
+              {upload.error}
+            </InlineAlert>
+          )}
         </div>
-        <p className="text-caption text-muted-foreground">
-          PDF or Word (.docx), up to 5 MB. Your layout stays exactly as it is when we suggest changes.
-        </p>
-        {upload.error && (
-          <InlineAlert tone="error" title="That file didn't upload">
-            {upload.error}
-          </InlineAlert>
-        )}
-      </Card>
+      ) : (
+        <Card className="space-y-4 p-5">
+          <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="cv-label">
+                Name it <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
+              <Input
+                id="cv-label"
+                placeholder="e.g. Backend CV, 2026"
+                maxLength={120}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </div>
+            <div>
+              {upload.input}
+              <Button variant="secondary" onClick={upload.pick} loading={upload.busy}>
+                <Upload aria-hidden /> Upload a CV
+              </Button>
+            </div>
+          </div>
+          <p className="text-caption text-muted-foreground">
+            PDF or Word (.docx), up to 5 MB. Your layout stays exactly as it is when we suggest changes.
+          </p>
+          {upload.error && (
+            <InlineAlert tone="error" title="That file didn't upload">
+              {upload.error}
+            </InlineAlert>
+          )}
+        </Card>
+      )}
 
-      {usage && (
+      {usage && !empty && (
         <p className="text-caption text-muted-foreground">
           This month: {usage.assessments_used} of {usage.assessments_limit} free checks and{" "}
           {usage.tailorings_used} of {usage.tailorings_limit} tailorings used.
@@ -119,11 +137,7 @@ export default function MyCVs() {
           <Skeleton className="h-20" />
           <Skeleton className="h-20" />
         </div>
-      ) : cvs.length === 0 ? (
-        <EmptyState title="No CVs yet">
-          Upload your CV above to see how well it fits the jobs you want, and how to make it fit better.
-        </EmptyState>
-      ) : (
+      ) : empty ? null : (
         <ul className="space-y-3" aria-label="Your CVs">
           {cvs.map((cv) => (
             <CVRow
@@ -209,6 +223,15 @@ function CVRow({
           {cv.parse_status === "parsed" && (
             <Link to={`/me/assess?cv=${cv.id}`} className={cn(buttonVariants({ size: "sm" }))}>
               Check for a job
+            </Link>
+          )}
+          {cv.made && !cv.derived_from_id && (
+            <Link
+              to={`/me/cvs/new?from=${cv.id}`}
+              aria-label={`Make a new version of ${cvName(cv)}`}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              Make a new version
             </Link>
           )}
           {cv.parse_status === "failed" && (

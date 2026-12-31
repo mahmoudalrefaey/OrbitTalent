@@ -57,6 +57,14 @@ jobs:
             --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
             --label "org.opencontainers.image.revision=${{ github.sha }}" \
             -t "$image:${{ github.sha }}" -t "$image:main" backend
+      # CVs are made with this image's own LaTeX and fonts, so it's the one to test. Every design,
+      # in both languages, is made and read back before the image can be published.
+      - name: Make real CVs
+        run: |
+          image="${IMAGE,,}"
+          docker run --rm --user root -e TEST_DATABASE_URL=none -v "$PWD/backend/tests:/app/tests:ro" \
+            "$image:${{ github.sha }}" sh -c \
+            'xelatex --version && uv sync --frozen && .venv/bin/python -m pytest -W error -p no:cacheprovider tests/test_cv_maker_pdf.py'
       - name: Publish
         if: env.PUBLISH == 'true'
         run: |

@@ -35,6 +35,7 @@ const Start = lazy(() => import("@/pages/coach/Start"));
 const WelcomeTour = lazy(() => import("@/pages/coach/WelcomeTour"));
 const CoachHome = lazy(() => import("@/pages/coach/Home"));
 const MyCVs = lazy(() => import("@/pages/coach/MyCVs"));
+const CvMaker = lazy(() => import("@/pages/coach/CvMaker"));
 const NewAssessment = lazy(() => import("@/pages/coach/NewAssessment"));
 const Assessments = lazy(() => import("@/pages/coach/Assessments"));
 const AssessmentResult = lazy(() => import("@/pages/coach/AssessmentResult"));
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/me" element={<CoachLayout />}>
           <Route index element={<CoachHome />} />
           <Route path="cvs" element={<MyCVs />} />
+          <Route path="cvs/new" element={<CvMaker />} />
           <Route path="assess" element={<NewAssessment />} />
           <Route path="assessments" element={<Assessments />} />
           <Route path="assessments/:assessmentId" element={<AssessmentResult />} />
