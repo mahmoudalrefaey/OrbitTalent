@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_PORT as PORT, GOOGLE_CLIENT_ID, SUPABASE_URL } from "./e2e/support/env";
+import { E2E_PORT as PORT, GOOGLE_CLIENT_ID, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./e2e/support/env";
 
 /**
  * End-to-end tests run the production build in a real browser. Supabase auth and the
@@ -38,6 +38,7 @@ export default defineConfig({
       VITE_SUPABASE_PUBLISHABLE_KEY: "e2e-publishable-key",
       VITE_API_URL: "",
       VITE_GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
+      VITE_TURNSTILE_SITE_KEY: TURNSTILE_SITE_KEY,
     },
   },
 });

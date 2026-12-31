@@ -262,6 +262,9 @@ export const api = {
     const { blob: b } = await blob("/me/export");
     saveBlob(b, "orbit-talent-data.zip");
   },
+  /** Fails with the reason when their email can't be changed to this one. */
+  checkNewEmail: (email: string) =>
+    req<void>("/me/email-check", { method: "POST", body: json({ email }) }),
   chooseAccountType: (choice: AccountChoice) =>
     req<{ account_type: AccountType; refresh_session: boolean }>("/me/account-type", {
       method: "POST",

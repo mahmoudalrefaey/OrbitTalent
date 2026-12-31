@@ -31,6 +31,11 @@ describe("the privacy page", () => {
     expect(outline("/privacy?lang=ar")).toEqual(english);
   });
 
+  // e2e/privacy.spec.ts checks the opposite: that build has the check switched on.
+  it.each(["/privacy", "/privacy?lang=ar"])("%s doesn't mention the human check while it's off", (url) => {
+    expect(show(url).article).not.toHaveTextContent(/checks? that you're a person|أنك إنسان/);
+  });
+
   it.each(["/privacy", "/privacy?lang=ar"])("%s says how to reach us, names no supplier, and sends nobody to a regulator", (url) => {
     const { article } = show(url);
     expect(article).toHaveTextContent("hello@orbit-talent.com");

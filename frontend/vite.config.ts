@@ -12,7 +12,9 @@ const BUILT = "static";
 /** Writes dist/_headers (Cloudflare Pages) with a CSP built from this build's own inline
  *  scripts and the Supabase and API origins it talks to (audit SEC-11). Google's sign-in
  *  addresses are added only when the build has a client ID:
- *  https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy */
+ *  https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy
+ *  and Cloudflare's "are you human?" check only when it has a site key:
+ *  https://developers.cloudflare.com/turnstile/reference/content-security-policy/ */
 function securityHeaders(env: Record<string, string>): Plugin {
   return {
     name: "orbittalent-security-headers",
@@ -30,14 +32,16 @@ function securityHeaders(env: Record<string, string>): Plugin {
         .filter(Boolean)
         .map((u) => new URL(u).origin);
       const google = env.VITE_GOOGLE_CLIENT_ID ? "https://accounts.google.com/gsi/" : "";
+      const human = env.VITE_TURNSTILE_SITE_KEY ? "https://challenges.cloudflare.com" : "";
+      const frames = [google, human].filter(Boolean);
       const csp = [
         "default-src 'self'",
-        `script-src 'self' ${[...hashes, google && `${google}client`].join(" ")}`.trim(),
+        `script-src 'self' ${[...hashes, google && `${google}client`, human].filter(Boolean).join(" ")}`.trim(),
         `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com ${google && `${google}style`}`.trim(),
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: blob:",
         `connect-src 'self' ${[...origins, google].join(" ")}`.trim(),
-        ...(google ? [`frame-src ${google}`] : []),
+        ...(frames.length ? [`frame-src ${frames.join(" ")}`] : []),
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
