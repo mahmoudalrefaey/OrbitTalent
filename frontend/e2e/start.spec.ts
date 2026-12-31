@@ -183,7 +183,7 @@ test("nobody is trapped: sign out, the privacy page and deleting the account all
   await page.getByRole("button", { name: "Back to the questions" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/signin");
-  expect(backend.signOuts).toEqual(["local"]);
+  await expect.poll(() => backend.signOuts).toEqual(["local"]);
 });
 
 // ------------------------------------------------------------------ the welcome and Home

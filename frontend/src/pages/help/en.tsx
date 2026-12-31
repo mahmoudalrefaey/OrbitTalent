@@ -117,7 +117,7 @@ export const en: HelpText = {
           q: "The confirmation email didn't arrive",
           a: [
             "Look in your spam folder first, and check that the address is right. The link works for one hour.",
-            <>To get a new one, <To to="/signin">sign in</To> with your email and password. We&apos;ll offer to send it again.</>,
+            <>To get a new one, <To to="/signup">sign up</To> again with the same address.</>,
           ],
         },
         {
@@ -143,7 +143,7 @@ export const en: HelpText = {
           q: "How do I delete my account?",
           a: [
             <>Open <ToSetting id="delete">Settings, Delete account</ToSetting>. We email you a code to make sure it&apos;s you. Everything is then deleted, and we can&apos;t bring it back.</>,
-            "You can't join again with the same email for 7 days.",
+            "You can't join again with the same email for 7 days. The same goes for an old address after you change your email.",
           ],
         },
       ],

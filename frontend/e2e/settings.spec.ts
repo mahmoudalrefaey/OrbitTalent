@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { JOB_SEEKER, PASSWORD, RECRUITER, expect, newcomer, test } from "./support/backend";
+import { JOB_SEEKER, PASSWORD, RECRUITER, expect, test } from "./support/backend";
 
 const NEW = "a-new-Password-2";
 const save = (page: Page) => page.getByRole("button", { name: "Save changes" });
@@ -152,25 +152,3 @@ test("the old Account address still works", async ({ page, signIn }) => {
   await expect(page).toHaveURL("/me/settings");
 });
 
-test("hiring sign-up saves the company and role, unless they're skipped", async ({ page, backend }) => {
-  const person = newcomer();
-  const stepTwo = async () => {
-    await page.goto("/signup");
-    await page.getByLabel("Name", { exact: true }).fill("Nour");
-    await page.getByLabel("Email").fill(person.email);
-    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByLabel("Company").fill(" Acme ");
-    await page.getByLabel("Your role").fill("Recruiter");
-  };
-  await stepTwo();
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await stepTwo();
-  await page.getByRole("button", { name: "Skip for now" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  expect(backend.signUps.map((s) => s.data)).toEqual([
-    { name: "Nour", account_type: "hr", company: "Acme", job_title: "Recruiter" },
-    { name: "Nour", account_type: "hr" },
-  ]);
-});

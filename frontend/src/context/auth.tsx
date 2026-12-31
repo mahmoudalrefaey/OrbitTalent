@@ -12,8 +12,10 @@ import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { api, setDeletedHandler, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
+import { humanToken } from "@/lib/human";
 import type { AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
+import { dayAndTime } from "@/lib/when";
 
 /** The signed-in person, as the app shows them. */
 export interface User {
@@ -24,6 +26,11 @@ export interface User {
   job_title: string;
   account_type: AccountType | null;
   needs_account_type: boolean;
+  /** Joined by email and hasn't chosen a password yet. */
+  needs_password: boolean;
+  /** The side picked on the sign-up form. Anyone could have filled that in, so it's only a
+   * suggestion: they choose for themselves once their email is confirmed. */
+  picked_side: AccountType | null;
   /** A job seeker who hasn't finished step 2 of joining. */
   needs_about_you: boolean;
   /** A job seeker who has seen the welcome. */
@@ -32,6 +39,15 @@ export interface User {
   workspace: Me["workspace"];
   /** Signs in with Google and has no Orbit Talent password. */
   google_only: boolean;
+}
+
+/** What someone who joins by email fills in after confirming it. */
+export interface JoinDetails {
+  name: string;
+  /** Left out when they already have one. */
+  password?: string;
+  company: string;
+  job_title: string;
 }
 
 /** rejoinFrom: when they can join again with the same email, if the API said. */
@@ -45,14 +61,12 @@ interface AuthCtx {
   deleted: Deleted | null;
   loading: boolean; // true while the session is being restored
   login: (email: string, password: string) => Promise<User>;
-  /** Returns needsConfirmation=true when the person must click the link in their email first. */
-  register: (
-    email: string,
-    password: string,
-    name: string,
-    choice: AccountChoice,
-    work?: { company: string; job_title: string }
-  ) => Promise<{ needsConfirmation: boolean }>;
+  /** Emails a link to someone new. Everything else is asked once they've opened it. */
+  register: (email: string, side: AccountType) => Promise<void>;
+  /** Uses up the link in that email and signs the person in. */
+  confirmEmail: (tokenHash: string) => Promise<User | null>;
+  /** The last step of joining by email. */
+  finishJoining: (details: JoinDetails, choice: AccountChoice) => Promise<User>;
   /** Signs in with Google's answer and the one-time code it was asked with. A new person who
    * already chose a side (on the sign-up page) gets it saved before anything else happens;
    * without one, they still need to choose. */
@@ -101,12 +115,16 @@ export function homeFor(user: User | null): string {
 export function authMessage(err: unknown): string {
   const code = (err as { code?: string } | null)?.code;
   const msg = err instanceof Error ? err.message : String(err ?? "");
+  const inbox = inboxMessage(err);
+  if (inbox) return inbox;
   if (code === "invalid_credentials" || /invalid login credentials/i.test(msg))
     return "That email and password don't match. Check them and try again.";
   if (code === "email_not_confirmed" || /email not confirmed/i.test(msg))
     return "Confirm your email first: open the link we sent you, then sign in.";
   if (code === "user_already_exists" || /already registered/i.test(msg))
     return "This email is already in use.";
+  if (code === "captcha_failed")
+    return "We couldn't check that you're human. Reload the page and try again.";
   if (code === "over_email_send_rate_limit" || /rate limit/i.test(msg))
     return "Too many attempts. Wait a minute and try again.";
   if (code === "weak_password") return "Choose a stronger password (at least 8 characters).";
@@ -121,10 +139,29 @@ export function authMessage(err: unknown): string {
   return msg || "Something went wrong. Please try again.";
 }
 
+/** Our database's own reason for refusing an address (migration 0014), such as an inbox that
+ * already has an account. Supabase passes it on with a 409. Null for any other error. */
+export function inboxMessage(err: unknown): string | null {
+  const { status, code, message } = (err ?? {}) as { status?: number; code?: string; message?: string };
+  if (status !== 409 || code === "conflict" || !message) return null;
+  return message.replace(/\d{4}-\d\d-\d\dT[\d:]+Z/, dayAndTime);
+}
+
 /** An Error in Orbit Talent's voice that keeps Supabase's error code for the page to branch on. */
 function authError(err: { code?: string } & Error): Error & { code?: string } {
-  return Object.assign(new Error(authMessage(err)), { code: err.code });
+  return Object.assign(new Error(authMessage(err)), { code: inboxMessage(err) ? "email_refused" : err.code });
 }
+
+/** True when the problem is the address itself, not the connection or the time. */
+export function isEmailRefused(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code ?? "";
+  return ["email_refused", "user_already_exists", "email_address_invalid"].includes(code);
+}
+
+/** Supabase asks for a password with every sign-up. Nobody is told this one, and our database
+ * drops it when the email is confirmed. */
+const unusedPassword = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** True when sign-in failed only because the email address isn't confirmed yet. */
 export function isUnconfirmed(err: unknown): boolean {
@@ -137,6 +174,7 @@ const emailChangeRedirect = () => `${window.location.origin}/auth/email-change`;
 
 function toUser(me: Me, session: Session): User {
   const providers: unknown = session.user.app_metadata?.providers;
+  const picked: unknown = session.user.user_metadata?.account_type;
   return {
     id: me.user_id,
     email: me.email ?? session.user.email ?? "",
@@ -144,6 +182,8 @@ function toUser(me: Me, session: Session): User {
     job_title: me.job_title,
     account_type: me.account_type,
     needs_account_type: me.needs_account_type,
+    needs_password: me.needs_password,
+    picked_side: picked === "hr" || picked === "candidate" ? picked : null,
     needs_about_you: me.needs_about_you,
     welcomed: me.welcomed,
     guide_hidden: me.guide_hidden,
@@ -158,8 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [deleted, setDeleted] = useState<Deleted | null>(null);
   const nav = useNavigate();
   const qc = useQueryClient();
-  // While signInWithGoogle saves a new person's side, the "signed in" event must not show them
-  // as someone who still has to choose.
+  // While a new person's side is being saved, the events of Supabase's own calls must not show
+  // them as someone who still has to choose.
   const settling = useRef(false);
 
   // Someone else may sign in on this tab next: forget what was loaded for this person.
@@ -193,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // profile load is deferred to the next tick.
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") setUser(null);
-      else if (settling.current) return; // signInWithGoogle loads the account itself
+      else if (settling.current) return; // whoever is saving loads the account itself
       else if (event === "SIGNED_IN" || event === "USER_UPDATED")
         setTimeout(() => active && load(session), 0);
     });
@@ -209,7 +249,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+        options: { captchaToken: await humanToken() },
+      });
       if (error) throw authError(error);
       const u = await load(data.session);
       if (!u) throw new Error("We couldn't load your account. Please try again.");
@@ -218,41 +262,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [load]
   );
 
-  const register = useCallback(
-    async (email: string, password: string, name: string, choice: AccountChoice, work?: { company: string; job_title: string }) => {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          // A database trigger copies account_type and cv_consent into app_metadata at signup.
-          // The API reads the name, company and role from the token on the first visit.
-          data: { name, ...choice, ...work },
-          emailRedirectTo: confirmRedirect(),
-        },
-      });
-      if (error) throw new Error(authMessage(error));
-      // With email confirmation on, Supabase returns no session (and, for an address that's
-      // already registered, a user with no identities).
-      if (data.user && data.user.identities?.length === 0)
-        throw new Error(authMessage({ code: "user_already_exists" }));
-      if (!data.session) return { needsConfirmation: true };
-      await load(data.session);
-      return { needsConfirmation: false };
-    },
-    [load]
-  );
+  const register = useCallback(async (email: string, side: AccountType) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password: unusedPassword(),
+      options: {
+        data: { account_type: side },
+        emailRedirectTo: confirmRedirect(),
+        captchaToken: await humanToken(),
+      },
+    });
+    if (error) throw authError(error);
+    // For an address that's already registered, Supabase can answer with a user without identities.
+    if (data.user?.identities?.length === 0)
+      throw authError(Object.assign(new Error(), { code: "user_already_exists" }));
+  }, []);
 
   const resendConfirmation = useCallback(async (email: string) => {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: confirmRedirect() },
+      options: { emailRedirectTo: confirmRedirect(), captchaToken: await humanToken() },
     });
     if (error) throw authError(error);
   }, []);
 
   const requestPasswordReset = useCallback(async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: resetRedirect() });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: resetRedirect(),
+      captchaToken: await humanToken(),
+    });
     if (error) throw authError(error);
   }, []);
 
@@ -262,6 +301,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const changeEmail = useCallback(async (newEmail: string) => {
+    // Supabase would refuse it too, but only after emailing that address.
+    await api.checkNewEmail(newEmail);
     const { error } = await supabase.auth.updateUser(
       { email: newEmail },
       { emailRedirectTo: emailChangeRedirect() }
@@ -324,6 +365,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [load]
   );
 
+  const confirmEmail = useCallback(
+    async (tokenHash: string) => {
+      const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+      if (error) throw authError(error);
+      return load(data.session);
+    },
+    [load]
+  );
+
+  const finishJoining = useCallback(
+    async ({ password, ...said }: JoinDetails, choice: AccountChoice) => {
+      settling.current = true;
+      try {
+        // The API reads these from the token on the first visit. Every one is sent, also when
+        // it's empty, to replace whatever came with the sign-up.
+        const data = {
+          name: said.name,
+          company: (choice.account_type === "hr" && said.company) || null,
+          job_title: (choice.account_type === "hr" && said.job_title) || null,
+        };
+        const { error } = await supabase.auth.updateUser({ password, data });
+        // Trying again after the next step failed: the password was saved the first time.
+        if (error?.code === "same_password") {
+          const { error: again } = await supabase.auth.updateUser({ data });
+          if (again) throw authError(again);
+        } else if (error) throw authError(error);
+        return await chooseAccountType(choice);
+      } finally {
+        settling.current = false;
+      }
+    },
+    [chooseAccountType]
+  );
+
   const signInWithGoogle = useCallback(
     async (credential: string, code: string, choice?: AccountChoice) => {
       settling.current = true;
@@ -335,7 +410,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         if (error) {
           console.error("Google sign-in was refused", error);
-          throw new Error("Google sign-in didn't work. Try again, or use your email.");
+          throw new Error(
+            inboxMessage(error) ?? "Google sign-in didn't work. Try again, or use your email."
+          );
         }
         const isNew = (await api.me()).needs_account_type;
         if (isNew && choice) return { user: await chooseAccountType(choice), isNew };
@@ -375,6 +452,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      confirmEmail,
+      finishJoining,
       signInWithGoogle,
       resendConfirmation,
       requestPasswordReset,
@@ -395,6 +474,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      confirmEmail,
+      finishJoining,
       signInWithGoogle,
       resendConfirmation,
       requestPasswordReset,

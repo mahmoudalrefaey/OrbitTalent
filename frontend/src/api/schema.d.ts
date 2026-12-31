@@ -173,6 +173,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/email-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Email
+         * @description 409 if their email can't be changed to this one. Changing it is between them and Supabase.
+         */
+        post: operations["check_email_api_me_email_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/account": {
         parameters: {
             query?: never;
@@ -2679,6 +2699,11 @@ export interface components {
             /** Needs Account Type */
             needs_account_type: boolean;
             /**
+             * Needs Password
+             * @default false
+             */
+            needs_password: boolean;
+            /**
              * Needs About You
              * @default false
              */
@@ -2721,6 +2746,11 @@ export interface components {
              * @default false
              */
             guide_hidden: boolean;
+        };
+        /** NewEmailIn */
+        NewEmailIn: {
+            /** Email */
+            email: string;
         };
         /** Overview */
         Overview: {
@@ -4184,6 +4214,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountTypeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_email_api_me_email_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

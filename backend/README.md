@@ -48,6 +48,7 @@ are set, and are skipped otherwise:
 ```sh
 export OT_IT_SUPABASE_URL=http://127.0.0.1:54321
 export OT_IT_SUPABASE_PUBLISHABLE_KEY=...   # PUBLISHABLE_KEY from `npx supabase status`
+# The database has to be migrated, with `load-temp-mail` run, and CAPTCHA protection off.
 export OT_IT_SUPABASE_SECRET_KEY=...        # SECRET_KEY from `npx supabase status`
 uv run pytest -m supabase
 ```
@@ -247,18 +248,35 @@ otherwise the answer is 403. The website asks Supabase to email the code, exchan
 a session, and uses that session for this one call only.
 
 The same person can't join again for 7 days, so deleting never resets the free limits.
-`deleted_accounts` keeps an HMAC of the email and of the user id (keyed with the Supabase secret
-key, so changing that key ends the waits early); the worker removes them when the 7 days are
-over. Until then the API answers 410 with `X-Rejoin-From` instead of creating a profile. That
-also stops a second device, whose token stays valid for up to an hour, from bringing the account
-back.
+`deleted_accounts` keeps a keyed hash of the inbox and one of the user id; the worker removes them
+when the 7 days are over. An address someone changed away from waits in the same way. Until then
+the API answers 410 with `X-Rejoin-From` instead of creating a profile. That also stops a second
+device, whose token stays valid for up to an hour, from bringing the account back.
+
+## Joining
+
+Migration 0014 holds the rules, because Supabase creates accounts before this API hears of them.
+
+- **One account per inbox.** `ot_private.email_key` decides which addresses are the same inbox.
+  Accounts are looked up in Supabase's own `auth.users`, never in `profiles`: someone who
+  confirmed their email and didn't choose a side has an account and no profile. Supabase asks
+  before it creates an account (`before_user_created`) and a trigger covers changing the email.
+  The API checks again when a profile is made.
+- **Nothing typed before the email is confirmed is trusted**, because anyone can type someone
+  else's address. The password sent with a sign-up is dropped when the email is confirmed. The
+  website then asks for the name, password, side and agreement (`needs_password` in `/api/me`).
+- **Temporary email addresses are refused.** `app/data/temp_mail_domains.txt` is the blocklist of
+  <https://github.com/disposable-email-domains/disposable-email-domains> (public domain, copied on
+  2026-12-31). To update it, replace the file with a newer `disposable_email_blocklist.conf`,
+  run the tests, which check that no real provider is on it, and run
+  `uv run python -m app.cli load-temp-mail`.
 
 ## How access works
 
 - The browser signs in with Supabase Auth and sends `Authorization: Bearer <access token>`.
 - The API verifies the token against the project's published signing keys (asymmetric only).
 - `app_metadata.account_type` (`hr` or `candidate`) decides which half of the API a user may
-  call. It is set once: at signup by a database trigger, or later via `POST /api/me/account-type`.
+  call. It is set once, by `POST /api/me/account-type`, after the person's email is confirmed.
 - A job seeker's agreement to how their CV is used comes with that choice: the date of the
   privacy notice they saw (`cv_consent`) and the server's own time, saved in `profiles`. A new
   job seeker can't get an account type through the API without it.

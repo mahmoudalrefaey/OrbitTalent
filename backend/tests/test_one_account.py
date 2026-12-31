@@ -216,7 +216,9 @@ def test_another_spelling_waits_too_after_deleting(client, first, second):
         s.execute(text("DELETE FROM auth.users"))
     # The website turns the time into the person's own; it has to be one it can read.
     when = datetime.fromisoformat(refused(second).split(" again from ")[1].rstrip("."))
-    assert timedelta(days=6, hours=23) < when - datetime.now(UTC) <= timedelta(days=7)
+    # The database's clock and this one can differ a little.
+    left = when - datetime.now(UTC)
+    assert timedelta(days=6, hours=23) < left < timedelta(days=7, minutes=1)
 
     move_block(-timedelta(days=7))
     assert sign_up(second) == {}

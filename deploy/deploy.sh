@@ -3,8 +3,9 @@
 #
 #   deploy/deploy.sh backend [TAG]   run the newest published API image, or one commit SHA
 #   deploy/deploy.sh frontend        build the website and upload it to Cloudflare Pages
-#   deploy/deploy.sh db              migrate the database, ensure the CV bucket, point the
-#                                    database's worker wake-ups at the API
+#   deploy/deploy.sh db              migrate the database, load the list of temporary email
+#                                    domains, ensure the CV bucket, point the database's
+#                                    worker wake-ups at the API
 #   deploy/deploy.sh vars            copy deploy/railway.env into the Railway service
 #   deploy/deploy.sh check           health, CORS and website smoke checks
 #
@@ -57,10 +58,11 @@ cmd_frontend() {
   load_env
   (
     cd "$ROOT/frontend"
-    # GOOGLE_CLIENT_ID is always passed on, also when empty, so a local .env can't switch it on.
+    # These two are always passed on, also when empty, so a local .env can't switch them on.
     VITE_API_URL="$API_URL" VITE_SUPABASE_URL="$SUPABASE_URL" \
       VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
-      VITE_GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}" npm run build
+      VITE_GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}" \
+      VITE_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}" npm run build
     wrangler pages deploy dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
   )
 }
@@ -70,6 +72,7 @@ cmd_db() {
   (
     cd "$ROOT/backend"
     uv run alembic upgrade head
+    uv run python -m app.cli load-temp-mail
     uv run python -m app.cli setup-storage
     uv run python -m app.cli configure-worker --url "$API_URL/internal/worker"
   )
@@ -123,5 +126,5 @@ case "${1:-}" in
   db) cmd_db ;;
   vars) cmd_vars ;;
   check) cmd_check ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -1,5 +1,4 @@
-import { JOB_SEEKER, expect, newcomer, test } from "./support/backend";
-import { PRIVACY_VERSION } from "../src/lib/privacy";
+import { JOB_SEEKER, expect, invited, newcomer, openLink, test } from "./support/backend";
 import { seriousA11yProblems } from "./support/a11y";
 
 const AGREEMENT = /^I'm 18 or older and agree to the privacy policy[^,]*$/;
@@ -43,10 +42,11 @@ test.describe("the privacy page", () => {
 
 const top = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!.y;
 
-test("privacy stays at the bottom of sign-up and sign-in", async ({ page, backend: _ }) => {
-  await page.goto("/signup?as=candidate");
+test("privacy stays at the bottom of sign-up and sign-in", async ({ page, backend }) => {
+  backend.link = invited();
+  await openLink(page);
   const box = page.getByRole("checkbox", { name: AGREEMENT });
-  expect(await top(box)).toBeGreaterThan(await top(page.getByLabel("Password", { exact: true })));
+  expect(await top(box)).toBeGreaterThan(await top(page.getByLabel("Choose a password")));
   expect(await top(box)).toBeLessThan(await top(page.getByRole("button", { name: "Create account" })));
   // The link opens the policy in a new tab and doesn't tick the box.
   const policy = page.waitForEvent("popup");
@@ -54,6 +54,8 @@ test("privacy stays at the bottom of sign-up and sign-in", async ({ page, backen
   await expect(await policy).toHaveURL("/privacy");
   await expect(box).not.toBeChecked();
 
+  backend.signedIn = null;
+  await page.evaluate(() => localStorage.clear());
   for (const [path, last] of [["/signup", "Sign in"], ["/signin", "Sign up"]] as const) {
     await page.goto(path);
     const link = page.locator('a[href="/privacy"]');
@@ -63,71 +65,6 @@ test("privacy stays at the bottom of sign-up and sign-in", async ({ page, backen
 });
 
 test.describe("agreeing to how a CV is used", () => {
-  async function fillIn(page: import("@playwright/test").Page) {
-    await page.getByLabel("Name").fill("  Nour Test ");
-    await page.getByLabel("Email").fill("nour@example.com");
-    await page.getByLabel("Password", { exact: true }).fill("a-good-long-password");
-  }
-
-  test("a job hunter has to tick the box, and the date of the notice is sent", async ({ page, backend }) => {
-    await page.goto("/signup?as=candidate");
-    const box = page.getByRole("checkbox", { name: AGREEMENT });
-    await expect(box).not.toBeChecked();
-    await fillIn(page);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByText("Tick this box to continue.")).toBeVisible();
-    await expect(box).toBeFocused();
-    expect(backend.signUps).toEqual([]);
-
-    await box.check();
-    await expect(page.getByText("Tick this box to continue.")).toHaveCount(0);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-    expect(backend.signUps).toEqual([
-      { email: "nour@example.com", data: { name: "Nour Test", account_type: "candidate", cv_consent: PRIVACY_VERSION } },
-    ]);
-  });
-
-  test("a hiring team isn't asked, also after trying the other side", async ({ page, backend }) => {
-    await page.goto("/signup?as=candidate");
-    await page.getByRole("checkbox", { name: AGREEMENT }).check();
-    await page.getByRole("radio", { name: /I'm hiring/ }).check({ force: true });
-    await expect(page.getByRole("checkbox")).toHaveCount(0);
-    await fillIn(page);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByRole("button", { name: "Skip for now" }).click();
-    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-    expect(backend.signUps).toEqual([{ email: "nour@example.com", data: { name: "Nour Test", account_type: "hr" } }]);
-  });
-
-  for (const [side, path, go] of [["job hunter", "/signup?as=candidate", "Create account"], ["hiring team", "/signup", "Continue"]] as const) {
-    test(`a ${side} has to give their name`, async ({ page, backend }) => {
-      await page.goto(path);
-      await expect(page.getByText("(optional)")).toHaveCount(0);
-      await fillIn(page);
-      const next = page.getByRole("button", { name: go, exact: true });
-      await expect(next).toBeEnabled();
-      await page.getByLabel("Name").fill("   ");
-      await page.getByLabel("Name").blur();
-      await expect(page.getByText("Name is required")).toBeVisible();
-      await expect(next).toBeDisabled();
-      expect(backend.signUps).toEqual([]);
-    });
-  }
-
-  test("someone without Google who still has to choose a side ticks the box", async ({ page, signIn, backend }) => {
-    backend.accounts = [{ ...newcomer(), providers: ["email"] }];
-    await signIn(backend.accounts[0]);
-    const hunting = page.getByRole("button", { name: "Continue as a job hunter" });
-    await hunting.click();
-    await expect(page.getByText("Tick this box to continue.")).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([]);
-    await page.getByRole("checkbox", { name: AGREEMENT }).check();
-    await hunting.click();
-    await expect(page.getByRole("heading", { name: "Nice to meet you, Nour" })).toBeVisible();
-    expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: PRIVACY_VERSION }]);
-  });
-
   for (const size of ["", " @mobile"]) {
     test(`choosing a side after signing in has no serious accessibility problems${size}`, async ({ page, signIn, backend }) => {
       backend.accounts = [newcomer()];
