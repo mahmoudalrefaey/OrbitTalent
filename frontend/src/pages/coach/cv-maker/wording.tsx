@@ -169,19 +169,25 @@ function Ask({ w, fresh, again, loading, onAsk, show }: { w: Words; fresh: numbe
 /** Only for someone with their own website. They can change their mind here at any time. */
 function Website({ agreed, show, className }: { agreed: boolean | null; show: (w: Words) => Promise<void>; className?: string }) {
   const toast = useToast();
+  // Shown from the click on, until the answer is here.
+  const [picked, setPicked] = useState<boolean | null>(null);
   const site = useMutation({
     mutationFn: api.letAiSeeWebsite,
     onSuccess: show,
     onError: (e) => toast({ tone: "error", message: errorText(e) }),
+    onSettled: () => setPicked(null),
   });
   if (agreed === null) return null;
   return (
     <label className={cn("flex max-w-prose cursor-pointer items-start gap-3 text-body text-foreground", className)}>
       <input
         type="checkbox"
-        checked={site.isPending ? site.variables : agreed}
+        checked={picked ?? agreed}
         disabled={site.isPending}
-        onChange={(e) => site.mutate(e.target.checked)}
+        onChange={(e) => {
+          setPicked(e.target.checked);
+          site.mutate(e.target.checked);
+        }}
         className="mt-0.5 h-5 w-5 shrink-0 accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       />
       <span>
@@ -213,6 +219,8 @@ function Part({
   const id = useId();
   const toast = useToast();
   const [draft, setDraft] = useState<string | null>(null);
+  // Shown from the click on, until the answer is here.
+  const [picked, setPicked] = useState<boolean | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const isOpen = draft !== null;
   useEffect(() => {
@@ -229,8 +237,13 @@ function Part({
       setDraft(null);
     },
     onError: (e) => toast({ tone: "error", message: errorText(e) }),
+    onSettled: () => setPicked(null),
   });
-  const own = choose.isPending ? choose.variables.own : p.own;
+  const own = picked ?? p.own;
+  function pick(mine: boolean) {
+    setPicked(mine);
+    choose.mutate({ own: mine, text: p.text });
+  }
   const kind = KIND[p.id.split(":")[0]] ?? "";
   const improved = p.text || p.improved;
 
@@ -284,13 +297,13 @@ function Part({
         <fieldset disabled={choose.isPending}>
           <legend className="sr-only">Which words go on your CV?</legend>
           <div className="mt-2 grid gap-3 lg:grid-cols-2">
-            <Version name={id} label="Your own words" on={own} text={p.original} onPick={() => choose.mutate({ own: true, text: p.text })} />
+            <Version name={id} label="Your own words" on={own} text={p.original} onPick={() => pick(true)} />
             <Version
               name={id}
               label={p.text ? "Improved, with your changes" : "Improved wording"}
               on={!own}
               text={improved}
-              onPick={() => choose.mutate({ own: false, text: p.text })}
+              onPick={() => pick(false)}
             />
           </div>
           <div className="mt-2 flex flex-wrap gap-x-2">
