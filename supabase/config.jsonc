@@ -277,9 +277,9 @@
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the links and codes we email expire (5 minutes). The website, the
-      // emails and the sign-up check (migration 0015) say the same, and so must the dashboard.
-      "otp_expiry": 300,
+      // Number of seconds before the links and codes we email expire (15 minutes). The website, the
+      // emails and the sign-up check (migration 0016) say the same, and so must the dashboard.
+      "otp_expiry": 900,
 
       // Use a production-ready SMTP server
       // "smtp": {

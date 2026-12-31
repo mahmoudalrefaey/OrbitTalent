@@ -83,7 +83,7 @@ export default function ResetPassword() {
       <AuthShell title="That link didn't work">
         <div className="space-y-4">
           <InlineAlert tone="error" title="This reset link can't be used">
-            {urlProblem || "It has expired or was already used."} Reset links work once, for 5 minutes.
+            {urlProblem || "It has expired or was already used."} Reset links work once, for 15 minutes.
           </InlineAlert>
           <Link to="/forgot-password" className="text-sm font-medium text-link underline-offset-4 hover:underline">
             Send a new reset link
