@@ -112,7 +112,7 @@ def test_another_spelling_of_the_same_inbox_is_refused_before_any_email(client, 
     # They confirmed their email and never came back: no side, so nothing of ours knows them.
     account(first)
     assert profiles() == 0
-    assert refused(second).startswith(IN_USE)
+    assert refused(second) == IN_USE
 
 
 @pytest.mark.parametrize(("first", "second"), DIFFERENT)
@@ -322,7 +322,7 @@ def test_an_account_cannot_move_to_an_inbox_that_has_one(client, first, second):
         change_email(uid, second)
     # Supabase answers "PT" and a number with that status, and passes our words on.
     assert e.value.orig.sqlstate == "PT409"
-    assert e.value.orig.diag.message_primary.startswith(IN_USE)
+    assert e.value.orig.diag.message_primary == IN_USE
     # The website asks before that, so that nothing is emailed.
     asked = ask(client, uid, second)
     assert (asked.status_code, asked.json()["detail"]) == (409, e.value.orig.diag.message_primary)

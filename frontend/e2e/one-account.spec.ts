@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { JOB_SEEKER, expect, invited, openLink, test } from "./support/backend";
 
-const IN_USE = 'This email is already in use. Adding "+" or dots doesn\'t make it a new address.';
+const IN_USE = "This email is already in use.";
 const WAIT =
   "This email was used for an Orbit Talent account until recently. You can join with it again from 2027-01-07T12:30:00Z.";
 const LINK_SENT = "We already sent a link to this inbox. Open it to finish signing up, or try again in 15 minutes.";

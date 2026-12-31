@@ -32,7 +32,7 @@ from app.services.worker_deps import WorkerDeps
 REJOIN_AFTER = timedelta(days=7)
 FORGET_DELETED = "forget_deleted_accounts"
 # The sign-up form gets the same words from the database (address_problem, migration 0014).
-EMAIL_IN_USE = 'This email is already in use. Adding "+" or dots doesn\'t make it a new address.'
+EMAIL_IN_USE = "This email is already in use."
 
 
 def _default_workspace_name(email: str | None) -> str:
