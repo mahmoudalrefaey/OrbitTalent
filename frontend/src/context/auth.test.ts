@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase", () => ({ supabase: { auth: {} } }));
-const { authMessage, homeFor, isUnconfirmed } = await import("./auth");
+const { authMessage, homeFor, isEmailRefused, isUnconfirmed } = await import("./auth");
 type User = NonNullable<Parameters<typeof homeFor>[0]>;
 
 const user = (over: Partial<User>): User => ({
@@ -16,6 +16,8 @@ const user = (over: Partial<User>): User => ({
   guide_hidden: false,
   workspace: null,
   google_only: false,
+  needs_password: false,
+  picked_side: null,
   ...over,
 });
 
@@ -38,14 +40,35 @@ describe("authMessage", () => {
     [{ code: "user_already_exists" }, "This email is already in use."],
     [{ code: "over_email_send_rate_limit" }, "Too many attempts. Wait a minute and try again."],
     [{ code: "current_password_invalid" }, "That's not your current password. Try again, or reset it by email."],
+    [{ code: "captcha_failed" }, "We couldn't check that you're human. Reload the page and try again."],
     [{ code: "weak_password" }, "Choose a stronger password (at least 8 characters)."],
   ])("rewrites %o in Orbit Talent's voice", (err, msg) => {
     expect(authMessage(err)).toBe(msg);
   });
 
+  it("shows the end of the wait on the person's own clock", () => {
+    const sent = "This email was used for an Orbit Talent account until recently. You can join with it again from 2027-01-07T12:30:00Z.";
+    const when = new Date("2027-01-07T12:30:00Z").toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
+    const refusal = Object.assign(new Error(sent), { status: 409, code: "unknown" });
+    expect(authMessage(refusal)).toBe(sent.replace("2027-01-07T12:30:00Z", when));
+    expect(when).toContain("January 2027");
+  });
+
   it("passes unknown messages through and never returns an empty string", () => {
     expect(authMessage(new Error("Server exploded"))).toBe("Server exploded");
     expect(authMessage(null)).toBe("Something went wrong. Please try again.");
+  });
+});
+
+describe("isEmailRefused", () => {
+  it.each([
+    ["email_refused", true],
+    ["user_already_exists", true],
+    ["over_email_send_rate_limit", false],
+    ["captcha_failed", false],
+    [undefined, false],
+  ])("%s: %s", (code, refused) => {
+    expect(isEmailRefused(Object.assign(new Error("x"), { code }))).toBe(refused);
   });
 });
 

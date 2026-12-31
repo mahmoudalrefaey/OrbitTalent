@@ -515,6 +515,8 @@ test("the next person to sign in on this tab never sees the last one's profile",
   await expect(page.getByText("I build payment systems.")).toBeVisible();
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).last().click();
+  // Signing out passes through /signin on its way to the home page.
+  await expect(page).toHaveURL("/");
   await expect(page.getByText("I build payment systems.")).toBeHidden();
 
   const nour = { ...JOB_SEEKER, email: "nour@example.com", name: "Nour Test", me: { ...JOB_SEEKER.me, user_id: "00000000-0000-4000-8000-000000000009", email: "nour@example.com", name: "Nour Test" } };

@@ -1,52 +1,45 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { Briefcase, Search } from "lucide-react";
 import type { AccountType } from "@/api/client";
-import { homeFor, useAuth } from "@/context/auth";
+import { homeFor, useAuth, type JoinDetails } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CvConsent, PrivacyFooter } from "@/components/cv-consent";
+import { PrivacyFooter } from "@/components/cv-consent";
 import { InlineAlert } from "@/components/feedback";
+import { FinishJoining } from "@/components/finish-joining";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Logo } from "@/components/logo";
 import { choiceOf } from "@/lib/privacy";
 import { errorText } from "@/lib/utils";
 
-/** For people who signed in without choosing an account type: new people using Google on the
- *  sign-in page, and older accounts. */
+/** For people who are signed in and haven't chosen a side: everyone who just confirmed their
+ *  email, and new people using Google on the sign-in page. */
 export default function Welcome() {
-  const { user, loading, chooseAccountType } = useAuth();
+  const { user, loading, chooseAccountType, finishJoining } = useAuth();
   const nav = useNavigate();
   const [busy, setBusy] = useState<AccountType | null>(null);
   const [error, setError] = useState("");
-  const [agreed, setAgreed] = useState(false);
-  const [agreementMissing, setAgreementMissing] = useState(false);
-  const agreeRef = useRef<HTMLInputElement>(null);
 
   if (loading) return <LoadingScreen label="Checking your session…" />;
   if (!user) return <Navigate to="/signin" replace />;
   // While a choice is being saved, choose() decides where to go next.
   if (!user.needs_account_type && !busy) return <Navigate to={homeFor(user)} replace />;
 
-  // People who came with Google agreed when they signed in with it.
-  const mustAgree = !user.google_only;
-
-  async function choose(t: AccountType) {
-    if (t === "candidate" && mustAgree && !agreed) {
-      setAgreementMissing(true);
-      agreeRef.current?.focus();
-      return;
-    }
+  async function choose(t: AccountType, details?: JoinDetails) {
     setBusy(t);
     setError("");
     try {
-      const u = await chooseAccountType(choiceOf(t));
+      const u = await (details ? finishJoining(details, choiceOf(t)) : chooseAccountType(choiceOf(t)));
       nav(t === "hr" ? "/onboarding" : homeFor(u), { replace: true });
     } catch (e) {
       setError(errorText(e));
       setBusy(null);
     }
   }
+
+  // Google gave us their name, and they agreed to the privacy notice when they signed in with it.
+  if (!user.google_only) return <FinishJoining user={user} busy={busy !== null} error={error} onDone={choose} />;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 bg-background px-6 py-12">
@@ -72,13 +65,8 @@ export default function Welcome() {
               <o.icon className="h-6 w-6 text-primary" aria-hidden />
               <h2 className="text-title-sm text-foreground">{o.title}</h2>
               <p className="text-body text-muted-foreground">{o.body}</p>
-              {/* The box sits just above its button. */}
-              <div className="mt-auto">
-                {o.t === "candidate" && mustAgree && (
-                  <CvConsent ref={agreeRef} checked={agreed} onChange={setAgreed} problem={agreementMissing ? "Tick this box to continue." : null} />
-                )}
-              </div>
               <Button
+                className="mt-auto"
                 onClick={() => choose(o.t)}
                 aria-label={o.go}
                 loading={busy === o.t}

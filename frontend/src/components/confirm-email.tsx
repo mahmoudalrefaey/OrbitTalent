@@ -22,7 +22,7 @@ export function ResendConfirmation({ email }: { email: string }) {
     setNote(null);
     try {
       await resendConfirmation(email);
-      setNote({ ok: true, text: `We sent a new link to ${email}. Links work for one hour.` });
+      setNote({ ok: true, text: `We sent a new link to ${email}. Links work for 15 minutes.` });
       setWait(COOLDOWN_S);
     } catch (err) {
       setNote({
@@ -62,7 +62,7 @@ function localInboxUrl(): string | null {
   try {
     const u = new URL(import.meta.env.VITE_SUPABASE_URL);
     if (!["127.0.0.1", "localhost"].includes(u.hostname)) return null;
-    return `${u.protocol}//${u.hostname}:54324`; // local_smtp.port in supabase/config.jsonc
+    return `${u.protocol}//${u.hostname}:${Number(u.port) + 3}`; // local_smtp.port in supabase/config.jsonc
   } catch {
     return null;
   }

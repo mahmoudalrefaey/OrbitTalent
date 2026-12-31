@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { JOB_SEEKER, PASSWORD, RECRUITER, expect, test } from "./support/backend";
 import { PRIVACY_VERSION } from "../src/lib/privacy";
 
-const AGREEMENT = /^I'm 18 or older and agree to the privacy policy[^,]*$/;
 const google = (page: Page) => page.getByRole("button", { name: /with Google$/ });
 
 /** Every address the page showed, to catch a flash of the wrong one. */
@@ -14,12 +13,12 @@ function visited(page: Page): string[] {
 }
 
 test.describe("signing up with Google", () => {
-  test("a job hunter goes straight to step 2 of joining, without the tick box", async ({ page, backend }) => {
+  test("a job hunter goes straight to step 2 of joining, where they agree", async ({ page, backend }) => {
     const paths = visited(page);
     await page.goto("/signup?as=candidate");
-    await expect(page.getByRole("checkbox", { name: AGREEMENT })).not.toBeChecked();
     await google(page).click();
     await expect(page.getByRole("heading", { name: "Nice to meet you, Nour" })).toBeVisible();
+    await expect(page.getByText(/By continuing, you agree to the privacy policy/)).toBeVisible();
     expect(backend.accountTypeChoices).toEqual([{ account_type: "candidate", cv_consent: PRIVACY_VERSION }]);
     expect(new Set(paths)).toEqual(new Set(["/signup", "/start"]));
   });

@@ -42,7 +42,7 @@ data.
 
 - **The website** calls the API at `VITE_API_URL` and Supabase with the publishable key. Both
   are baked in at build time, and the security headers in the build only allow those two
-  addresses, plus Google's sign-in when it's switched on.
+  addresses, plus Google's sign-in and Cloudflare's "are you human?" check when they're on.
 - **The API** accepts calls from the addresses in `CORS_ORIGINS`. When the website gets a new
   address, add it there and run `vars`.
 - **Background work**: when a CV is queued, Supabase calls `/internal/worker` on the API with
@@ -77,6 +77,51 @@ a missing one answers 404 and browsers don't keep it. The page then reloads itse
 (`index.html`), and says so if that didn't help. Keep app addresses out of `/static`, and don't
 add a `404.html` at the top: that would stop the app's own pages from opening.
 `deploy.sh check` tests this on the live site.
+
+## One account per inbox
+
+`mona+1@gmail.com` and `m.ona@gmail.com` reach the same inbox as `mona@gmail.com`, so they can't
+open another account, and they wait 7 days after a deletion like the address itself. Temporary
+email addresses are refused too. `backend/README.md` ("Joining") explains the rules.
+
+Supabase has to ask our database before it creates an account and sends the link. Dashboard,
+Authentication > Hooks > Before User Created: a Postgres function, schema `ot_private`, function
+`before_user_created`. Run `db` first, because the function has to exist: while the hook points
+at a missing one, nobody can sign up. Before undoing migration 0014, switch it off. Without the
+hook the API still refuses the second account, but by then Supabase has sent the link.
+
+To check it on the live site, sign up with your own address plus `+1`: the form should refuse
+it and no email should arrive. If it's let through, look in the database log for
+`orbittalent: sign-up check failed`; the check lets people in when it has a fault.
+
+In the email provider's settings (Authentication > Sign In / Providers), the minimum password
+length is 8, as on the website, and the email OTP expiration is 900 seconds. That time covers every
+link and code we email. The website, the emails and the sign-up check (migration 0016) name it too.
+
+### Going live with it, in this order
+
+1. `db`, `backend`, `frontend`, one after the other. Until the new website is up, someone who
+   joins with the old one has to choose their password through "Forgot password?".
+2. Supabase dashboard, Emails > Templates: paste `confirmation.html` ("Confirm sign up") and
+   `password_changed_notification.html` with its new subject. Not before the website: the new
+   link opens a page that the old one doesn't have. Links sent earlier keep working.
+3. The hook and the password length, as above.
+4. The "are you human?" check, below.
+
+## The "are you human?" check
+
+Cloudflare Turnstile, free. Supabase refuses to sign up, sign in, reset a password or send a code
+without its answer; Google sign-in and people who are already signed in aren't asked.
+
+1. Cloudflare dashboard, Turnstile: add a widget, mode "Managed", for `orbit-talent.com` and
+   `orbittalent.pages.dev`.
+2. Put its site key in `deploy/railway.env` as `TURNSTILE_SITE_KEY` and run `frontend`. The
+   privacy page mentions the check from then on.
+3. Only then, in the Supabase dashboard's Authentication settings for bot protection, switch on
+   CAPTCHA protection, choose Turnstile and paste the secret key. **Before step 2 this would stop
+   everyone from signing in with a password.**
+
+To switch it off, do it in Supabase first, then empty `TURNSTILE_SITE_KEY` and run `frontend`.
 
 ## Account emails
 

@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
 import type { AboutYou, AccountType, Analytics, Assessment, CV, Candidate, CandidateProfile, CandidateStage, ContactMessage, CvChoices, CvMaker, Device, Guide, JobDetail, Me, Overview, Wording, WordingPart } from "../../src/api/client";
 import { PEOPLE, makeAnalytics, makeJob, makeMe } from "../../src/test/fixtures";
-import { GOOGLE_CLIENT_ID, SUPABASE_URL } from "./env";
+import { GOOGLE_CLIENT_ID, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./env";
 import { googleScript } from "./google";
+import { turnstileScript } from "./turnstile";
 
 /**
  * An in-memory stand-in for Supabase auth and the Orbit Talent API.
@@ -15,6 +16,8 @@ export const PASSWORD = "correct-horse-battery";
 export const REJOIN_FROM = "2027-01-05T12:00:00+00:00";
 /** The code in the email that confirms deleting an account. */
 export const EMAILED_CODE = "482913";
+/** What the link in the confirmation email carries. */
+export const LINK_TOKEN = "e2e-link";
 
 export interface Account {
   email: string;
@@ -22,6 +25,8 @@ export interface Account {
   me: Me;
   /** How they sign in; Supabase keeps this list. Email and password unless set. */
   providers?: string[];
+  /** The side picked on the sign-up form, before the email was confirmed. */
+  picked?: AccountType;
 }
 
 export const RECRUITER: Account = {
@@ -55,6 +60,12 @@ export const newcomer = (): Account => ({
     workspace: null,
   }),
 });
+
+/** Someone who typed their address on the sign-up form and was emailed a link. */
+export const invited = (picked: AccountType = "candidate"): Account => {
+  const person = newcomer();
+  return { ...person, name: "", picked, providers: ["email"], me: { ...person.me, name: "", needs_password: true } };
+};
 
 /** Someone who confirmed their email and still has step 2 of joining to do. */
 export const joining = (): Account => ({
@@ -147,7 +158,7 @@ function accessToken(a: Account, method = "password"): string {
       iat: now,
       exp: now + 3600,
       app_metadata: { account_type: a.me.account_type },
-      user_metadata: { name: a.name },
+      user_metadata: { name: a.name, account_type: a.picked },
       amr: [{ method, timestamp: now }],
     }),
     "e2e-signature",
@@ -167,7 +178,7 @@ function authUser(a: Account, newEmail?: string) {
       providers: a.providers ?? ["email"],
       account_type: a.me.account_type,
     },
-    user_metadata: { name: a.name },
+    user_metadata: { name: a.name, account_type: a.picked },
     identities: (a.providers ?? ["email"]).map((provider) => ({ id: a.me.user_id, provider })),
     created_at: "2026-12-26T00:00:00Z",
   };
@@ -209,8 +220,23 @@ export class MockBackend {
   waiting = new Set<string>();
   /** The next deletion fails, as when Supabase is down. */
   deletionFails = false;
+  /** Why the database refuses a new account (migration 0014), before Supabase emails a link. */
+  refusesNewAccount: string | null = null;
+  /** Why the API refuses one, when Supabase let it through. */
+  meConflict: string | null = null;
   /** What email sign-up sent to Supabase. */
   signUps: { email: string; data: Record<string, unknown> }[] = [];
+  /** Whose link LINK_TOKEN is. It works once. */
+  link: Account | null = null;
+  /** Details sent with the first password. */
+  joined: Record<string, unknown>[] = [];
+  /** Saving the side fails once, as when the connection drops. */
+  accountTypeFails = false;
+  /** Why the database refuses to change someone's email to an address. */
+  refusesNewEmail: string | null = null;
+  /** What Cloudflare makes of this visitor. */
+  human: "passes" | "asks" | "fails" | "blocked" = "passes";
+  private humanAnswers = new Set<string>();
   /** What people chose when Orbit Talent asked which side they're on. */
   accountTypeChoices: { account_type: AccountType; cv_consent?: string }[] = [];
   /** Who picks their account in Google's window. null: they close the window. */
@@ -267,13 +293,34 @@ export class MockBackend {
       if (this.googleScript === "blocked") return r.abort("blockedbyclient");
       return r.fulfill({ contentType: "text/javascript", body: googleScript({ closesWindow: !this.google }) });
     });
+    await tabs.route("https://challenges.cloudflare.com/**", (r) => {
+      if (this.human === "blocked") return r.abort("blockedbyclient");
+      return r.fulfill({ contentType: "text/javascript", body: turnstileScript(this.human, TURNSTILE_SITE_KEY) });
+    });
     await tabs.route(`${SUPABASE_URL}/**`, (r) => this.auth(r));
     await tabs.route(/\/api\//, (r) => this.api(r));
+  }
+
+  /** As Supabase does with its CAPTCHA protection on: these need an answer that wasn't used before. */
+  private passedAsHuman(url: URL, body: { gotrue_meta_security?: { captcha_token?: string } } | null): boolean {
+    const grant = url.searchParams.get("grant_type");
+    const checked = ["signup", "recover", "resend", "otp"].some((p) => url.pathname === `/auth/v1/${p}`) || grant === "password";
+    if (!checked) return true;
+    const answer = body?.gotrue_meta_security?.captcha_token ?? "";
+    if (!answer.startsWith("human-") || this.humanAnswers.has(answer)) return false;
+    this.humanAnswers.add(answer);
+    return true;
   }
 
   private async auth(route: Route) {
     const req = route.request();
     const url = new URL(req.url());
+    if (req.method() === "POST" && !this.passedAsHuman(url, req.postDataJSON())) {
+      return route.fulfill({
+        status: 400,
+        json: { code: 400, error_code: "captcha_failed", msg: "captcha protection: request disallowed" },
+      });
+    }
     if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
       const { email, password } = req.postDataJSON() as { email: string; password: string };
       const account = this.accounts.find((a) => a.email === email);
@@ -296,14 +343,17 @@ export class MockBackend {
           json: { code: 400, error_code: "validation_failed", msg: "Provider google could not be verified" },
         });
       }
+      if (this.refusesNewAccount) return this.refuseNewAccount(route);
       return this.startSession(route, this.google!);
     }
     if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token" && this.signedIn) {
       return this.startSession(route, this.signedIn);
     }
     if (req.method() === "POST" && url.pathname === "/auth/v1/signup") {
-      const { email, data } = req.postDataJSON() as { email: string; data: Record<string, unknown> };
+      const { email, data, password } = req.postDataJSON() as { email: string; data: Record<string, unknown>; password: string };
+      expect(password).toMatch(/^[0-9a-f]{64}$/); // One that nobody knows.
       this.signUps.push({ email, data });
+      if (this.refusesNewAccount) return this.refuseNewAccount(route);
       // No session: the person has to open the link in their email first.
       return route.fulfill({ json: { ...authUser({ ...newcomer(), email, providers: ["email"] }), email_confirmed_at: null } });
     }
@@ -318,7 +368,12 @@ export class MockBackend {
       return route.fulfill({ json: {} });
     }
     if (req.method() === "POST" && url.pathname === "/auth/v1/verify") {
-      const { email, token, type } = req.postDataJSON() as { email: string; token: string; type: string };
+      const { email, token, type, token_hash } = req.postDataJSON() as Record<"email" | "token" | "type" | "token_hash", string>;
+      if (token_hash === LINK_TOKEN && type === "email" && this.link) {
+        const person = this.link;
+        this.link = null;
+        return this.startSession(route, person);
+      }
       const account = this.accounts.find((a) => a.email === email);
       if (!account || type !== "email" || token !== EMAILED_CODE || !this.codesSent.includes(email)) {
         return route.fulfill({
@@ -329,12 +384,22 @@ export class MockBackend {
       return route.fulfill({ json: this.session(account, "otp") });
     }
     if (req.method() === "PUT" && url.pathname === "/auth/v1/user" && this.signedIn) {
-      const { email, password, current_password } = req.postDataJSON() as Record<string, string | undefined>;
+      const { email, password, current_password, data } = req.postDataJSON() as Record<string, string | undefined>;
       if (email) this.emailChanges.push(email);
-      if (password) {
+      if (data && typeof data === "object") {
+        this.joined.push(data);
+        const { name } = data as { name: string };
+        this.signedIn = { ...this.signedIn, name, me: { ...this.signedIn.me, name } };
+      }
+      if (password && this.signedIn.me.needs_password) {
+        this.password = password;
+        this.signedIn.me.needs_password = false;
+      } else if (password) {
         // As Supabase answers with "Require current password when changing password" on.
         const problem =
-          current_password !== this.password
+          current_password === undefined && password === this.password
+            ? { status: 422, code: "same_password" }
+            : current_password !== this.password
             ? { status: 400, code: "current_password_invalid" }
             : password === current_password
               ? { status: 422, code: "same_password" }
@@ -368,6 +433,11 @@ export class MockBackend {
     if (this.contactFails) return route.fulfill({ status: this.contactFails, json: { detail: "Not now" } });
     this.messages.push({ ...(route.request().postDataJSON() as ContactMessage), signedIn });
     return route.fulfill({ status: 204, body: "" });
+  }
+
+  /** Supabase's own answer when the "Before User Created" hook refuses. */
+  private refuseNewAccount(route: Route) {
+    return route.fulfill({ status: 409, json: { code: "unknown", message: this.refusesNewAccount } });
   }
 
   private startSession(route: Route, account: Account) {
@@ -427,6 +497,8 @@ export class MockBackend {
       });
     }
 
+    if (path === "/me" && this.meConflict)
+      return route.fulfill({ status: 409, json: { detail: this.meConflict } });
     if (method === "GET" && path === "/me") return route.fulfill({ json: this.signedIn.me });
     if (method === "PATCH" && (path === "/me" || path === "/hr/workspace")) {
       const change = req.postDataJSON() as Record<string, string>;
@@ -437,6 +509,10 @@ export class MockBackend {
         me: path === "/me" ? { ...me, ...change } : { ...me, workspace: { ...me.workspace!, ...change } },
       };
       return route.fulfill({ json: path === "/me" ? this.signedIn.me : this.signedIn.me.workspace });
+    }
+    if (method === "POST" && path === "/me/email-check") {
+      if (this.refusesNewEmail) return route.fulfill({ status: 409, json: { detail: this.refusesNewEmail } });
+      return route.fulfill({ status: 204, body: "" });
     }
     if (method === "POST" && path === "/me/contact") return this.contact(route, true);
     if (path.startsWith("/me/devices")) {
@@ -457,6 +533,10 @@ export class MockBackend {
       const choice = req.postDataJSON() as { account_type: AccountType; cv_consent?: string };
       if (choice.account_type === "candidate" && !choice.cv_consent) {
         return route.fulfill({ status: 422, json: { detail: "Agree to how your CV is used first." } });
+      }
+      if (this.accountTypeFails) {
+        this.accountTypeFails = false;
+        return route.fulfill({ status: 503, json: { detail: "Try again shortly." } });
       }
       this.accountTypeChoices.push(choice);
       this.signedIn.me = {
@@ -716,6 +796,12 @@ export class MockBackend {
       ],
     };
   }
+}
+
+/** Opens the link in the confirmation email and presses its button. */
+export async function openLink(page: Page) {
+  await page.goto(`/auth/callback?token_hash=${LINK_TOKEN}&type=email`);
+  await page.getByRole("button", { name: "Confirm my email" }).click();
 }
 
 /** `backend` is installed on the page before each test; `signIn` goes through the real form. */

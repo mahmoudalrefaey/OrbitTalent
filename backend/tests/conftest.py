@@ -241,9 +241,33 @@ def _ensure_database() -> None:
     admin.dispose()
 
 
+# The parts we use of the tables Supabase keeps its accounts and sign-ins in. They are made
+# before our migrations run, as on Supabase, so our triggers on them are tested as well.
+SUPABASE_TABLES = """
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE TABLE IF NOT EXISTS auth.users (
+  id uuid PRIMARY KEY, email text, encrypted_password text, email_confirmed_at timestamptz,
+  confirmation_sent_at timestamptz, email_change text DEFAULT '',
+  raw_app_meta_data jsonb, raw_user_meta_data jsonb
+);
+CREATE TABLE IF NOT EXISTS auth.sessions (
+  id uuid PRIMARY KEY, user_id uuid NOT NULL, created_at timestamptz, updated_at timestamptz,
+  not_after timestamptz, refreshed_at timestamp, user_agent text, ip inet
+);
+"""
+
+
+def _stand_in_for_supabase() -> None:
+    # Supabase's own database is called "postgres". The tests empty these tables.
+    assert make_url(TEST_DATABASE_URL).database != "postgres", "Give the tests their own database."
+    with db_module.get_engine().begin() as conn:
+        conn.execute(text(SUPABASE_TABLES))
+
+
 @pytest.fixture(scope="session")
 def migrated_db() -> Iterator[None]:
     _ensure_database()
+    _stand_in_for_supabase()
     cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
     cfg.set_main_option(
         "script_location", os.path.join(os.path.dirname(__file__), "..", "migrations")
@@ -265,6 +289,7 @@ def db_clean(migrated_db: None) -> Iterator[None]:
                 "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
             )
         ).all()
+        tables = [*tables, "auth.users", "auth.sessions"]
         conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
 
 

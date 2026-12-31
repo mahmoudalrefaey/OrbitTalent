@@ -10,6 +10,8 @@
   uv run python -m app.cli build-places IPV4.csv IPV6.csv
                                                     pack a newer list of countries for Devices
                                                     (see README) into app/data/places.bin
+  uv run python -m app.cli load-temp-mail           copy app/data/temp_mail_domains.txt into the
+                                                    database, which refuses those addresses
   uv run python -m app.cli export-openapi           write openapi.json, the contract the
                                                     frontend's types are generated from
 
@@ -36,6 +38,7 @@ INSERT INTO public.jobs_queue (kind, payload, dedupe_key)
 VALUES ('mail_check', '{}', 'mail_check') ON CONFLICT DO NOTHING
 """
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
+TEMP_MAIL_PATH = Path(__file__).resolve().parent / "data" / "temp_mail_domains.txt"
 
 
 def openapi_text() -> str:
@@ -135,6 +138,24 @@ def build_places(v4: Path, v6: Path) -> None:
     )
 
 
+def temp_mail_domains() -> set[str]:
+    return set(TEMP_MAIL_PATH.read_text(encoding="ascii").split())
+
+
+def load_temp_mail() -> None:
+    """Replace the database's list of temporary email domains with the one in the file."""
+    from app.core.db import get_sessionmaker
+
+    domains = sorted(temp_mail_domains())
+    with get_sessionmaker()() as db, db.begin():
+        db.execute(text("DELETE FROM ot_private.temp_mail_domains"))
+        db.execute(
+            text("INSERT INTO ot_private.temp_mail_domains SELECT unnest(CAST(:d AS text[]))"),
+            {"d": domains},
+        )
+    print(f"{len(domains)} temporary email domains are refused at sign-up")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -147,6 +168,7 @@ def main(argv: list[str] | None = None) -> None:
     bp = sub.add_parser("build-places")
     bp.add_argument("ipv4", type=Path)
     bp.add_argument("ipv6", type=Path)
+    sub.add_parser("load-temp-mail")
     eo = sub.add_parser("export-openapi")
     eo.add_argument("--out", type=Path, default=OPENAPI_PATH)
     args = parser.parse_args(argv)
@@ -158,6 +180,8 @@ def main(argv: list[str] | None = None) -> None:
         export_openapi(args.out)
     elif args.cmd == "build-places":
         build_places(args.ipv4, args.ipv6)
+    elif args.cmd == "load-temp-mail":
+        load_temp_mail()
     elif args.cmd == "repair-symbols":
         repair_symbols(args.apply)
     else:

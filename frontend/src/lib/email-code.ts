@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { authMessage } from "@/context/auth";
+import { humanToken } from "@/lib/human";
 
 /**
  * Proof that someone can read the account's email: Supabase emails a code, and entering it
@@ -20,7 +21,10 @@ const apart = () => (client ??= start());
 
 /** Emails a code to someone who already has an account. */
 export async function sendEmailCode(email: string): Promise<void> {
-  const { error } = await apart().signInWithOtp({ email, options: { shouldCreateUser: false } });
+  const { error } = await apart().signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, captchaToken: await humanToken() },
+  });
   if (error) throw new Error(authMessage(error));
 }
 
