@@ -95,8 +95,8 @@ it and no email should arrive. If it's let through, look in the database log for
 `orbittalent: sign-up check failed`; the check lets people in when it has a fault.
 
 In the email provider's settings (Authentication > Sign In / Providers), the minimum password
-length is 8, as on the website, and the email OTP expiration is 300 seconds. That time covers every
-link and code we email. The website, the emails and the sign-up check (migration 0015) name it too.
+length is 8, as on the website, and the email OTP expiration is 900 seconds. That time covers every
+link and code we email. The website, the emails and the sign-up check (migration 0016) name it too.
 
 ### Going live with it, in this order
 

@@ -158,7 +158,7 @@ export default function SignUp() {
                 </h1>
                 <p className="text-sm text-muted-foreground">
                   We sent a link to <span className="font-medium text-foreground">{sentTo}</span>. Open
-                  it to choose a password and finish your account. It works for 5 minutes. It can take a
+                  it to choose a password and finish your account. It works for 15 minutes. It can take a
                   minute to arrive; check your spam folder too.
                 </p>
                 <ResendConfirmation email={sentTo} />

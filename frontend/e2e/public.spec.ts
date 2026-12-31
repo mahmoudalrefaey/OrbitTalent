@@ -64,13 +64,16 @@ test.describe("public pages", () => {
 
       const front = page.locator('main [role="presentation"]');
       const door = (title: string) => front.getByRole("heading", { name: title }).locator("..").boundingBox();
-      const [top, bottom] = [await door("I'm looking for a job"), await door("I'm hiring")];
-      const ring = await front.locator("span.rounded-full.border").first().boundingBox();
-      const pill = await front.locator(".on-paper").first().boundingBox();
-      const centre = ring!.y + ring!.height / 2;
-      const reach = ring!.width / 2 + pill!.height / 2;
-      expect(centre - reach).toBeGreaterThanOrEqual(top!.y + top!.height);
-      expect(centre + reach).toBeLessThanOrEqual(bottom!.y);
+      // Again until it holds: the headings are taller until the web font has arrived.
+      await expect(async () => {
+        const [top, bottom] = [await door("I'm looking for a job"), await door("I'm hiring")];
+        const ring = await front.locator("span.rounded-full.border").first().boundingBox();
+        const pill = await front.locator(".on-paper").first().boundingBox();
+        const centre = ring!.y + ring!.height / 2;
+        const reach = ring!.width / 2 + pill!.height / 2;
+        expect(centre - reach).toBeGreaterThanOrEqual(top!.y + top!.height);
+        expect(centre + reach).toBeLessThanOrEqual(bottom!.y);
+      }).toPass({ timeout: 10_000 });
     });
   }
 
@@ -100,7 +103,7 @@ test.describe("public pages", () => {
 
     // Turning the phone is a real change of size.
     await resize({ width: 816, height: 414 });
-    expect(await sizes()).not.toEqual(before);
+    await expect.poll(sizes).not.toEqual(before);
   });
 
   test("a side can be chosen with the keyboard alone", async ({ page, backend: _ }) => {

@@ -22,7 +22,7 @@ export function ResendConfirmation({ email }: { email: string }) {
     setNote(null);
     try {
       await resendConfirmation(email);
-      setNote({ ok: true, text: `We sent a new link to ${email}. Links work for 5 minutes.` });
+      setNote({ ok: true, text: `We sent a new link to ${email}. Links work for 15 minutes.` });
       setWait(COOLDOWN_S);
     } catch (err) {
       setNote({

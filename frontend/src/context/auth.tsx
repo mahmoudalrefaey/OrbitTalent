@@ -75,7 +75,7 @@ interface AuthCtx {
     code: string,
     choice?: AccountChoice
   ) => Promise<{ user: User; isNew: boolean }>;
-  /** Sends the signup confirmation link again (the first one expires after 5 minutes). */
+  /** Sends the signup confirmation link again (the first one expires after 15 minutes). */
   resendConfirmation: (email: string) => Promise<void>;
   /** Emails a link that signs the person in on /reset-password to choose a new password. */
   requestPasswordReset: (email: string) => Promise<void>;

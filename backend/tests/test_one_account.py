@@ -45,11 +45,12 @@ DIFFERENT = [
 ]
 IN_USE = "This email is already in use."
 LINK_SENT = (
-    "We already sent a link to this inbox. Open it to finish signing up, or try again in 5 minutes."
+    "We already sent a link to this inbox. "
+    "Open it to finish signing up, or try again in 15 minutes."
 )
 
 
-def account(email, *, uid=None, confirmed=True, link_age=timedelta(minutes=4), typed="x"):
+def account(email, *, uid=None, confirmed=True, link_age=timedelta(minutes=14), typed="x"):
     """Someone in Supabase's list of accounts, whether or not they ever opened the site."""
     uid = uid or uuid.uuid4()
     now = datetime.now(UTC)
@@ -128,7 +129,7 @@ def test_an_inbox_with_an_unopened_link_gets_no_second_one(client):
 
 def test_a_link_that_ran_out_keeps_nobody_out(client):
     """Or typing someone else's address once would keep them out for good."""
-    account("mona@gmail.com", confirmed=False, link_age=timedelta(minutes=6))
+    account("mona@gmail.com", confirmed=False, link_age=timedelta(minutes=16))
     assert sign_up("mona+1@gmail.com") == {}
     assert join(client, "mona+1@gmail.com").status_code == 200
 
