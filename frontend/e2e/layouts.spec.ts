@@ -61,8 +61,8 @@ for (const layout of LAYOUTS) {
         await signIn(account);
         await page.goto(`${base}/settings`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-        // Slim side's first tile is headed by the person's name.
-        const titles = layout === "slim" ? [account.name, ...sections.slice(1)] : sections;
+        // Slim side's first tile is headed by the person's name. Phones have rows in every layout.
+        const titles = layout === "slim" && !size ? [account.name, ...sections.slice(1)] : sections;
         await expect(page.getByRole("heading", { level: 3 })).toContainText(titles as string[]);
         await accessibleAndFits(page);
       });
@@ -232,6 +232,49 @@ test("phones keep the menu at the bottom in every layout @mobile", async ({ page
   }
 });
 
+test("phones aren't offered a layout, and Settings is the same whichever was saved @mobile", async ({ page, signIn }) => {
+  await signIn(JOB_SEEKER);
+  for (const layout of LAYOUTS) {
+    await page.evaluate((l) => localStorage.setItem("orbittalent-layout", l), layout);
+    await page.goto("/me/settings");
+    await expect(page.getByRole("button", { name: /^Appearance/ }), layout).toHaveText("AppearanceMatch my device");
+    await page.getByRole("button", { name: /^Appearance/ }).click();
+    await expect(page.getByRole("radiogroup", { name: "Colours" })).toBeInViewport();
+    await expect(page.getByRole("radiogroup", { name: "Layout" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  }
+});
+
+test("on a phone only the menu stays on screen, and an opened row stays in view @mobile", async ({ page, signIn }) => {
+  await signIn(JOB_SEEKER);
+  await page.goto("/me/settings");
+  const account = page.getByRole("button", { name: "Account menu" });
+  await account.click();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+
+  const row = page.getByRole("button", { name: /^Delete account/ });
+  await row.click();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
+  await expect(row).toBeInViewport({ ratio: 1 });
+
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect(account).not.toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the saved layout comes back when the screen gets wide enough", async ({ page, signIn }) => {
+  await use(page, "slim");
+  await signIn(JOB_SEEKER);
+  await page.setViewportSize({ width: 1023, height: 800 });
+  await page.goto("/me/settings/appearance");
+  await expect(page.getByRole("radiogroup", { name: "Colours" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Layout" })).toHaveCount(0);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(page.getByRole("radio", { name: "Slim side" })).toBeChecked();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Appearance");
+});
+
 test("a long email fits on a phone in every layout @mobile", async ({ page, signIn, backend }) => {
   const email = "omar.with.a.very.long.address.1798638460322@mail.example.com";
   const person = { ...JOB_SEEKER, email, me: { ...JOB_SEEKER.me, email } };
@@ -245,7 +288,7 @@ test("a long email fits on a phone in every layout @mobile", async ({ page, sign
     const width = page.viewportSize()!.width;
     for (const box of await page.locator("main a, main section, main button").all()) {
       const at = await box.boundingBox();
-      if (at && (await box.isVisible()) && layout !== "top") expect(at.x + at.width, layout).toBeLessThanOrEqual(width);
+      if (at && (await box.isVisible())) expect(at.x + at.width, layout).toBeLessThanOrEqual(width);
     }
   }
 });
