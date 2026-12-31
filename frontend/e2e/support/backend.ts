@@ -180,6 +180,10 @@ export class MockBackend {
   waiting = new Set<string>();
   /** The next deletion fails, as when Supabase is down. */
   deletionFails = false;
+  /** Why the database refuses a new account (migration 0014), before Supabase emails a link. */
+  refusesNewAccount: string | null = null;
+  /** Why the API refuses one, when Supabase let it through. */
+  meConflict: string | null = null;
   /** What email sign-up sent to Supabase. */
   signUps: { email: string; data: Record<string, unknown> }[] = [];
   /** What people chose when Orbit Talent asked which side they're on. */
@@ -247,6 +251,7 @@ export class MockBackend {
           json: { code: 400, error_code: "validation_failed", msg: "Provider google could not be verified" },
         });
       }
+      if (this.refusesNewAccount) return this.refuseNewAccount(route);
       return this.startSession(route, this.google!);
     }
     if (req.method() === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token" && this.signedIn) {
@@ -255,6 +260,7 @@ export class MockBackend {
     if (req.method() === "POST" && url.pathname === "/auth/v1/signup") {
       const { email, data } = req.postDataJSON() as { email: string; data: Record<string, unknown> };
       this.signUps.push({ email, data });
+      if (this.refusesNewAccount) return this.refuseNewAccount(route);
       // No session: the person has to open the link in their email first.
       return route.fulfill({ json: { ...authUser({ ...newcomer(), email, providers: ["email"] }), email_confirmed_at: null } });
     }
@@ -320,6 +326,11 @@ export class MockBackend {
     this.messages.push({ ...(route.request().postDataJSON() as ContactMessage), signedIn });
     return route.fulfill({ status: 204, body: "" });
   }
+
+  /** Supabase's own answer when the "Before User Created" hook refuses. */
+  private refuseNewAccount(route: Route) {
+    return route.fulfill({ status: 409, json: { code: "unknown", message: this.refusesNewAccount } });
+  }
 
   private startSession(route: Route, account: Account) {
     this.signedIn = account;
@@ -378,6 +389,8 @@ export class MockBackend {
       });
     }
 
+    if (path === "/me" && this.meConflict)
+      return route.fulfill({ status: 409, json: { detail: this.meConflict } });
     if (method === "GET" && path === "/me") return route.fulfill({ json: this.signedIn.me });
     if (method === "PATCH" && (path === "/me" || path === "/hr/workspace")) {
       const change = req.postDataJSON() as Record<string, string>;

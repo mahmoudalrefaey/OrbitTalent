@@ -78,6 +78,26 @@ a missing one answers 404 and browsers don't keep it. The page then reloads itse
 add a `404.html` at the top: that would stop the app's own pages from opening.
 `deploy.sh check` tests this on the live site.
 
+## One account per inbox
+
+`mona+1@gmail.com` and `m.ona@gmail.com` reach the same inbox as `mona@gmail.com`, so they can't
+open another account, and they wait 7 days after a deletion like the address itself. The rule
+is `ot_private.email_key` in migration 0014. Two places use it:
+
+- **Supabase, before it creates the user and sends the link.** Dashboard, Authentication >
+  Hooks > Before User Created: a Postgres function, schema `ot_private`, function
+  `before_user_created`. Run `db` first, because the function has to exist: while the hook
+  points at a missing one, nobody can sign up. Before undoing migration 0014, switch it off.
+- **The API**, when the account is first used. It needs no setting, but by then Supabase has
+  sent the link.
+
+To check it on the live site, sign up with your own address plus `+1`: the form should refuse
+it and no email should arrive. If it's let through, look in the database log for
+`orbittalent: sign-up check failed`; the check lets people in when it has a fault.
+
+In the email provider's settings (Authentication > Sign In / Providers), the minimum password
+length is 8, as on the website.
+
 ## Account emails
 
 The cloud project's emails (dashboard, Authentication > Emails > Templates) are pasted from

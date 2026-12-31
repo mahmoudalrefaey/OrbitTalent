@@ -7,8 +7,10 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,7 +46,11 @@ class Profile(Timestamped, Base):
     """One row per signed-in user. account_type mirrors the signed JWT claim."""
 
     __tablename__ = "profiles"
-    __table_args__ = (CheckConstraint("account_type in ('hr', 'candidate')", name="account_type"),)
+    __table_args__ = (
+        CheckConstraint("account_type in ('hr', 'candidate')", name="account_type"),
+        # Finds other accounts of the same inbox (migration 0014).
+        Index("ix_profiles_email_key", text("ot_private.email_key(email)")),
+    )
 
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     account_type: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -68,9 +74,10 @@ class Profile(Timestamped, Base):
 
 
 class DeletedAccount(Base):
-    """Someone who deleted their account and can't join again until `until`, so deleting never
-    resets the free limits. Holds a keyed hash of their email or user id, never the values
-    themselves, and the worker removes it once the wait is over."""
+    """Someone who deleted their account, or an address someone changed away from. Neither can
+    open a new account until `until`, so leaving never resets the free limits. Holds a keyed
+    hash of the inbox or user id, never the values themselves, and the worker removes it once
+    the wait is over."""
 
     __tablename__ = "deleted_accounts"
 

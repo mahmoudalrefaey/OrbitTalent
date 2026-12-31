@@ -364,4 +364,4 @@ def test_wake_hook_is_a_no_op_without_pg_net():
         s.execute(text("INSERT INTO jobs_queue (kind, payload) VALUES ('noop', '{}')"))
         s.execute(text("SELECT ot_private.wake_worker(true)"))
     with get_sessionmaker()() as s, s.begin():
-        s.execute(text("DELETE FROM ot_private.settings"))
+        s.execute(text("DELETE FROM ot_private.settings WHERE key LIKE 'worker_%'"))

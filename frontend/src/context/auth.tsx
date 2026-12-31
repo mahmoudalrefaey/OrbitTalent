@@ -14,6 +14,7 @@ import type { Session } from "@supabase/supabase-js";
 import { api, setDeletedHandler, setUnauthorizedHandler, type AccountType, type Me } from "@/api/client";
 import type { AccountChoice } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
+import { dayAndTime } from "@/lib/when";
 
 /** The signed-in person, as the app shows them. */
 export interface User {
@@ -101,6 +102,8 @@ export function homeFor(user: User | null): string {
 export function authMessage(err: unknown): string {
   const code = (err as { code?: string } | null)?.code;
   const msg = err instanceof Error ? err.message : String(err ?? "");
+  const inbox = inboxMessage(err);
+  if (inbox) return inbox;
   if (code === "invalid_credentials" || /invalid login credentials/i.test(msg))
     return "That email and password don't match. Check them and try again.";
   if (code === "email_not_confirmed" || /email not confirmed/i.test(msg))
@@ -119,6 +122,14 @@ export function authMessage(err: unknown): string {
   if (code === "session_not_found" || code === "session_expired" || /auth session missing/i.test(msg))
     return "Your reset link has expired. Ask for a new one.";
   return msg || "Something went wrong. Please try again.";
+}
+
+/** Our own check, just before Supabase would create an account: this inbox already has one, or
+ * had one until recently (migration 0014). Null when Supabase refused for another reason. */
+export function inboxMessage(err: unknown): string | null {
+  const msg = err instanceof Error ? err.message : "";
+  if (!/^This email (is already in use|was used for)/.test(msg)) return null;
+  return msg.replace(/\d{4}-\d\d-\d\dT[\d:]+Z/, dayAndTime);
 }
 
 /** An Error in Orbit Talent's voice that keeps Supabase's error code for the page to branch on. */
@@ -335,7 +346,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         if (error) {
           console.error("Google sign-in was refused", error);
-          throw new Error("Google sign-in didn't work. Try again, or use your email.");
+          throw new Error(
+            inboxMessage(error) ?? "Google sign-in didn't work. Try again, or use your email."
+          );
         }
         const isNew = (await api.me()).needs_account_type;
         if (isNew && choice) return { user: await chooseAccountType(choice), isNew };

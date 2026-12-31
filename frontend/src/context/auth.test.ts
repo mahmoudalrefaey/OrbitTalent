@@ -43,6 +43,13 @@ describe("authMessage", () => {
     expect(authMessage(err)).toBe(msg);
   });
 
+  it("shows the end of the wait on the person's own clock", () => {
+    const sent = "This email was used for an Orbit Talent account until recently. You can join with it again from 2027-01-07T12:30:00Z.";
+    const when = new Date("2027-01-07T12:30:00Z").toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
+    expect(authMessage(new Error(sent))).toBe(sent.replace("2027-01-07T12:30:00Z", when));
+    expect(when).toContain("January 2027");
+  });
+
   it("passes unknown messages through and never returns an empty string", () => {
     expect(authMessage(new Error("Server exploded"))).toBe("Server exploded");
     expect(authMessage(null)).toBe("Something went wrong. Please try again.");

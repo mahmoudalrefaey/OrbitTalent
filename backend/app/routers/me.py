@@ -20,7 +20,7 @@ from app.services.accounts import (
     claim_account_type,
     delete_account_data,
     ensure_profile,
-    refuse_if_deleted,
+    refuse_if_not_new,
     renew_cv_consent,
 )
 from app.services.storage import Storage, StorageUnavailable, get_storage
@@ -88,7 +88,7 @@ class AccountTypeOut(Out):
 @router.get("", response_model=MeOut)
 def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> MeOut:
     if principal.account_type is None:
-        refuse_if_deleted(db, principal)
+        refuse_if_not_new(db, principal)
         return MeOut(
             user_id=principal.user_id,
             email=principal.email,
