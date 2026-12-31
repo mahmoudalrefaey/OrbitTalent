@@ -55,6 +55,22 @@ export function useLayout(): Layout {
   return LAYOUTS.find((l) => l === saved) ?? LAYOUTS[0];
 }
 
+/** Tailwind's `lg`: from here the menu is where the layout puts it. Below, it's at the bottom. */
+const WIDE = "(min-width: 1024px)";
+function onWidth(l: () => void) {
+  const screen = window.matchMedia(WIDE);
+  screen.addEventListener("change", l);
+  return () => screen.removeEventListener("change", l);
+}
+export const useWide = () => useSyncExternalStore(onWidth, () => window.matchMedia(WIDE).matches, () => true);
+
+/** The layout Settings is arranged for. Phones have no choice of layout, so they always get
+ *  Floating bar's rows, whatever was saved. */
+export function useArrangement(): Layout {
+  const layout = useLayout();
+  return useWide() ? layout : "floating";
+}
+
 /** The categories someone folded away in Settings. */
 const folded = stored("orbittalent-settings-folded");
 const names = (saved: string | null) => (saved ? saved.split(",") : []);

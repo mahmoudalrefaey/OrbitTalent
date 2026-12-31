@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 import { ArrowLeft, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { setFolded, useFolded, useLayout } from "@/lib/prefs";
+import { setFolded, useArrangement, useFolded } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 /** The categories, in order. The keys are saved on the device when someone folds one away. */
@@ -34,13 +34,13 @@ interface ViewProps {
 
 /**
  * Settings, arranged to go with the layout someone chose: cards (Top bar and Side menu), tiles
- * that open a page each (Slim side) or rows that open in place (Floating bar). Every section has
- * its own address in all of them.
+ * that open a page each (Slim side) or rows that open in place (Floating bar, and every phone).
+ * Every section has its own address in all of them.
  */
 export function SettingsPage({ base, sections }: { base: string; sections: Section[] }) {
   const { section: open } = useParams();
   const { key } = useLocation();
-  const layout = useLayout();
+  const layout = useArrangement();
   const category = sections.find((s) => s.id === open)?.category;
 
   // A section that's asked for by its address is never inside a category that's folded away.
