@@ -122,7 +122,7 @@ export const en: Notice = {
             ["A hiring team deletes its account", "Everything goes: jobs, uploaded CVs, results, saved AI answers, usage and your sign-in. You can do this in Settings."],
           ],
         },
-        { p: "After an account is deleted, we keep a scrambled code made from its email address and account number for 7 days. It only stops the same person from joining again in that time to reset the free limits. If you change your email, we keep such a code for the old address for 7 days too. Then we erase it." },
+        { p: "After an account is deleted, we keep a scrambled code made from its email address and account number for 7 days. It only stops the same person from joining again in that time to reset the free limits. Then we erase it." },
         { p: "Messages you send us stay in our mailbox, also after you delete your account. Ask us if you want them deleted." },
         { p: "The companies that run our service keep their own technical logs for periods they set." },
       ],

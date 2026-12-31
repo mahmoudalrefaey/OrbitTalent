@@ -1,8 +1,3 @@
-/** "7 January 2027 at 14:30", on the person's own clock. */
-export function dayAndTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
-}
-
 /** "today", "2 days ago", "last week": how long ago something was, by the person's own calendar. */
 export function daysAgo(iso: string, now = new Date()): string {
   const midnight = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());

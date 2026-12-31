@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -115,17 +115,7 @@ export default function SignUp() {
   const [agreementMissing, setAgreementMissing] = useState(false);
   const mustAgree = accountType === "candidate" && !agreed;
 
-  // Set when the email has to be corrected. From step 2 the field isn't on the page yet, so it
-  // takes the focus when it appears, however long the change of step takes.
-  const correctEmail = useRef(false);
-  const emailRef = useRef<HTMLInputElement | null>(null);
-  const emailField = useCallback((el: HTMLInputElement | null) => {
-    emailRef.current = el;
-    if (el && correctEmail.current) {
-      correctEmail.current = false;
-      el.focus();
-    }
-  }, []);
+  const emailRef = useRef<HTMLInputElement>(null);
   const agreeRef = useRef<HTMLInputElement>(null);
 
   // Already authenticated → bounce to the app, unless Google's answer is being handled.
@@ -229,8 +219,8 @@ export default function SignUp() {
         setDirection(-1);
         setStep(1);
         setTouched((t) => ({ ...t, email: true }));
-        if (emailRef.current) emailRef.current.focus();
-        else correctEmail.current = true;
+        // focus the email field after the step transition settles
+        setTimeout(() => emailRef.current?.focus(), 350);
       }
     } finally {
       setSubmitting(false);
@@ -438,7 +428,7 @@ export default function SignUp() {
                           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                           <Input
                             id="email"
-                            ref={emailField}
+                            ref={emailRef}
                             type="email"
                             autoComplete="email"
                             placeholder={accountType === "hr" ? "you@company.com" : "you@example.com"}

@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, api } from "@/api/client";
 import { homeFor, useAuth } from "@/context/auth";
 import { supabase } from "@/lib/supabase";
 import { InlineAlert } from "@/components/feedback";
 import { LoadingScreen } from "@/components/loading-screen";
-
-/** What the API says is wrong, such as another account that already uses this inbox. */
-async function whyNot(): Promise<string> {
-  const reason = await api.me().catch((e: unknown) => e);
-  return reason instanceof ApiError && reason.status === 409
-    ? reason.message
-    : "We couldn't finish signing you in. Try signing in with your email and password.";
-}
 
 /** Landing page for the email confirmation link: Supabase reads the session from the URL. */
 export default function AuthCallback() {
@@ -35,7 +26,7 @@ export default function AuthCallback() {
       done = true;
       const u = await refresh();
       if (u) nav(u.account_type === "hr" ? "/onboarding" : homeFor(u), { replace: true });
-      else setError(await whyNot());
+      else setError("We couldn't finish signing you in. Try signing in with your email and password.");
     };
     supabase.auth.getSession().then(({ data }) => data.session && finish());
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {

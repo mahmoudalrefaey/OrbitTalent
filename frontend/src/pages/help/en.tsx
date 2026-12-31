@@ -143,7 +143,7 @@ export const en: HelpText = {
           q: "How do I delete my account?",
           a: [
             <>Open <ToSetting id="delete">Settings, Delete account</ToSetting>. We email you a code to make sure it&apos;s you. Everything is then deleted, and we can&apos;t bring it back.</>,
-            "You can't join again with the same email for 7 days. The same goes for an old address after you change your email.",
+            "You can't join again with the same email for 7 days.",
           ],
         },
       ],

@@ -216,8 +216,8 @@
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
-    // Passwords shorter than this value will be rejected as weak. The same as the website asks for.
-    "minimum_password_length": 8,
+    // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
+    "minimum_password_length": 6,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -363,15 +363,18 @@
     //   "inactivity_timeout": "8h"
     // },
 
-    "hook": {
-      // Runs before a new user is created and before their email is sent. Refuses an inbox that
-      // already has an account, however its address is written (migration 0014). On the cloud
-      // project it's switched on in the dashboard; see deploy/README.md.
-      "before_user_created": {
-        "enabled": true,
-        "uri": "pg-functions://postgres/ot_private/before_user_created"
-      }
-    },
+    // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
+    // "hook": {
+    //   "before_user_created": {
+    //     "enabled": true,
+    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
+    //   },
+    //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
+    //   "custom_access_token": {
+    //     "enabled": true,
+    //     "uri": "pg-functions://<database>/<schema>/<hook_name>"
+    //   }
+    // },
 
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {
