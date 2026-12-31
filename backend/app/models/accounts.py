@@ -68,9 +68,10 @@ class Profile(Timestamped, Base):
 
 
 class DeletedAccount(Base):
-    """Someone who deleted their account and can't join again until `until`, so deleting never
-    resets the free limits. Holds a keyed hash of their email or user id, never the values
-    themselves, and the worker removes it once the wait is over."""
+    """Someone who deleted their account, or an address someone changed away from. Neither can
+    open a new account until `until`, so leaving never resets the free limits. Holds a keyed
+    hash of the inbox or user id, never the values themselves, and the worker removes it once
+    the wait is over."""
 
     __tablename__ = "deleted_accounts"
 

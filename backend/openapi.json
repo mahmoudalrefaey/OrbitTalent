@@ -330,6 +330,46 @@
         ]
       }
     },
+    "/api/me/email-check": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Check Email",
+        "description": "409 if their email can't be changed to this one. Changing it is between them and Supabase.",
+        "operationId": "check_email_api_me_email_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/me/account": {
       "delete": {
         "tags": [
@@ -7414,6 +7454,11 @@
             "type": "boolean",
             "title": "Needs Account Type"
           },
+          "needs_password": {
+            "type": "boolean",
+            "title": "Needs Password",
+            "default": false
+          },
           "needs_about_you": {
             "type": "boolean",
             "title": "Needs About You",
@@ -7448,6 +7493,7 @@
           "job_title",
           "account_type",
           "needs_account_type",
+          "needs_password",
           "needs_about_you",
           "welcomed",
           "guide_hidden",
@@ -7485,6 +7531,21 @@
         "type": "object",
         "title": "MePatch",
         "description": "Leave a field out to keep it as it is."
+      },
+      "NewEmailIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "NewEmailIn"
       },
       "Overview": {
         "properties": {

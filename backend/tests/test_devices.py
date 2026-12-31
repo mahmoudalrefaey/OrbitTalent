@@ -20,31 +20,10 @@ SAFARI_IPHONE = (
 )
 
 
-@pytest.fixture(scope="module")
-def auth_sessions(migrated_db):
-    """The columns we use of Supabase's auth.sessions; the test database has no `auth` schema.
-    CREATE fails if there already is one, so a real one is never dropped below."""
-    with db_module.get_engine().begin() as conn:
-        conn.execute(text("CREATE SCHEMA auth"))
-        conn.execute(
-            text(
-                "CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid NOT NULL, "
-                "created_at timestamptz, updated_at timestamptz, not_after timestamptz, "
-                "refreshed_at timestamp, user_agent text, ip inet)"
-            )
-        )
-    yield
-    with db_module.get_engine().begin() as conn:
-        conn.execute(text("DROP SCHEMA auth CASCADE"))
-
-
 @pytest.fixture(autouse=True)
-def clean(auth_sessions, db_clean, monkeypatch):
+def clean(db_clean, monkeypatch):
     packed = places.pack([("1.0.3.0", "1.0.3.255", "EG")], [])
     monkeypatch.setattr(places, "get_places", lambda: places.Places.load(packed))
-    yield
-    with db_module.get_engine().begin() as conn:
-        conn.execute(text("TRUNCATE auth.sessions"))
 
 
 def signed_in(uid, *, agent=CHROME_WINDOWS, ip="1.0.3.4", days_ago=0, ends=None):

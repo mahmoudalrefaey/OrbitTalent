@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,10 +17,12 @@ from app.schemas.me import DeviceOut
 from app.schemas.profile import AboutYouIn, GuideOut
 from app.services import candidate_profile, devices, export, quotas
 from app.services.accounts import (
+    check_new_email,
     claim_account_type,
     delete_account_data,
     ensure_profile,
-    refuse_if_deleted,
+    needs_password,
+    refuse_if_not_new,
     renew_cv_consent,
 )
 from app.services.storage import Storage, StorageUnavailable, get_storage
@@ -50,6 +52,8 @@ class MeOut(Out):
     account_type: AccountType | None
     # True until the user has chosen "I'm hiring" or "I'm job hunting" (e.g. after Google sign-in).
     needs_account_type: bool
+    # True until someone who joined by email has chosen a password. Only told with the line above.
+    needs_password: bool = False
     # True until a job seeker has finished step 2 of joining.
     needs_about_you: bool = False
     welcomed: bool = False
@@ -79,6 +83,10 @@ class AccountTypeIn(BaseModel):
         return self
 
 
+class NewEmailIn(BaseModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
+
+
 class AccountTypeOut(Out):
     account_type: AccountType
     # The client must refresh its session so the new claim appears in the access token.
@@ -88,7 +96,7 @@ class AccountTypeOut(Out):
 @router.get("", response_model=MeOut)
 def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> MeOut:
     if principal.account_type is None:
-        refuse_if_deleted(db, principal)
+        refuse_if_not_new(db, principal)
         return MeOut(
             user_id=principal.user_id,
             email=principal.email,
@@ -96,6 +104,7 @@ def read_me(principal: Annotated[Principal, Depends(get_principal)], db: DB) -> 
             job_title="",
             account_type=None,
             needs_account_type=True,
+            needs_password=needs_password(db, principal.user_id),
             workspace=None,
         )
     return _me_out(db, principal, ensure_profile(db, principal))
@@ -233,6 +242,15 @@ def choose_account_type(
     claim_account_type(db, principal, body.account_type, body.cv_consent)
     admin.merge_app_metadata(principal.user_id, {"account_type": body.account_type})
     return AccountTypeOut(account_type=body.account_type)
+
+
+@router.post("/email-check", status_code=status.HTTP_204_NO_CONTENT)
+def check_email(
+    body: NewEmailIn, principal: Annotated[Principal, Depends(get_principal)], db: DB
+) -> Response:
+    """409 if their email can't be changed to this one. Changing it is between them and Supabase."""
+    check_new_email(db, principal.user_id, body.email)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
